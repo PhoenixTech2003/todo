@@ -10,12 +10,14 @@ import {
   PriorityMargin,
   WhenBands,
 } from './entry-fields'
+import { DateAwareTitleInput } from './date-aware-title-input'
 import type z from 'zod'
 import type { Id } from 'convex/_generated/dataModel'
 import type { Priority } from './entry-fields'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { createTodoFormSchema } from '@/validation/create-todo-form-schema'
+import { useNaturalDueDate } from '@/hooks/use-natural-due-date'
 
 interface CreateTodoFormProps {
   listId?: Id<'lists'>
@@ -70,6 +72,16 @@ export function CreateTodoForm({
     },
   })
 
+  const {
+    match: naturalDateMatch,
+    readTitle,
+    markManual,
+  } = useNaturalDueDate((date) => {
+    form.setFieldValue('dueDate', date)
+    // A rule with nothing to repeat from is no rule at all.
+    if (!date) form.setFieldValue('recurrence', undefined)
+  })
+
   return (
     <form
       onSubmit={(e) => {
@@ -113,18 +125,21 @@ export function CreateTodoForm({
                       field.state.meta.isTouched && !field.state.meta.isValid
                     return (
                       <>
-                        <input
+                        <DateAwareTitleInput
                           id={field.name}
                           name={field.name}
                           value={field.state.value}
                           onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
+                          onValueChange={(value) => {
+                            field.handleChange(value)
+                            readTitle(value)
+                          }}
+                          match={naturalDateMatch}
                           aria-invalid={isInvalid}
                           aria-label="Title"
                           placeholder="Write the next line"
                           autoComplete="off"
                           autoFocus
-                          className="w-full bg-transparent text-[15px] leading-snug font-medium placeholder:text-muted-foreground/50 focus-visible:outline-none"
                         />
                         {isInvalid && (
                           <p className="font-mono text-[11px] text-destructive">
@@ -167,7 +182,10 @@ export function CreateTodoForm({
           children={({ dueDate, recurrence }) => (
             <WhenBands
               due={dueDate}
-              onDueChange={(date) => form.setFieldValue('dueDate', date)}
+              onDueChange={(date) => {
+                markManual()
+                form.setFieldValue('dueDate', date)
+              }}
               recurrence={recurrence}
               onRecurrenceChange={(rule) =>
                 form.setFieldValue('recurrence', rule)
