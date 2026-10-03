@@ -109,6 +109,8 @@ const sheet = {
   presentation: 'formSheet',
   sheetGrabberVisible: true,
   sheetCornerRadius: 24,
+  sheetExpandsWhenScrolledToEdge: true,
+  sheetInitialDetentIndex: 0,
 } as const
 
 function RootStack() {
@@ -124,7 +126,7 @@ function RootStack() {
         />
         <Stack.Screen
           name="todo/edit"
-          options={{ ...sheet, sheetAllowedDetents: [1] }}
+          options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }}
         />
         <Stack.Screen
           name="todo/move"
@@ -140,7 +142,7 @@ function RootStack() {
         />
         <Stack.Screen
           name="name"
-          options={{ ...sheet, sheetAllowedDetents: [0.4] }}
+          options={{ ...sheet, sheetAllowedDetents: [0.4, 1] }}
         />
         <Stack.Screen
           name="reminder"

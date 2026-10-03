@@ -1,7 +1,7 @@
 import { Text, TextInput } from '@/components/typography'
 import * as Haptics from 'expo-haptics'
 import { Search, X } from 'lucide-react-native'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Platform, Pressable, ScrollView, View } from 'react-native'
 import Animated, {
   FadeIn,
   FadeOut,
@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useObservable, useValue } from '@legendapp/state/react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { Observable } from '@legendapp/state'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
@@ -442,23 +442,50 @@ export function EmptyState({
   )
 }
 
-/** Scrollable form content with room for the system gesture area. */
+/** Native sheets share a nested scroller and a separate area for dragging. */
 export function SheetBody({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets()
+  const theme = useTheme()
+  const [viewportHeight, setViewportHeight] = useState(0)
+  const android = Platform.OS === 'android'
   return (
-    <ScrollView
-      className="flex-1 bg-background"
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      contentContainerStyle={{
-        padding: 24,
-        paddingTop: 32,
-        paddingBottom: insets.bottom + 32,
-        gap: 24,
-      }}
-    >
-      {children}
-    </ScrollView>
+    <View className="flex-1 bg-background">
+      {/* Keep the scroller first: iOS discovers it through the first-child chain. */}
+      <ScrollView
+        className="flex-1"
+        style={{ marginTop: android ? 28 : 0 }}
+        nestedScrollEnabled
+        onLayout={
+          android
+            ? (event) => setViewportHeight(event.nativeEvent.layout.height)
+            : undefined
+        }
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{
+          // Android only coordinates nested gestures when content can scroll.
+          minHeight: android ? viewportHeight + 1 : undefined,
+          padding: 24,
+          paddingTop: android ? 8 : 32,
+          paddingBottom: insets.bottom + 32,
+          gap: 24,
+        }}
+      >
+        {children}
+      </ScrollView>
+      {android && (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          className="absolute inset-x-0 top-0 h-7 items-center justify-center"
+        >
+          <View
+            className="h-1.5 w-10 rounded-full"
+            style={{ backgroundColor: theme.mutedForeground }}
+          />
+        </View>
+      )}
+    </View>
   )
 }
 
