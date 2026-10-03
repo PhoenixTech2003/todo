@@ -19,7 +19,7 @@ import { Overlays } from '@/components/overlays'
 import { authClient } from '@/lib/auth-client'
 import { convex } from '@/lib/convex'
 import { palette } from '@/lib/palette'
-import { useAppColorScheme } from '@/lib/theme'
+import { useAppColorScheme, useTheme } from '@/lib/theme'
 import { ReplicaProvider } from '@/state/provider'
 import { startThemePreference } from '@/state/preferences'
 import { setLocalUserId, useLocalUserId } from '@/state/session'
@@ -105,16 +105,22 @@ function HideSplash() {
   return null
 }
 
-const sheet = {
+const sheetOptions = {
   presentation: 'formSheet',
   sheetGrabberVisible: true,
   sheetCornerRadius: 24,
   sheetExpandsWhenScrolledToEdge: true,
   sheetInitialDetentIndex: 0,
+  sheetLargestUndimmedDetentIndex: 'none',
 } as const
 
 function RootStack() {
   const signedIn = !!useLocalUserId()
+  const theme = useTheme()
+  const sheet = {
+    ...sheetOptions,
+    contentStyle: { backgroundColor: theme.card },
+  }
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
