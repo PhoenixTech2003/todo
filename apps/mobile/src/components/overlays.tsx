@@ -4,11 +4,22 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { PILL_CLEARANCE } from '@/components/ui'
+import { UpdateBanner } from '@/components/update-banner'
 import { cn } from '@/lib/cn'
 import { ui$ } from '@/state/ui'
 
-/** Transient confirmations, floating just above the tab pill. */
+/** Floating layers above every screen: the update card and toasts. */
 export function Overlays() {
+  return (
+    <>
+      <UpdateBanner />
+      <Toast />
+    </>
+  )
+}
+
+/** Transient confirmations, floating just above the tab pill. */
+function Toast() {
   const toast = useValue(ui$.toast)
   const insets = useSafeAreaInsets()
   if (!toast) return null

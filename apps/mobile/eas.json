@@ -4,6 +4,7 @@
   },
   "build": {
     "base": {
+      "bun": "1.4.0",
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://fiery-hare-958.convex.cloud",
         "EXPO_PUBLIC_CONVEX_SITE_URL": "https://fiery-hare-958.convex.site",
@@ -12,11 +13,13 @@
     },
     "development": {
       "extends": "base",
+      "channel": "development",
       "developmentClient": true,
       "distribution": "internal"
     },
     "preview": {
       "extends": "base",
+      "channel": "preview",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
@@ -24,6 +27,7 @@
     },
     "production": {
       "extends": "base",
+      "channel": "production",
       "autoIncrement": true
     }
   },

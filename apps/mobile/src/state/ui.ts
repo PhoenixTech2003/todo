@@ -23,6 +23,8 @@ export const ui$ = observable({
   toast: null as Toast | null,
   /** Set while the device's push token is being registered. */
   pushToken: null as string | null,
+  /** The downloaded update the user chose to apply later, by update ID. */
+  updateDeferred: null as string | null,
 })
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined

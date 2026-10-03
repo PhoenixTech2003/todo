@@ -125,6 +125,15 @@
         "projectId": "5e773bb1-1fdf-4521-a774-3a584accc291"
       }
     },
-    "owner": "retr0265"
+    "owner": "retr0265",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5e773bb1-1fdf-4521-a774-3a584accc291",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

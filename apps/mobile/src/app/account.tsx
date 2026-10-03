@@ -1,6 +1,10 @@
 import { Text } from '@/components/typography'
 import { useMutation } from 'convex/react'
+import { format } from 'date-fns'
+import Constants from 'expo-constants'
+import * as Updates from 'expo-updates'
 import {
+  Download,
   LayoutGrid,
   LogOut,
   UserRound,
@@ -25,6 +29,7 @@ import { preferences$ } from '@/state/preferences'
 import { setLocalUserId } from '@/state/session'
 import { showToast, ui$ } from '@/state/ui'
 import { useTheme } from '@/lib/theme'
+import { fetchLatestUpdate, updatesActive } from '@/updates'
 import { signedOutProps } from '@/widgets/agenda'
 import { pinTodayWidget, publishTodayWidget } from '@/widgets/today'
 
@@ -174,6 +179,8 @@ export default function Account() {
         </View>
       </Docket>
 
+      <AppVersion />
+
       <Button
         label={signingOut ? 'Signing out…' : 'Sign out'}
         icon={LogOut}
@@ -182,5 +189,61 @@ export default function Account() {
         onPress={signOut}
       />
     </SheetBody>
+  )
+}
+
+/** What this install is running, and a way to fetch the latest OTA update. */
+function AppVersion() {
+  const checking$ = useObservable(false)
+  const checking = useValue(checking$)
+  const running = Updates.isEmbeddedLaunch
+    ? 'Built into this install'
+    : `${Updates.updateId?.slice(0, 8)}${
+        Updates.createdAt
+          ? ` · ${format(Updates.createdAt, 'd MMM, HH:mm')}`
+          : ''
+      }`
+
+  const check = async () => {
+    checking$.set(true)
+    try {
+      const ready = await fetchLatestUpdate()
+      showToast(
+        ready
+          ? 'Update downloaded — restart to use it'
+          : 'You’re on the latest version',
+      )
+    } catch (error) {
+      showToast((error as Error).message, 'error')
+    } finally {
+      checking$.set(false)
+    }
+  }
+
+  return (
+    <Docket>
+      <DocketHeader label="App version" />
+      <View className="gap-3 p-4">
+        <View className="gap-1">
+          <Text className="text-sm text-foreground">
+            Version {Constants.expoConfig?.version} ·{' '}
+            {Updates.channel ?? 'development'}
+          </Text>
+          <Caption>
+            Update: {updatesActive ? running : 'loaded from Metro'}
+          </Caption>
+        </View>
+        {updatesActive && (
+          <Button
+            label={checking ? 'Checking…' : 'Check for updates'}
+            icon={Download}
+            variant="outline"
+            size="sm"
+            disabled={checking}
+            onPress={check}
+          />
+        )}
+      </View>
+    </Docket>
   )
 }
