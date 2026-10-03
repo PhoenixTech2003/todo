@@ -150,8 +150,25 @@ export function Field({
         onChangeText={(text) => value$.set(text)}
         placeholderTextColor={theme.mutedForeground}
         selectionColor={theme.primary}
+        // Padding and text metrics are set as styles: Android's own input
+        // padding and font padding otherwise win over the classes, pressing
+        // the text against the border.
+        textAlignVertical={props.multiline ? 'top' : 'center'}
+        style={[
+          {
+            minHeight: props.multiline ? 96 : 56,
+            paddingHorizontal: 18,
+            paddingTop: props.multiline ? 16 : 0,
+            paddingBottom: props.multiline ? 16 : 0,
+            fontSize: 16,
+            lineHeight: 22,
+            includeFontPadding: false,
+            color: theme.foreground,
+          },
+          props.style,
+        ]}
         className={cn(
-          'min-h-14 rounded-2xl border border-control-border bg-card px-4 py-4 text-[16px] leading-6 text-foreground',
+          'rounded-2xl border border-control-border bg-card',
           className,
         )}
       />
@@ -449,7 +466,7 @@ export function SheetBody({ children }: { children: ReactNode }) {
   const [viewportHeight, setViewportHeight] = useState(0)
   const android = Platform.OS === 'android'
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-card">
       {/* Keep the scroller first: iOS discovers it through the first-child chain. */}
       <ScrollView
         className="flex-1"
@@ -473,6 +490,18 @@ export function SheetBody({ children }: { children: ReactNode }) {
       >
         {children}
       </ScrollView>
+      {/* A visible rim separates the raised sheet from the dimmed page. */}
+      <View
+        pointerEvents="none"
+        accessible={false}
+        className="absolute inset-0 rounded-t-[24px]"
+        style={{
+          borderTopWidth: 1,
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+          borderColor: theme.mutedForeground,
+        }}
+      />
       {android && (
         <View
           pointerEvents="none"
@@ -503,7 +532,10 @@ export function SheetTitle({
       <Caption className="text-[10px] uppercase tracking-[3px] text-primary">
         {eyebrow}
       </Caption>
-      <Text className="text-[30px] font-sans-semibold tracking-[-1px] text-foreground">
+      <Text
+        accessibilityRole="header"
+        className="text-[30px] font-sans-semibold tracking-[-1px] text-foreground"
+      >
         {title}
       </Text>
       {subtitle ? (

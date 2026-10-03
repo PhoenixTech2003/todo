@@ -410,7 +410,15 @@ function InlineInput({
         selectionColor={theme.primary}
         returnKeyType="done"
         submitBehavior="submit"
-        className="py-2 text-[15px] text-foreground"
+        textAlignVertical="center"
+        style={{
+          minHeight: 44,
+          paddingVertical: 0,
+          fontSize: 15,
+          lineHeight: 20,
+          includeFontPadding: false,
+          color: theme.foreground,
+        }}
       />
     </View>
   )
