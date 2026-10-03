@@ -1,6 +1,7 @@
 import '../global.css'
 
 import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react'
+import { KeyboardProvider } from 'react-native-keyboard-controller'
 import type { AuthClient } from '@convex-dev/better-auth/react'
 import {
   Inter_400Regular,
@@ -40,32 +41,34 @@ export default function RootLayout() {
 
   if (!fontsLoaded) return null
   return (
-    <ConvexBetterAuthProvider
-      client={convex}
-      // The provider's AuthClient union does not account for the Expo plugin's
-      // client type; at runtime it only needs the session and Convex token.
-      authClient={authClient as unknown as AuthClient}
-    >
-      <ThemeProvider
-        value={{
-          ...base,
-          colors: {
-            ...base.colors,
-            primary: colors.primary,
-            background: colors.background,
-            card: colors.card,
-            text: colors.foreground,
-            border: colors.border,
-          },
-        }}
+    <KeyboardProvider>
+      <ConvexBetterAuthProvider
+        client={convex}
+        // The provider's AuthClient union does not account for the Expo plugin's
+        // client type; at runtime it only needs the session and Convex token.
+        authClient={authClient as unknown as AuthClient}
       >
-        <StatusBar style="auto" />
-        <Session>
-          <RootStack />
-        </Session>
-        <Overlays />
-      </ThemeProvider>
-    </ConvexBetterAuthProvider>
+        <ThemeProvider
+          value={{
+            ...base,
+            colors: {
+              ...base.colors,
+              primary: colors.primary,
+              background: colors.background,
+              card: colors.card,
+              text: colors.foreground,
+              border: colors.border,
+            },
+          }}
+        >
+          <StatusBar style="auto" />
+          <Session>
+            <RootStack />
+          </Session>
+          <Overlays />
+        </ThemeProvider>
+      </ConvexBetterAuthProvider>
+    </KeyboardProvider>
   )
 }
 

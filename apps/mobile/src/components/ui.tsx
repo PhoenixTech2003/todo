@@ -1,12 +1,13 @@
 import { Text, TextInput } from '@/components/typography'
 import * as Haptics from 'expo-haptics'
 import { Search, X } from 'lucide-react-native'
-import { Platform, Pressable, ScrollView, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 import Animated, {
   FadeIn,
   FadeOut,
   LinearTransition,
 } from 'react-native-reanimated'
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { useEffect, useState } from 'react'
@@ -511,8 +512,11 @@ export function SheetBody({ children }: { children: ReactNode }) {
   const android = Platform.OS === 'android'
   return (
     <View className="flex-1 bg-card">
-      {/* Keep the scroller first: iOS discovers it through the first-child chain. */}
-      <ScrollView
+      {/* Keep the scroller first: iOS discovers it through the first-child chain.
+          Keyboard-aware, so a focused field scrolls above the keyboard; the
+          sheet itself does not resize when the keyboard opens. */}
+      <KeyboardAwareScrollView
+        bottomOffset={24}
         className="flex-1"
         style={{ marginTop: android ? 28 : 0 }}
         nestedScrollEnabled
@@ -533,7 +537,7 @@ export function SheetBody({ children }: { children: ReactNode }) {
         }}
       >
         {children}
-      </ScrollView>
+      </KeyboardAwareScrollView>
       {/* A visible rim separates the raised sheet from the dimmed page. */}
       <View
         pointerEvents="none"
