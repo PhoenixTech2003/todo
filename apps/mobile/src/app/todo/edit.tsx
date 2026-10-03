@@ -50,6 +50,8 @@ export default function EditTodo() {
     id?: string
     listId?: string
     date?: string
+    /** Opened from the inbox: written now, filed to a list later. */
+    capture?: string
   }>()
   const theme = useTheme()
   const todo = useLocalQuery('getTodo', { todoId: params.id ?? '' })
@@ -130,11 +132,13 @@ export default function EditTodo() {
     <SheetBody>
       <SheetTitle
         eyebrow="Todo"
-        title={editing ? 'Edit todo' : 'New todo'}
+        title={editing ? 'Edit todo' : params.capture ? 'Capture' : 'New todo'}
         subtitle={
           editing && existing.progress.total > 0
             ? `${existing.progress.done}/${existing.progress.total} subtasks done`
-            : 'Write a date in the title and it is picked up.'
+            : params.capture
+              ? 'Write a todo now and file it to a list later.'
+              : 'Write a date in the title and it is picked up.'
         }
       />
       <Field

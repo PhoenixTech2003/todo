@@ -43,7 +43,7 @@ export function TodoSections({
   return (
     <>
       {show('overdue') && (overdue.length > 0 || status === 'overdue') && (
-        <Section
+        <TodoSection
           label="Overdue"
           tone="late"
           todos={overdue}
@@ -53,7 +53,7 @@ export function TodoSections({
         />
       )}
       {show('pending') && (
-        <Section
+        <TodoSection
           label="To do"
           todos={pending}
           showLocation={showLocation}
@@ -63,7 +63,7 @@ export function TodoSections({
       )}
       {show('completed') &&
         (completed.length > 0 || status === 'completed') && (
-          <Section
+          <TodoSection
             label="Completed"
             tone="done"
             todos={completed}
@@ -76,7 +76,8 @@ export function TodoSections({
   )
 }
 
-function Section({
+/** One paged sheet of todos, with its count and an empty message. */
+export function TodoSection({
   label,
   tone,
   todos,
