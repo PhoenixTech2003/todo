@@ -3,14 +3,27 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_CONVEX_URL": "https://fiery-hare-958.convex.cloud",
+        "EXPO_PUBLIC_CONVEX_SITE_URL": "https://fiery-hare-958.convex.site",
+        "EXPO_PUBLIC_AUTH_URL": "https://twodo.skilldiggers.dev"
+      }
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "extends": "base",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
+      "extends": "base",
       "autoIncrement": true
     }
   },
