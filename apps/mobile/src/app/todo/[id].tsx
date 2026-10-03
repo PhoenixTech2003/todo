@@ -9,16 +9,16 @@ import {
   Trash2,
 } from 'lucide-react-native'
 import { Alert, Pressable, View } from 'react-native'
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { describeRecurrence } from '../../../convex/todos/recurrence'
 import { describeTodoReminder } from '../../../convex/notifications/reminderTimes'
 import type { ReactNode } from 'react'
-import { TodoCheck, gutterColor } from '@/components/todos/todo-row'
+import {
+  TaskCard,
+  TaskChip,
+  TodoCheck,
+  gutterColor,
+} from '@/components/todos/todo-row'
 import {
   Button,
   Checkbox,
@@ -203,7 +203,7 @@ export default function TodoDetail() {
           }
         />
         {progress.total > 0 && (
-          <View className="h-1 bg-sunken">
+          <View className="mb-3 h-1 bg-sunken">
             <View
               className="h-full bg-primary"
               style={{ width: `${(progress.done / progress.total) * 100}%` }}
@@ -326,66 +326,36 @@ function SubtaskRow({
   onToggle: (completed: boolean) => void
 }) {
   const theme = useTheme()
-  const due = gutterTime(subtask.dueDate, subtask.dueTime)
   return (
-    <Animated.View
-      entering={FadeIn}
-      exiting={FadeOut}
-      layout={LinearTransition.duration(200)}
-    >
-      <Pressable
-        onPress={() =>
-          router.push({
-            pathname: '/subtask',
-            params: { todoId: subtask.todoId, id: subtask._id },
-          })
-        }
-        className="flex-row items-start gap-3 border-t border-hairline px-5 py-4 active:bg-muted/60"
-      >
+    <TaskCard
+      check={
         <Checkbox
-          size={20}
           checked={subtask.completed}
           onChange={onToggle}
           label={`Mark ${subtask.title} ${subtask.completed ? 'incomplete' : 'complete'}`}
         />
-        <View className="flex-1 gap-0.5">
-          <Text
-            className={cn(
-              'text-[15px] text-foreground',
-              subtask.completed && 'text-muted-foreground line-through',
-            )}
-          >
-            {subtask.title}
-          </Text>
-          {subtask.description ? (
-            <Text
-              numberOfLines={1}
-              className="text-[13px] text-muted-foreground"
-            >
-              {subtask.description}
-            </Text>
-          ) : null}
-          {subtask.reminderAt && !subtask.completed ? (
-            <View className="flex-row items-center gap-1">
-              <Bell size={11} color={theme.primary} />
-              <Caption className="text-[11px] text-primary">
-                {describeTodoReminder(subtask.reminderAt)}
-              </Caption>
-            </View>
-          ) : null}
-        </View>
-        <Text
-          className="font-sans-semibold text-[11px]"
-          style={{
-            color: subtask.completed
-              ? theme.mutedForeground
-              : gutterColor(theme, due.tone),
-          }}
-        >
-          {due.short}
-        </Text>
-      </Pressable>
-    </Animated.View>
+      }
+      title={subtask.title}
+      description={subtask.description}
+      done={subtask.completed}
+      due={gutterTime(subtask.dueDate, subtask.dueTime)}
+      onPress={() =>
+        router.push({
+          pathname: '/subtask',
+          params: { todoId: subtask.todoId, id: subtask._id },
+        })
+      }
+      accessibilityHint="Opens the subtask"
+      meta={
+        subtask.reminderAt && !subtask.completed ? (
+          <TaskChip
+            icon={Bell}
+            label={describeTodoReminder(subtask.reminderAt)}
+            color={theme.primary}
+          />
+        ) : undefined
+      }
+    />
   )
 }
 

@@ -2,6 +2,8 @@ import { Text } from '@/components/typography'
 import { isAfter, parse } from 'date-fns'
 import { router } from 'expo-router'
 import { ListChecks, Repeat } from 'lucide-react-native'
+import type { LucideIcon } from 'lucide-react-native'
+import type { ReactNode } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import Animated, {
   FadeIn,
@@ -69,19 +71,155 @@ export function TodoRow({
   showLocation?: boolean
 }) {
   const theme = useTheme()
-  const { fontScale } = useWindowDimensions()
-  const scale = Math.max(1, fontScale)
-  const due = gutterTime(todo.dueDate, todo.dueTime, todo.status)
   const done = todo.status === 'completed'
-  const location = todo.location
+  const location = showLocation ? todo.location : undefined
   const priority = todo.priority ?? 'none'
   const accent = done ? theme.mutedForeground : priorityColor(theme, priority)
-  const compact =
-    !todo.description &&
-    !todo.recurrence &&
-    priority === 'none' &&
-    !(showLocation && location?.listId) &&
-    todo.subTasks.total === 0
+  const hasMeta =
+    priority !== 'none' || !!location?.listId || todo.subTasks.total > 0
+  return (
+    <TaskCard
+      check={<TodoCheck todo={todo} />}
+      title={todo.title}
+      description={todo.description}
+      done={done}
+      due={gutterTime(todo.dueDate, todo.dueTime, todo.status)}
+      onPress={() =>
+        router.push({ pathname: '/todo/[id]', params: { id: todo._id } })
+      }
+      accessibilityHint="Opens the full todo details"
+      extra={
+        todo.recurrence ? (
+          <Repeat
+            size={13}
+            color={theme.mutedForeground}
+            accessibilityLabel="Repeating task"
+          />
+        ) : undefined
+      }
+      meta={
+        hasMeta ? (
+          <>
+            {priority !== 'none' && (
+              <View
+                className="min-w-0 shrink flex-row items-center gap-1.5 rounded-lg border px-2 py-1"
+                style={{
+                  backgroundColor: `${accent}12`,
+                  borderColor: `${accent}30`,
+                }}
+              >
+                <View
+                  className="size-1.5 rounded-full"
+                  style={{ backgroundColor: accent }}
+                />
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  className="shrink text-[11px] font-sans-medium"
+                  style={{ color: theme.foreground }}
+                >
+                  {priority === 'high'
+                    ? 'High priority'
+                    : priority === 'medium'
+                      ? 'Medium priority'
+                      : 'Low priority'}
+                </Text>
+              </View>
+            )}
+            {location?.listId && (
+              <TaskChip
+                label={location.listTitle ?? ''}
+                accessibilityLabel={`List: ${location.listTitle}`}
+                maxWidth={120}
+              />
+            )}
+            {todo.subTasks.total > 0 && (
+              <TaskChip
+                icon={ListChecks}
+                label={`${todo.subTasks.done}/${todo.subTasks.total}`}
+                accessibilityLabel={`${todo.subTasks.done} of ${todo.subTasks.total} subtasks completed`}
+                maxWidth={80}
+              />
+            )}
+          </>
+        ) : undefined
+      }
+    />
+  )
+}
+
+/** A small bordered tag in a task card's meta row. */
+export function TaskChip({
+  icon: Icon,
+  label,
+  color,
+  accessibilityLabel,
+  maxWidth,
+}: {
+  icon?: LucideIcon
+  label: string
+  color?: string
+  accessibilityLabel?: string
+  maxWidth?: number
+}) {
+  const theme = useTheme()
+  const tint = color ?? theme.mutedForeground
+  return (
+    <View
+      className="min-w-0 shrink flex-row items-center gap-1 rounded-lg border px-2 py-1"
+      style={{
+        maxWidth,
+        backgroundColor: theme.card,
+        borderColor: theme.hairline,
+      }}
+      accessible
+      accessibilityLabel={accessibilityLabel ?? label}
+    >
+      {Icon && <Icon size={11} color={tint} />}
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        className="shrink text-[11px] font-sans-medium"
+        style={{ color: tint }}
+      >
+        {label}
+      </Text>
+    </View>
+  )
+}
+
+/**
+ * The card every todo-like item is drawn with: a check, a one-line title,
+ * an optional one-line description and a meta row that ends in the due time.
+ * Without a description, extras or meta it collapses to a single line.
+ */
+export function TaskCard({
+  check,
+  title,
+  description,
+  done,
+  due,
+  extra,
+  meta,
+  onPress,
+  accessibilityHint,
+}: {
+  check: ReactNode
+  title: string
+  description?: string
+  done: boolean
+  due: { short: string; long: string; tone: GutterTone }
+  /** A line of quiet markers under the description, e.g. a repeat icon. */
+  extra?: ReactNode
+  /** Chips shown before the due time. */
+  meta?: ReactNode
+  onPress: () => void
+  accessibilityHint?: string
+}) {
+  const theme = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const scale = Math.max(1, fontScale)
+  const compact = !description && !extra && !meta
   const dueLabel = (
     <Text
       numberOfLines={1}
@@ -101,17 +239,15 @@ export function TodoRow({
       layout={LinearTransition.duration(220)}
     >
       <Pressable
-        onPress={() =>
-          router.push({ pathname: '/todo/[id]', params: { id: todo._id } })
-        }
-        accessibilityHint="Opens the full todo details"
+        onPress={onPress}
+        accessibilityHint={accessibilityHint}
         className="mx-3 mb-3 flex-row items-center gap-3 overflow-hidden rounded-2xl border px-4 py-3 active:opacity-80"
         style={{
           backgroundColor: theme.taskBackground,
           borderColor: theme.hairline,
         }}
       >
-        <TodoCheck todo={todo} />
+        {check}
         <View
           className={cn(
             'min-w-0 flex-1',
@@ -131,31 +267,25 @@ export function TodoRow({
               color: done ? theme.mutedForeground : theme.foreground,
             }}
           >
-            {todo.title}
+            {title}
           </Text>
           {compact ? dueLabel : null}
-          {todo.description ? (
+          {description ? (
             <Text
               numberOfLines={1}
               ellipsizeMode="tail"
               className="text-[13px] leading-5"
               style={{ height: 20 * scale, color: theme.mutedForeground }}
             >
-              {todo.description}
+              {description}
             </Text>
           ) : null}
-          {todo.recurrence ? (
+          {extra ? (
             <View
               className="flex-row items-center gap-2"
               style={{ height: 20 * scale }}
             >
-              {todo.recurrence && (
-                <Repeat
-                  size={13}
-                  color={theme.mutedForeground}
-                  accessibilityLabel="Repeating task"
-                />
-              )}
+              {extra}
             </View>
           ) : null}
           {!compact && (
@@ -163,72 +293,7 @@ export function TodoRow({
               className="flex-row items-center gap-2"
               style={{ height: 28 * scale }}
             >
-              {priority !== 'none' && (
-                <View
-                  className="min-w-0 shrink flex-row items-center gap-1.5 rounded-lg border px-2 py-1"
-                  style={{
-                    backgroundColor: `${accent}12`,
-                    borderColor: `${accent}30`,
-                  }}
-                >
-                  <View
-                    className="size-1.5 rounded-full"
-                    style={{ backgroundColor: accent }}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                    className="shrink text-[11px] font-sans-medium"
-                    style={{ color: theme.foreground }}
-                  >
-                    {priority === 'high'
-                      ? 'High priority'
-                      : priority === 'medium'
-                        ? 'Medium priority'
-                        : 'Low priority'}
-                  </Text>
-                </View>
-              )}
-              {showLocation && location?.listId && (
-                <View
-                  className="min-w-0 shrink rounded-lg border px-2 py-1"
-                  style={{
-                    maxWidth: 120,
-                    backgroundColor: theme.card,
-                    borderColor: theme.hairline,
-                  }}
-                >
-                  <Text
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                    accessibilityLabel={`List: ${location.listTitle}`}
-                    className="text-[11px] font-sans-medium text-muted-foreground"
-                  >
-                    {location.listTitle}
-                  </Text>
-                </View>
-              )}
-              {todo.subTasks.total > 0 && (
-                <View
-                  className="min-w-0 shrink flex-row items-center gap-1 rounded-lg border px-2 py-1"
-                  style={{
-                    backgroundColor: theme.card,
-                    borderColor: theme.hairline,
-                    maxWidth: 80,
-                  }}
-                  accessible
-                  accessibilityLabel={`${todo.subTasks.done} of ${todo.subTasks.total} subtasks completed`}
-                >
-                  <ListChecks size={11} color={theme.mutedForeground} />
-                  <Text
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                    className="shrink text-[11px] font-sans-medium text-muted-foreground"
-                  >
-                    {todo.subTasks.done}/{todo.subTasks.total}
-                  </Text>
-                </View>
-              )}
+              {meta}
               {dueLabel}
             </View>
           )}
