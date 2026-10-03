@@ -1,6 +1,6 @@
 import { addHours, format, parse, startOfHour } from 'date-fns'
 import { Bell, CalendarDays, Clock } from 'lucide-react-native'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import {
   reminderOffsets,
@@ -11,42 +11,12 @@ import type { Observable } from '@legendapp/state'
 import type { Due } from '@/components/date-fields'
 import { Picker } from '@/components/date-fields'
 import { Text } from '@/components/typography'
-import { Caption } from '@/components/ui'
-import { cn } from '@/lib/cn'
+import { Caption, Choice } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { useReplica } from '@/state/provider'
 
 /** One choice in a row of reminder options. */
-export function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string
-  active: boolean
-  onPress: () => void
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      className={cn(
-        'min-h-11 justify-center rounded-xl border px-4 py-2',
-        active ? 'border-primary bg-primary' : 'border-control-border bg-card',
-      )}
-    >
-      <Text
-        className={cn(
-          'text-[13px] font-sans-medium',
-          active ? 'text-primary-foreground' : 'text-foreground',
-        )}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  )
-}
+export const Chip = Choice
 
 /**
  * A push reminder for the entry being written. Relative choices follow the

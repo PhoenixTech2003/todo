@@ -232,6 +232,50 @@ export function SearchBar({
 }
 
 /** One-of-many choice, with the same selected state as navigation. */
+/**
+ * A selectable chip. Its colours are styles rather than swapped classes:
+ * NativeWind does not restyle a mounted chip whose class list changes on
+ * Android, so a tapped chip would keep its old colour.
+ */
+export function Choice({
+  label,
+  active,
+  onPress,
+  className,
+  accessibilityLabel,
+}: {
+  label: string
+  active: boolean
+  onPress: () => void
+  className?: string
+  accessibilityLabel?: string
+}) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected: active }}
+      className={cn(
+        'min-h-11 items-center justify-center rounded-xl border px-4 py-2',
+        className,
+      )}
+      style={{
+        backgroundColor: active ? theme.primary : theme.card,
+        borderColor: active ? theme.primary : theme.controlBorder,
+      }}
+    >
+      <Text
+        className="text-[13px] font-sans-medium"
+        style={{ color: active ? theme.primaryForeground : theme.foreground }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  )
+}
+
 export function Segmented<T extends string>({
   value$,
   options,

@@ -8,8 +8,7 @@ import { Platform, Pressable, View } from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import type { Observable } from '@legendapp/state'
 import type { ReactNode } from 'react'
-import { Caption } from '@/components/ui'
-import { cn } from '@/lib/cn'
+import { Caption, Choice } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 
 /** Date and time as the replica stores them: `yyyy-MM-dd` and `HH:mm`, or ''. */
@@ -96,25 +95,12 @@ export function DueFields({
           const date = format(addDays(new Date(), quick.days), 'yyyy-MM-dd')
           const active = due.date === date
           return (
-            <Pressable
+            <Choice
               key={quick.label}
+              label={quick.label}
+              active={active}
               onPress={() => due$.date.set(active ? '' : date)}
-              className={cn(
-                'min-h-11 justify-center rounded-xl border px-4 py-2',
-                active
-                  ? 'border-primary bg-primary'
-                  : 'border-control-border bg-card',
-              )}
-            >
-              <Text
-                className={cn(
-                  'text-[13px] font-sans-medium',
-                  active ? 'text-primary-foreground' : 'text-foreground',
-                )}
-              >
-                {quick.label}
-              </Text>
-            </Pressable>
+            />
           )
         })}
       </View>

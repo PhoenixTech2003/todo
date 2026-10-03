@@ -13,7 +13,7 @@ import {
 import { DueFields, Picker } from '@/components/date-fields'
 import { Chip } from '@/components/reminder-field'
 import type { Due } from '@/components/date-fields'
-import { Button, Caption, SheetBody, SheetTitle } from '@/components/ui'
+import { Button, Caption, Choice, SheetBody, SheetTitle } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useTheme } from '@/lib/theme'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
@@ -231,8 +231,11 @@ function HabitReminder({ habitId }: { habitId: string }) {
               {WEEKDAYS.map((label, day) => {
                 const on = days.includes(day)
                 return (
-                  <Pressable
+                  <Choice
                     key={day}
+                    label={label}
+                    active={on}
+                    className="mx-0.5 flex-1 px-0"
                     onPress={() => {
                       void Haptics.selectionAsync()
                       form$.days.set(
@@ -240,22 +243,7 @@ function HabitReminder({ habitId }: { habitId: string }) {
                       )
                     }}
                     accessibilityLabel={`${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][day]}${on ? ', on' : ''}`}
-                    className={cn(
-                      'min-h-11 flex-1 mx-0.5 items-center justify-center rounded-xl border',
-                      on
-                        ? 'border-primary bg-primary'
-                        : 'border-control-border bg-card',
-                    )}
-                  >
-                    <Text
-                      className={cn(
-                        'font-sans-semibold',
-                        on ? 'text-primary-foreground' : 'text-foreground',
-                      )}
-                    >
-                      {label}
-                    </Text>
-                  </Pressable>
+                  />
                 )
               })}
             </View>
