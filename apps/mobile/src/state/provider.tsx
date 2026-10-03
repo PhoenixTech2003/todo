@@ -2,10 +2,10 @@ import { createContext, useContext, useEffect } from 'react'
 import { AppState } from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import { useConvex, useConvexAuth } from 'convex/react'
-import { useNetworkState } from 'expo-network'
 import { api } from '../../convex/_generated/api'
 import { useLocalUserId } from './session'
 import { getReplica } from './replica'
+import { network$ } from './network'
 import type { AppReplica } from './replica'
 import type { ReactNode } from 'react'
 import { authClient } from '@/lib/auth-client'
@@ -60,10 +60,7 @@ function UserReplica({
   const client = useConvex()
   const { isAuthenticated } = useConvexAuth()
   const { data } = authClient.useSession()
-  const network = useNetworkState()
-  // Unknown reachability (null) is treated as online; a failed write retries.
-  const online =
-    network.isConnected !== false && network.isInternetReachable !== false
+  const online = useValue(network$.connected)
   const store = getReplica(client, userId)
 
   useEffect(() => {

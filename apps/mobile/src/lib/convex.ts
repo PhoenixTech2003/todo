@@ -1,6 +1,6 @@
 import { ConvexReactClient } from 'convex/react'
-import { addNetworkStateListener } from 'expo-network'
 import { AppState } from 'react-native'
+import { network$ } from '@/state/network'
 
 const url = process.env.EXPO_PUBLIC_CONVEX_URL
 if (!url) throw new Error('Set EXPO_PUBLIC_CONVEX_URL (run `bunx convex dev`)')
@@ -39,10 +39,9 @@ AppState.addEventListener('change', (state) => {
   }
 })
 
-let wasConnected = true
-addNetworkStateListener(({ isConnected }) => {
-  if (isConnected && !wasConnected) restartConvexConnection()
-  wasConnected = isConnected !== false
+// Coming back from offline: whatever socket survived is likely dead.
+network$.connected.onChange(({ value, getPrevious }) => {
+  if (value && !getPrevious()) restartConvexConnection()
 })
 
 export const convex = new ConvexReactClient(url, {
