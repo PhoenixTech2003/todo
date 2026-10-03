@@ -191,7 +191,7 @@ export function TaskChip({
 /**
  * The card every todo-like item is drawn with: a check, a one-line title,
  * an optional one-line description and a meta row that ends in the due time.
- * Without a description, extras or meta it collapses to a single line.
+ * Without a description or meta it collapses to a single line.
  */
 export function TaskCard({
   check,
@@ -209,7 +209,7 @@ export function TaskCard({
   description?: string
   done: boolean
   due: { short: string; long: string; tone: GutterTone }
-  /** A line of quiet markers under the description, e.g. a repeat icon. */
+  /** Quiet markers shown inline before the due time, e.g. a repeat icon. */
   extra?: ReactNode
   /** Chips shown before the due time. */
   meta?: ReactNode
@@ -219,7 +219,7 @@ export function TaskCard({
   const theme = useTheme()
   const { fontScale } = useWindowDimensions()
   const scale = Math.max(1, fontScale)
-  const compact = !description && !extra && !meta
+  const compact = !description && !meta
   const dueLabel = (
     <Text
       numberOfLines={1}
@@ -269,7 +269,12 @@ export function TaskCard({
           >
             {title}
           </Text>
-          {compact ? dueLabel : null}
+          {compact ? (
+            <>
+              {extra}
+              {dueLabel}
+            </>
+          ) : null}
           {description ? (
             <Text
               numberOfLines={1}
@@ -280,19 +285,12 @@ export function TaskCard({
               {description}
             </Text>
           ) : null}
-          {extra ? (
-            <View
-              className="flex-row items-center gap-2"
-              style={{ height: 20 * scale }}
-            >
-              {extra}
-            </View>
-          ) : null}
           {!compact && (
             <View
               className="flex-row items-center gap-2"
               style={{ height: 28 * scale }}
             >
+              {extra}
               {meta}
               {dueLabel}
             </View>
