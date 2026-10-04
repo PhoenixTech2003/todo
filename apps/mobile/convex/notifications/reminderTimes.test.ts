@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  describeDue,
   describeHabitReminder,
   reminderChoice,
   resolveReminder,
@@ -81,5 +82,21 @@ describe('reminder choices', () => {
     expect(resolveReminder({ offset: 1440 }, '2026-10-05', null)).toBe(
       new Date('2026-10-04T09:00:00').getTime(),
     )
+  })
+})
+
+describe('due dates in pushes', () => {
+  it("reads relative to the owner's day", () => {
+    expect(describeDue('2026-10-02', '14:30', zone, now)).toBe(
+      'today at 2:30 PM',
+    )
+    expect(describeDue('2026-10-03', null, zone, now)).toBe('tomorrow')
+    expect(describeDue('2026-10-01', '09:00', zone, now)).toBe(
+      'yesterday at 9:00 AM',
+    )
+    expect(describeDue('2026-10-10', '18:00', zone, now)).toBe(
+      'Sat 10 Oct at 6:00 PM',
+    )
+    expect(describeDue('2027-01-04', null, zone, now)).toBe('Mon 4 Jan 2027')
   })
 })
