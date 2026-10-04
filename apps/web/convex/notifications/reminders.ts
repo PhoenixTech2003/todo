@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { internalMutation } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { deletedAncestor } from '../sync/model'
-import { habitUnitDates, nextHabitReminder } from './reminderTimes'
+import { describeDue, habitUnitDates, nextHabitReminder } from './reminderTimes'
 import type { MutationCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
 
@@ -96,7 +96,7 @@ export const fireTodo = internalMutation({
       owner: todo.createdBy,
       title: todo.status === 'overdue' ? 'Overdue' : 'Reminder',
       body: todo.dueDate
-        ? `${todo.title} · due ${todo.dueDate}${todo.dueTime ? ` ${todo.dueTime}` : ''}`
+        ? `${todo.title} · due ${describeDue(todo.dueDate, todo.dueTime, todo.timeZone)}`
         : todo.title,
       categoryId: 'todo',
       data: { todoId: todo.clientId ?? todoId },
@@ -117,7 +117,7 @@ export const fireSubTask = internalMutation({
       owner: subTask.createdBy,
       title: parent ? `Reminder · ${parent.title}` : 'Reminder',
       body: subTask.dueDate
-        ? `${subTask.title} · due ${subTask.dueDate}${subTask.dueTime ? ` ${subTask.dueTime}` : ''}`
+        ? `${subTask.title} · due ${describeDue(subTask.dueDate, subTask.dueTime, parent?.timeZone)}`
         : subTask.title,
       categoryId: 'subtask',
       data: {

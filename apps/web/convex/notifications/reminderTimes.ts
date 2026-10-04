@@ -172,3 +172,35 @@ export function shiftReminder(
   )
   return addDays(reminderAt, days).getTime()
 }
+
+/**
+ * A due date as a push reads it, in the owner's zone: "today at 2:30 PM",
+ * "tomorrow", "Sat 10 Oct at 9:00 AM".
+ */
+export function describeDue(
+  dueDate: string,
+  dueTime: string | null | undefined,
+  timeZone: string | null | undefined,
+  now = Date.now(),
+) {
+  const today = new Date(
+    `${formatInTimeZone(now, timeZone ?? 'UTC', 'yyyy-MM-dd')}T12:00:00`,
+  )
+  const due = new Date(`${dueDate}T12:00:00`)
+  const days = Math.round((due.getTime() - today.getTime()) / 86_400_000)
+  const day =
+    days === 0
+      ? 'today'
+      : days === 1
+        ? 'tomorrow'
+        : days === -1
+          ? 'yesterday'
+          : format(
+              due,
+              due.getFullYear() === today.getFullYear()
+                ? 'EEE d MMM'
+                : 'EEE d MMM yyyy',
+            )
+  if (!isReminderTime(dueTime)) return day
+  return `${day} at ${format(new Date(`${dueDate}T${dueTime}:00`), 'h:mm a')}`
+}
