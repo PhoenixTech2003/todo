@@ -115,10 +115,6 @@ export default defineSchema({
     .index('sync_client', ['createdBy', 'clientId'])
     .index('sync_updated', ['createdBy', 'updatedAt'])
     .index('by_todo_id', ['todoId']),
-  pushNotificationTokens: defineTable({
-    token: v.string(),
-    createdBy: v.string(),
-  }).index('by_createdBy', ['createdBy']),
   /** One row per installed mobile app; a user can have several devices. */
   expoPushTokens: defineTable({
     token: v.string(),

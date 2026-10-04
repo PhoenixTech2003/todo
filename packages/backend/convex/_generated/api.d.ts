@@ -13,7 +13,6 @@ import type * as habits_xp from "../habits/xp.js";
 import type * as http from "../http.js";
 import type * as notifications_mutation from "../notifications/mutation.js";
 import type * as notifications_push from "../notifications/push.js";
-import type * as notifications_queries from "../notifications/queries.js";
 import type * as notifications_reminderTimes from "../notifications/reminderTimes.js";
 import type * as notifications_reminders from "../notifications/reminders.js";
 import type * as sync_model from "../sync/model.js";
@@ -36,7 +35,6 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "notifications/mutation": typeof notifications_mutation;
   "notifications/push": typeof notifications_push;
-  "notifications/queries": typeof notifications_queries;
   "notifications/reminderTimes": typeof notifications_reminderTimes;
   "notifications/reminders": typeof notifications_reminders;
   "sync/model": typeof sync_model;

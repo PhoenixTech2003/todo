@@ -4,12 +4,9 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
-import { getToken, onMessage } from 'firebase/messaging'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
-import { BellIcon, LoaderCircle, LogOut } from 'lucide-react'
-import { useConvexMutation } from '@convex-dev/react-query'
-import { api } from '@todo/backend/convex/_generated/api'
+import { LoaderCircle, LogOut } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ReplicaProvider } from '@/state/provider'
 import {
@@ -27,8 +24,6 @@ import {
 } from '@/components/ui/tooltip'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher'
 import { SyncIndicator } from '@/components/app/sync-indicator'
-import { env } from '@/env'
-import { getFirebaseMessaging } from '@/firebase/firebase-config'
 import { getLocalUserId, setLocalUserId } from '@/state/session'
 
 export const Route = createFileRoute('/(app)')({
@@ -71,46 +66,6 @@ export function DashboardLayout() {
     queryClient.setQueryData(['auth', 'token'], null)
     void navigate({ to: '/', replace: true })
   }, [navigate, queryClient])
-  const createPushNotificationToken = useConvexMutation(
-    api.notifications.mutation.createPushNotificationToken,
-  )
-
-  useEffect(() => {
-    if (
-      isSigningOut ||
-      !navigator.onLine ||
-      !data ||
-      !('Notification' in window)
-    )
-      return
-    const messaging = getFirebaseMessaging()
-    if (!messaging) return
-
-    Notification.requestPermission()
-      .then((permission) => {
-        if (permission === 'granted') {
-          getToken(messaging, { vapidKey: env.VITE_APP_VAPID_KEY })
-            .then(async (token) => {
-              await createPushNotificationToken({ token })
-            })
-            .catch(console.error)
-        } else if (permission === 'denied') {
-          console.warn('Notification permission denied')
-        }
-      })
-      .catch(console.error)
-
-    const unsubscribe = onMessage(messaging, (payload) => {
-      toast.info(payload.data?.title, {
-        icon: <BellIcon />,
-        description: payload.data?.body,
-      })
-    })
-
-    return () => {
-      unsubscribe()
-    }
-  }, [createPushNotificationToken, isSigningOut, data])
 
   if (isSigningOut) {
     return (
