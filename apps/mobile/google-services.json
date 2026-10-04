@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "877820099842",
+    "project_id": "twodo-3d89f",
+    "storage_bucket": "twodo-3d89f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:877820099842:android:9f8835966c6ff097d8961b",
+        "android_client_info": {
+          "package_name": "com.chiyembekezo.todo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVoRT1ViC_HhK0ogio4V0YzwXNkqqqEeA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

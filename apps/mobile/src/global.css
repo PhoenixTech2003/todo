@@ -1,0 +1,81 @@
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
+
+@import 'nativewind/theme';
+
+/*
+ * The web app's paper palette. Colours are declared in @theme so Tailwind
+ * generates utilities for them, and again on :root so they can change with
+ * the system colour scheme at runtime. Keep in sync with src/lib/palette.ts,
+ * which feeds the same values to icons and native components.
+ */
+@theme {
+  --color-background: #f5f3ee;
+  --color-foreground: #1a1a1a;
+  --color-task-background: #f0ede7;
+  --color-control-border: #beb7ab;
+  --color-card: #fdfcfa;
+  --color-muted: #ebe7e0;
+  --color-muted-foreground: #70695f;
+  --color-primary: #e8553a;
+  --color-primary-foreground: #111111;
+  --color-destructive: #b93c49;
+  --color-destructive-foreground: #ffffff;
+  --color-checkbox-foreground: #ffffff;
+  --color-border: #d4cfc5;
+  --color-hairline: #ddd8ce;
+  --color-sunken: #e7e2d9;
+  --color-medium: #91651b;
+  --color-low: #3366ae;
+  --color-success: #287553;
+
+  --font-sans: 'InterRegular';
+  --font-sans-medium: 'InterMedium';
+  --font-sans-semibold: 'InterSemiBold';
+  --font-sans-bold: 'InterBold';
+}
+
+:root {
+  --color-background: #f5f3ee;
+  --color-foreground: #1a1a1a;
+  --color-task-background: #f0ede7;
+  --color-control-border: #beb7ab;
+  --color-card: #fdfcfa;
+  --color-muted: #ebe7e0;
+  --color-muted-foreground: #70695f;
+  --color-primary: #e8553a;
+  --color-primary-foreground: #111111;
+  --color-destructive: #b93c49;
+  --color-destructive-foreground: #ffffff;
+  --color-checkbox-foreground: #ffffff;
+  --color-border: #d4cfc5;
+  --color-hairline: #ddd8ce;
+  --color-sunken: #e7e2d9;
+  --color-medium: #91651b;
+  --color-low: #3366ae;
+  --color-success: #287553;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #111111;
+    --color-foreground: #f0ede8;
+    --color-card: #1a1a1a;
+    --color-task-background: #222222;
+    --color-control-border: #454545;
+    --color-muted: #222222;
+    --color-muted-foreground: #aaa59d;
+    --color-primary: #e8553a;
+    --color-primary-foreground: #111111;
+    --color-destructive: #f17a84;
+    --color-destructive-foreground: #111111;
+    --color-checkbox-foreground: #111111;
+    --color-border: #363636;
+    --color-hairline: #333333;
+    --color-sunken: #0c0c0c;
+    --color-medium: #ddba65;
+    --color-low: #85adec;
+    --color-success: #77c6a1;
+  }
+}

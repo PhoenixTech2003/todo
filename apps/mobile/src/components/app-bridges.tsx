@@ -1,0 +1,100 @@
+import { useMutation } from 'convex/react'
+import * as Notifications from 'expo-notifications'
+import { router } from 'expo-router'
+import { format } from 'date-fns'
+import { useEffect } from 'react'
+import { Platform } from 'react-native'
+import { api } from '../../convex/_generated/api'
+import { NotificationPopup } from '@/components/notification-popup'
+import {
+  COMPLETE_ACTION,
+  configureNotifications,
+  getPushToken,
+  habitIdOf,
+  subTaskIdOf,
+  showPopup,
+  todoIdOf,
+} from '@/notifications'
+import { useReplica } from '@/state/provider'
+import { ui$ } from '@/state/ui'
+import { useTodayWidget } from '@/widgets/use-today-widget'
+
+/** Everything that connects the signed-in replica to the OS. */
+export function AppBridges() {
+  useTodayWidget()
+  useNotifications()
+  return <NotificationPopup />
+}
+
+function useNotifications() {
+  const store = useReplica()
+  const register = useMutation(api.notifications.mutation.registerExpoPushToken)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      await configureNotifications()
+      const token = await getPushToken().catch((error) => {
+        console.warn('Could not get a push token', error)
+        return null
+      })
+      if (cancelled || !token) return
+      ui$.pushToken.set(token)
+      await register({
+        token,
+        platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      }).catch((error) => console.warn('Could not register push token', error))
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [register])
+
+  useEffect(() => {
+    const handle = (response: Notifications.NotificationResponse) => {
+      const habitId = habitIdOf(response.notification)
+      if (habitId) {
+        if (response.actionIdentifier === COMPLETE_ACTION)
+          void store
+            .act('toggleHabitCompletion', {
+              habitId,
+              date: format(new Date(), 'yyyy-MM-dd'),
+              completed: true,
+            })
+            .catch(() => {})
+        else router.navigate('/habits')
+        return
+      }
+      const todoId = todoIdOf(response.notification)
+      if (!todoId) return
+      const subTaskId = subTaskIdOf(response.notification)
+      if (subTaskId && response.actionIdentifier === COMPLETE_ACTION) {
+        void store
+          .act('toggleSubTask', { subTaskId, completed: true })
+          .catch(() => {})
+        return
+      }
+      // A subtask reminder opens its parent, where the subtask is listed.
+      if (response.actionIdentifier === COMPLETE_ACTION) {
+        void store
+          .act('toggleTodoStatus', { todoId, status: 'completed' })
+          .catch(() => {})
+        return
+      }
+      router.push({ pathname: '/todo/[id]', params: { id: todoId } })
+    }
+    // A tap that cold-started the app arrives before this listener exists.
+    const last = Notifications.getLastNotificationResponse()
+    if (last) {
+      handle(last)
+      Notifications.clearLastNotificationResponse()
+    }
+    const received = Notifications.addNotificationReceivedListener(showPopup)
+    const responded =
+      Notifications.addNotificationResponseReceivedListener(handle)
+    return () => {
+      received.remove()
+      responded.remove()
+    }
+  }, [store])
+}

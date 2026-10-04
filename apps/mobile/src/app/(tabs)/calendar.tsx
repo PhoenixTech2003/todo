@@ -1,0 +1,212 @@
+import { Text } from '@/components/typography'
+import { addMonths, format, isSameMonth, isToday } from 'date-fns'
+import * as Haptics from 'expo-haptics'
+import { router } from 'expo-router'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native'
+import { Pressable, View } from 'react-native'
+import { useObservable, useValue } from '@legendapp/state/react'
+import { TodoRow } from '@/components/todos/todo-row'
+import {
+  Button,
+  Docket,
+  DocketEmpty,
+  DocketHeader,
+  IconButton,
+  Caption,
+  Screen,
+} from '@/components/ui'
+import {
+  dateKey,
+  getMonthGrid,
+  monthKey,
+  parseCalendarMonth,
+} from '@/lib/calendar-month'
+import { cn } from '@/lib/cn'
+import { useTheme } from '@/lib/theme'
+import {
+  LoadMore,
+  RowsSkeleton,
+  useFirstSync,
+  usePaged,
+} from '@/components/paging'
+import { useLocalQuery } from '@/state/hooks'
+import { useReplica } from '@/state/provider'
+import type { Todo } from '@/types/global'
+
+const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+
+export default function Calendar() {
+  const theme = useTheme()
+  const now = new Date(useValue(useReplica().clock$))
+  const today = dateKey(now)
+  const state$ = useObservable({
+    month: monthKey(new Date()),
+    selected: dateKey(new Date()),
+  })
+  const month = parseCalendarMonth(useValue(state$.month), new Date())
+  const selected = useValue(state$.selected)
+  const { weeks, days } = getMonthGrid(month)
+  const { todos } = useLocalQuery('getTodosForDateRange', {
+    startDate: dateKey(days[0]),
+    endDate: dateKey(days[days.length - 1]),
+  })
+
+  const byDay = new Map<string, Array<Todo>>()
+  for (const todo of todos) {
+    const list = byDay.get(todo.dueDate!) ?? []
+    list.push(todo)
+    byDay.set(todo.dueDate!, list)
+  }
+  const dayTodos = byDay.get(selected) ?? []
+  const loading = useFirstSync()
+  const page = usePaged(dayTodos, selected)
+  const shift = (amount: number) => {
+    void Haptics.selectionAsync()
+    const next = addMonths(month, amount)
+    state$.month.set(monthKey(next))
+    state$.selected.set(dateKey(next))
+  }
+
+  return (
+    <Screen
+      title={format(month, 'MMMM')}
+      subtitle={`${format(month, 'yyyy')} · Make space for what’s ahead`}
+    >
+      <Docket>
+        <View className="flex-row items-center justify-between gap-2 border-b border-hairline px-4 py-3">
+          <IconButton
+            icon={ChevronLeft}
+            label="Previous month"
+            onPress={() => shift(-1)}
+          />
+          <Button
+            label="Today"
+            variant="ghost"
+            size="sm"
+            onPress={() => {
+              state$.month.set(monthKey(now))
+              state$.selected.set(today)
+            }}
+          />
+          <IconButton
+            icon={ChevronRight}
+            label="Next month"
+            onPress={() => shift(1)}
+          />
+        </View>
+        <View className="flex-row px-3 pb-3 pt-5">
+          {WEEKDAYS.map((day, i) => (
+            <Caption key={i} className="flex-1 text-center font-sans-semibold">
+              {day}
+            </Caption>
+          ))}
+        </View>
+        {weeks.map((week) => (
+          <View key={dateKey(week[0])} className="flex-row px-3">
+            {week.map((day) => {
+              const key = dateKey(day)
+              const items = byDay.get(key) ?? []
+              const active = key === selected
+              const late = items.filter((t) => t.status === 'overdue').length
+              const open = items.filter((t) => t.status === 'pending').length
+              const done = items.filter((t) => t.status === 'completed').length
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => {
+                    void Haptics.selectionAsync()
+                    state$.selected.set(key)
+                    if (!isSameMonth(day, month))
+                      state$.month.set(monthKey(day))
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${format(day, 'EEEE d MMMM')}, ${items.length} todos`}
+                  className="min-h-16 flex-1 items-center gap-1.5 py-2"
+                >
+                  <View
+                    className={cn(
+                      'size-9 items-center justify-center rounded-2xl',
+                      active && 'bg-primary',
+                      !active && isToday(day) && 'border border-primary',
+                    )}
+                  >
+                    <Text
+                      className={cn(
+                        'text-[15px] font-sans-medium',
+                        active
+                          ? 'text-primary-foreground'
+                          : isSameMonth(day, month)
+                            ? 'text-foreground'
+                            : 'text-muted-foreground',
+                      )}
+                    >
+                      {format(day, 'd')}
+                    </Text>
+                  </View>
+                  {/* The day's load: late takes colour, the rest is ink density. */}
+                  <View className="flex-row gap-0.5">
+                    {late > 0 && <Dot color={theme.destructive} />}
+                    {open > 0 && <Dot color={theme.foreground} />}
+                    {done > 0 && <Dot color={theme.success} />}
+                  </View>
+                </Pressable>
+              )
+            })}
+          </View>
+        ))}
+        <View className="flex-row flex-wrap justify-center gap-x-4 gap-y-2 border-t border-hairline px-4 py-3">
+          {[
+            { label: 'Overdue', color: theme.destructive },
+            { label: 'To do', color: theme.foreground },
+            { label: 'Done', color: theme.success },
+          ].map(({ label, color }) => (
+            <View key={label} className="flex-row items-center gap-1.5">
+              <Dot color={color} />
+              <Text className="text-[11px] text-muted-foreground">{label}</Text>
+            </View>
+          ))}
+        </View>
+      </Docket>
+
+      <Docket>
+        <DocketHeader
+          label={format(new Date(`${selected}T12:00`), 'EEEE d MMMM')}
+          count={dayTodos.length}
+          action={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add a todo on this day"
+              onPress={() =>
+                router.push({
+                  pathname: '/todo/edit',
+                  params: { date: selected },
+                })
+              }
+              className="ml-2 size-11 items-center justify-center rounded-2xl bg-primary/10 active:opacity-70"
+            >
+              <Plus size={18} color={theme.primary} />
+            </Pressable>
+          }
+        />
+        {loading ? (
+          <RowsSkeleton rows={3} />
+        ) : dayTodos.length === 0 ? (
+          <DocketEmpty>Nothing due. Tap + to plan something.</DocketEmpty>
+        ) : (
+          page.visible.map((todo) => <TodoRow key={todo._id} todo={todo} />)
+        )}
+        <LoadMore remaining={page.remaining} onPress={page.more} />
+      </Docket>
+    </Screen>
+  )
+}
+
+function Dot({ color }: { color: string }) {
+  return (
+    <View
+      className="size-1.5 rounded-full"
+      style={{ backgroundColor: color }}
+    />
+  )
+}

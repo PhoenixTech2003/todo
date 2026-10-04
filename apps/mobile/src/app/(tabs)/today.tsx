@@ -1,0 +1,116 @@
+import { Text } from '@/components/typography'
+import { format } from 'date-fns'
+import { router } from 'expo-router'
+import { ArrowUpRight, Plus } from 'lucide-react-native'
+import { Pressable, View } from 'react-native'
+import { ProgressRing } from '@/components/progress-ring'
+import { dailyOverview, overviewColors } from '@/lib/daily-overview'
+import { useValue } from '@legendapp/state/react'
+import {
+  TodoFilterBar,
+  useFilterArgs,
+  useTodoFilters,
+} from '@/components/todos/filters'
+import { TodoSections } from '@/components/todos/todo-sections'
+import { IconButton, Screen } from '@/components/ui'
+import { useLocalQuery } from '@/state/hooks'
+import { useReplica } from '@/state/provider'
+
+export default function Today() {
+  const store = useReplica()
+  // The replica's clock ticks every 30s, so the page rolls over at midnight.
+  const now = new Date(useValue(store.clock$))
+  const today = format(now, 'yyyy-MM-dd')
+  const filters$ = useTodoFilters()
+  const { args, status } = useFilterArgs(filters$)
+  const { todos } = useLocalQuery('getTodosByDate', { date: today, ...args })
+  const overdue = useLocalQuery('GetAllOverdueTodos', args)
+  const daily = useLocalQuery('getTodosByDate', { date: today }).todos
+  const overview = dailyOverview(daily)
+  const pending = todos.filter((t) => t.status === 'pending')
+  const completed = todos.filter((t) => t.status === 'completed')
+
+  return (
+    <Screen
+      toolbar={<TodoFilterBar filters$={filters$} />}
+      title="Today"
+      subtitle={format(now, 'EEEE, d MMMM')}
+      actions={
+        <IconButton
+          icon={Plus}
+          tone="primary"
+          label="Add a todo for today"
+          onPress={() =>
+            router.push({ pathname: '/todo/edit', params: { date: today } })
+          }
+        />
+      }
+    >
+      <View
+        className="overflow-hidden rounded-[28px] p-6"
+        style={{
+          backgroundColor: overviewColors.background,
+          borderWidth: 1,
+          borderColor: overviewColors.border,
+        }}
+      >
+        <View className="flex-row items-center gap-3">
+          <View className="min-w-0 flex-1 gap-3">
+            <Text
+              className="font-sans-medium text-[9px] uppercase tracking-[2px]"
+              style={{ color: overviewColors.primary }}
+            >
+              DAILY OVERVIEW
+            </Text>
+            <Text
+              className="text-[27px] font-sans-medium leading-8 tracking-[-0.8px]"
+              style={{ color: overviewColors.foreground }}
+            >
+              {overview.headline}
+            </Text>
+          </View>
+          <ProgressRing completed={overview.completed} total={daily.length} />
+        </View>
+        <View
+          className="mt-6 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-4"
+          style={{ borderColor: overviewColors.border }}
+        >
+          <Text className="text-[12px]" style={{ color: overviewColors.muted }}>
+            <Text style={{ color: overviewColors.foreground }}>
+              {overview.remaining}
+            </Text>{' '}
+            to do ·{' '}
+            <Text style={{ color: overviewColors.foreground }}>
+              {overview.completed}
+            </Text>{' '}
+            complete
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Plan a task for today"
+            onPress={() =>
+              router.push({ pathname: '/todo/edit', params: { date: today } })
+            }
+            className="min-h-11 flex-row items-center gap-1"
+          >
+            <Text
+              className="text-[12px] font-sans-semibold"
+              style={{ color: overviewColors.primary }}
+            >
+              Plan your day
+            </Text>
+            <ArrowUpRight size={16} color={overviewColors.primary} />
+          </Pressable>
+        </View>
+      </View>
+      <TodoSections
+        resetKey={args}
+        overdue={overdue}
+        pending={pending}
+        completed={completed}
+        status={status}
+        empty="Nothing left for today."
+      />
+    </Screen>
+  )
+}
