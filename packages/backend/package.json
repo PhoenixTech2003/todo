@@ -1,0 +1,24 @@
+{
+  "name": "@todo/backend",
+  "private": true,
+  "scripts": {
+    "dev": "convex dev",
+    "deploy": "convex deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p convex"
+  },
+  "dependencies": {
+    "@better-auth/expo": "~1.6.15",
+    "@convex-dev/better-auth": "^0.12.5",
+    "better-auth": "~1.6.15",
+    "convex": "^1.46.0",
+    "date-fns": "^4.4.0",
+    "date-fns-tz": "^3.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "convex-test": "^0.0.60",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.3"
+  }
+}

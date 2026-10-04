@@ -5,8 +5,8 @@ import { useValue } from '@legendapp/state/react'
 import {
   reminderOffsets,
   resolveReminder,
-} from '../../convex/notifications/reminderTimes'
-import type { ReminderChoice } from '../../convex/notifications/reminderTimes'
+} from '@todo/backend/convex/notifications/reminderTimes'
+import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import type { Observable } from '@legendapp/state'
 import type { Due } from '@/components/date-fields'
 import { Picker } from '@/components/date-fields'

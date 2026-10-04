@@ -1,6 +1,6 @@
 # Todo — mobile
 
-The Expo port of [`to-do-app-start`](../to-do-app-start): workspaces, lists,
+The Expo port of the [web app](../web): workspaces, lists,
 todos with subtasks and recurrence, the inbox, today, a calendar and habits.
 It is local-first like the web app and syncs through the same Convex backend.
 
@@ -15,8 +15,8 @@ It is local-first like the web app and syncs through the same Convex backend.
 ## Setup
 
 ```bash
-bun install
-bunx convex dev        # links a deployment and writes .env.local
+bun install            # from the repo root
+bun run backend        # from the repo root: convex dev for packages/backend
 bunx eas-cli init      # an EAS project ID is required for push tokens
 bun run ios            # or: bun run android — builds a development client
 ```
@@ -34,19 +34,11 @@ Checks: `bun run typecheck`, `bun run lint`, `bun run test`, `bunx expo-doctor`.
 
 ## The Convex backend
 
-`convex/` is a copy of the web app's backend with these changes:
-
-| Change | Where |
-| --- | --- |
-| `expo()` Better Auth plugin; `todo://` and `exp://` trusted | `convex/auth.ts` |
-| `expoPushTokens` table (one row per device) | `convex/schema.ts` |
-| Register/unregister mutations for Expo push tokens | `convex/notifications/mutation.ts` |
-| Overdue push via the Expo push service | `convex/notifications/push.ts`, `convex/todos/mutations.ts` |
-| Unused Firebase `sendPushNotification` action removed | — |
-| Todo and habit reminders, scheduled server-side | `convex/notifications/reminders.ts`, `reminderTimes.ts` |
-
-The web repo's `convex/` now has the same changes, so either repo can deploy
-it. Keep the two copies identical (`diff -r ../to-do-app-start/convex convex`).
+The backend lives in [`packages/backend/convex`](../../packages/backend/convex)
+and is shared with the web app, which imports it as `@todo/backend`. Mobile-only
+pieces there: the `expo()` Better Auth plugin (`auth.ts`), the `expoPushTokens`
+table, and push delivery through the Expo push service
+(`notifications/push.ts`, `notifications/reminders.ts`).
 
 Google sign-in redirects to `SITE_URL/api/auth/callback/google`. If `SITE_URL`
 is the web app, that route must keep proxying to Convex (it does in the web
@@ -77,7 +69,7 @@ on the web.
 Reminders are synced fields, so they can be set from either app — the todo
 detail sheet (**Remind**) and the bell on each habit here, or the todo sheet
 and habit sheet on the web. Convex schedules them
-(`convex/notifications/reminders.ts`) and sends them through the Expo push
+(`packages/backend/convex/notifications/reminders.ts`) and sends them through the Expo push
 service to the user's registered phones only; the web app never registers an
 Expo token, so it is never notified.
 
@@ -90,7 +82,7 @@ Expo token, so it is never notified.
 - A todo without its own reminder still gets the overdue push when its due
   time passes.
 
-The pure scheduling rules live in `convex/notifications/reminderTimes.ts` and
+The pure scheduling rules live in `packages/backend/convex/notifications/reminderTimes.ts` and
 are shared by the server and both apps.
 
 Every push:

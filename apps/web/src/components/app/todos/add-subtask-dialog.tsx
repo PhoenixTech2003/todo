@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react'
 
 import { CreateSubtaskForm } from './subtask-form'
 import { EntrySlip } from './entry-slip'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 
 interface CreateSubtaskDialogProps {
   todoId: Id<'todos'>

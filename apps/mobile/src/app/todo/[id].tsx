@@ -10,8 +10,8 @@ import {
 } from 'lucide-react-native'
 import { Alert, Pressable, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
-import { describeRecurrence } from '../../../convex/todos/recurrence'
-import { describeTodoReminder } from '../../../convex/notifications/reminderTimes'
+import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
+import { describeTodoReminder } from '@todo/backend/convex/notifications/reminderTimes'
 import type { ReactNode } from 'react'
 import {
   TaskCard,

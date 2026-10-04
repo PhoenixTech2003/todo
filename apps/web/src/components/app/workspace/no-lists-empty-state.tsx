@@ -1,5 +1,5 @@
 import { CreateListDialog } from './create-list-dialog'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { DocketBlank } from '@/components/app/docket'
 
 interface NoListsEmptyStateProps {

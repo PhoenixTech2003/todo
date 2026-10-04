@@ -1,6 +1,6 @@
-import { isPastDue } from '../../convex/todos/due'
-import { nextOccurrenceDate } from '../../convex/todos/recurrence'
-import { shiftReminder } from '../../convex/notifications/reminderTimes'
+import { isPastDue } from '@todo/backend/convex/todos/due'
+import { nextOccurrenceDate } from '@todo/backend/convex/todos/recurrence'
+import { shiftReminder } from '@todo/backend/convex/notifications/reminderTimes'
 import { allRecords, isLive } from './model'
 import type { Kind, RecordData, Replica } from './model'
 

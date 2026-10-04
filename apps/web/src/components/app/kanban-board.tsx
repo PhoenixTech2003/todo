@@ -1,7 +1,7 @@
 import { DragDropProvider } from '@dnd-kit/react'
 import { KanbanLane } from './kanban-lane'
 import type { Todo } from '@/types/global'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { useLocalMutation, useLocalPage } from '@/state/hooks'
 
 interface KanbanBoardProps {

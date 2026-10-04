@@ -5,7 +5,7 @@ const expoConfig = require('eslint-config-expo/flat')
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', 'convex/_generated/*', 'convex/betterAuth/_generated/*'],
+    ignores: ['dist/*'],
   },
   {
     // The state layer and backend are shared with the web app, which writes

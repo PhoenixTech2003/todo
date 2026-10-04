@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { CreateTodoForm } from './create-todo-form'
 import { EntrySlip } from './entry-slip'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { Button } from '@/components/ui/button'
 
 interface CreateTodoDialogProps {

@@ -5,7 +5,7 @@ import { Search } from 'lucide-react'
 import { formatForDisplay } from '@tanstack/react-hotkeys'
 import { useDebouncer } from '@tanstack/react-pacer'
 import { useEffect, useRef, useState } from 'react'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { useLocalQuery } from '@/state/hooks'
 import { CreateTodoDialog } from '@/components/app/todos/create-todo-dialog'
 import { TodosPageSkeleton } from '@/components/app/todos/todos-page-skeleton'
@@ -41,7 +41,7 @@ function RouteComponent() {
   const isMobile = useIsMobile()
   const view = isMobile ? 'list' : searchView
   const data = useLocalQuery('GetListDetails', {
-    listId: listId as Id<'lists'>,
+    listId,
   })
 
   const [localSearch, setLocalSearch] = useState(searchTerm ?? '')

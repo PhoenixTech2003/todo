@@ -5,7 +5,7 @@ import { Bell, BellRing, Flame, Plus } from 'lucide-react-native'
 import { Alert, Pressable, View } from 'react-native'
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated'
 import { useValue } from '@legendapp/state/react'
-import { isDecaying } from '../../../convex/habits/xp'
+import { isDecaying } from '@todo/backend/convex/habits/xp'
 import {
   CATEGORY_META,
   computeRun,

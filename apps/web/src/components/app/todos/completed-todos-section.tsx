@@ -3,7 +3,7 @@ import { StateHandler } from '../state-handler'
 import { Docket, DocketEmpty, DocketRowsSkeleton } from '../docket'
 import { TodoCard } from './todo-card'
 import { TodoSectionHeading } from './section-heading'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { useLocalPage } from '@/state/hooks'
 
 interface CompletedTodosSectionProps {

@@ -17,6 +17,7 @@ import { hotkeysDevtoolsPlugin } from '@tanstack/react-hotkeys-devtools'
 import appCss from '../styles.css?url'
 import type { ConvexQueryClient } from '@convex-dev/react-query'
 import type { QueryClient } from '@tanstack/react-query'
+import type { AuthClient } from '@convex-dev/better-auth/react'
 import { ThemeToaster } from '@/components/ui/theme-toaster'
 import { authClient } from '@/lib/auth-client'
 import { getToken } from '@/lib/auth-server'
@@ -109,7 +110,9 @@ function RootComponent() {
   return (
     <ConvexBetterAuthProvider
       client={context.convexQueryClient.convexClient}
-      authClient={authClient}
+      // With better-auth 1.6 the provider's AuthClient union types the session
+      // as never; at runtime it only needs the session and Convex token.
+      authClient={authClient as unknown as AuthClient}
       initialToken={context.token}
     >
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>

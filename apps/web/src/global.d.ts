@@ -1,4 +1,4 @@
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 
 // In a global type definition file (e.g., types.d.ts or global.d.ts)
 declare module '@tanstack/query-db-collection' {

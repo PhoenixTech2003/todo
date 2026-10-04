@@ -4,15 +4,15 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { CalendarCheck } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
-import { RECURRENCE_PRESETS } from '../../../convex/todos/recurrence'
-import type { RecurrenceRule } from '../../../convex/todos/recurrence'
+import { RECURRENCE_PRESETS } from '@todo/backend/convex/todos/recurrence'
+import type { RecurrenceRule } from '@todo/backend/convex/todos/recurrence'
 import { DueFields, dueArgument } from '@/components/date-fields'
 import { ReminderField } from '@/components/reminder-field'
 import {
   reminderChoice,
   resolveReminder,
-} from '../../../convex/notifications/reminderTimes'
-import type { ReminderChoice } from '../../../convex/notifications/reminderTimes'
+} from '@todo/backend/convex/notifications/reminderTimes'
+import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import type { Due } from '@/components/date-fields'
 import {
   Button,

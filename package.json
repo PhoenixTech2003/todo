@@ -1,0 +1,16 @@
+{
+  "name": "todo",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "backend": "bun run --cwd packages/backend dev",
+    "web": "bun run --cwd apps/web dev",
+    "mobile": "bun run --cwd apps/mobile start",
+    "test": "bun run --filter '*' test",
+    "typecheck": "bun run --filter '*' typecheck",
+    "lint": "bun run --filter '*' lint"
+  },
+  "overrides": {
+    "lightningcss": "1.30.1"
+  }
+}

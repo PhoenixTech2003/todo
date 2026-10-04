@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import {
   describeTodoReminder,
   todoReminderPresets,
-} from 'convex/notifications/reminderTimes'
+} from '@todo/backend/convex/notifications/reminderTimes'
 import type { Todo } from '@/types/global'
 import { useLocalMutation } from '@/state/hooks'
 import { Button } from '@/components/ui/button'

@@ -25,8 +25,7 @@ import {
   submitOnModEnter,
 } from './entry-slip'
 import type z from 'zod'
-import type { Priority } from './entry-fields'
-import type { ReminderChoice } from 'convex/notifications/reminderTimes'
+import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import type { Todo } from '@/types/global'
 import { useLocalMutation } from '@/state/hooks'
 import { createTodoFormSchema } from '@/validation/create-todo-form-schema'
@@ -133,7 +132,7 @@ export function UpdateTodoForm({
           })}
           children={({ priority, dueDate }) => (
             <EntryLine
-              spine={PRIORITY_SPINE[priority as Priority]}
+              spine={PRIORITY_SPINE[priority]}
               mark={<EntryMark date={dueDate} />}
             >
               <form.Field

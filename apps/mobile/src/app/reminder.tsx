@@ -9,7 +9,7 @@ import {
   describeHabitReminder,
   describeTodoReminder,
   todoReminderPresets,
-} from '../../convex/notifications/reminderTimes'
+} from '@todo/backend/convex/notifications/reminderTimes'
 import { DueFields, Picker } from '@/components/date-fields'
 import { Chip } from '@/components/reminder-field'
 import type { Due } from '@/components/date-fields'

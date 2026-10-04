@@ -1,0 +1,3 @@
+[install]
+# Metro and Nitro both expect a flat node_modules.
+linker = "hoisted"

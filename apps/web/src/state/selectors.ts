@@ -1,9 +1,9 @@
 import { format, subDays } from 'date-fns'
-import { isPastDue } from '../../convex/todos/due'
-import { computeHabitXp } from '../../convex/habits/xp'
+import { isPastDue } from '@todo/backend/convex/todos/due'
+import { computeHabitXp } from '@todo/backend/convex/habits/xp'
 import { allRecords, isLive } from './model'
 import type { Kind, RecordData, Replica } from './model'
-import type { Doc } from 'convex/_generated/dataModel'
+import type { Doc } from '@todo/backend/convex/_generated/dataModel'
 import type { HabitWithStatus, SubTask, Todo } from '@/types/global'
 
 type Search = { searchTerm?: string; priority?: string; refreshKey?: number }

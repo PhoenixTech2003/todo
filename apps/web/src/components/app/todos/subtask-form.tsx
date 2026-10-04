@@ -22,9 +22,9 @@ import {
   submitOnModEnter,
 } from './entry-slip'
 import type z from 'zod'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import type { SubTask } from '@/types/global'
-import type { ReminderChoice } from 'convex/notifications/reminderTimes'
+import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import { useLocalMutation } from '@/state/hooks'
 import { createSubtaskFormSchema } from '@/validation/create-subtask-form-schema'
 import { useNaturalDueDate } from '@/hooks/use-natural-due-date'

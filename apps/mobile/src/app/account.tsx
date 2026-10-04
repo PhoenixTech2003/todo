@@ -13,7 +13,7 @@ import {
 } from 'lucide-react-native'
 import { Platform, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
-import { api } from '../../convex/_generated/api'
+import { api } from '@todo/backend/convex/_generated/api'
 import {
   Button,
   Docket,

@@ -25,9 +25,8 @@ import {
   submitOnModEnter,
 } from './entry-slip'
 import type z from 'zod'
-import type { Id } from 'convex/_generated/dataModel'
-import type { Priority } from './entry-fields'
-import type { ReminderChoice } from 'convex/notifications/reminderTimes'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
+import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import { useLocalMutation } from '@/state/hooks'
 import { createTodoFormSchema } from '@/validation/create-todo-form-schema'
 import { useNaturalDueDate } from '@/hooks/use-natural-due-date'
@@ -138,7 +137,7 @@ export function CreateTodoForm({
           })}
           children={({ priority, dueDate }) => (
             <EntryLine
-              spine={PRIORITY_SPINE[priority as Priority]}
+              spine={PRIORITY_SPINE[priority]}
               mark={<EntryMark date={dueDate} />}
             >
               <form.Field

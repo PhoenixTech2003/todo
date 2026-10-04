@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Bell, Smartphone } from 'lucide-react'
 import { toast } from 'sonner'
-import { describeHabitReminder } from 'convex/notifications/reminderTimes'
+import { describeHabitReminder } from '@todo/backend/convex/notifications/reminderTimes'
 import type { HabitWithStatus } from '@/types/global'
 import { useLocalMutation } from '@/state/hooks'
 import { Button } from '@/components/ui/button'

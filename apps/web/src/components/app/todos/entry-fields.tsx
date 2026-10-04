@@ -13,16 +13,16 @@ import {
   reminderChoice,
   reminderOffsets,
   resolveReminder,
-} from 'convex/notifications/reminderTimes'
+} from '@todo/backend/convex/notifications/reminderTimes'
 import {
   RECURRENCE_PRESETS,
   WEEKDAY_LABEL,
   describeRecurrence,
   sameRecurrence,
-} from 'convex/todos/recurrence'
+} from '@todo/backend/convex/todos/recurrence'
 import { DateLeaf, Leaf, MonthSheet } from './date-leaf'
-import type { RecurrenceFreq, RecurrenceRule } from 'convex/todos/recurrence'
-import type { ReminderChoice } from 'convex/notifications/reminderTimes'
+import type { RecurrenceFreq, RecurrenceRule } from '@todo/backend/convex/todos/recurrence'
+import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import { GUTTER } from '@/components/app/docket'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { dateKey } from '@/lib/calendar-month'

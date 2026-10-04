@@ -1,4 +1,4 @@
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { useLocalQuery } from '@/state/hooks'
 import {
   Select,

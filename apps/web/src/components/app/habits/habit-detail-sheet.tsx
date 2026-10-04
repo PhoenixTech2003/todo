@@ -9,7 +9,7 @@ import {
   subDays,
 } from 'date-fns'
 import { Trash2, TrendingDown } from 'lucide-react'
-import { DECAY_GRACE_UNITS, isDecaying } from 'convex/habits/xp'
+import { DECAY_GRACE_UNITS, isDecaying } from '@todo/backend/convex/habits/xp'
 import { CATEGORY_META } from './habit-helpers'
 import { TallyWall, tallySizeFor } from './tally'
 import type { HabitWithStatus } from '@/types/global'

@@ -2,4 +2,4 @@
 # manifest in place during local Android builds. EAS installs the pristine
 # file, so hashing it makes local and EAS runtime versions disagree; the edit
 # is the same one Gradle applies on EAS, so it never changes the runtime.
-node_modules/@react-native-masked-view/masked-view/android/src/main/AndroidManifest.xml
+../../node_modules/@react-native-masked-view/masked-view/android/src/main/AndroidManifest.xml

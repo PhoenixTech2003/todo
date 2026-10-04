@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import { format } from 'date-fns'
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
-import { api } from '../../convex/_generated/api'
+import { api } from '@todo/backend/convex/_generated/api'
 import { NotificationPopup } from '@/components/notification-popup'
 import {
   COMPLETE_ACTION,

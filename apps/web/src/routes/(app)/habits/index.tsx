@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { endOfWeek, format, startOfWeek, subDays } from 'date-fns'
 import { AnimatePresence, motion } from 'motion/react'
-import { isDecaying } from 'convex/habits/xp'
+import { isDecaying } from '@todo/backend/convex/habits/xp'
 import { HabitsPageSkeleton } from '@/components/app/habits/habits-page-skeleton'
 import { useLocalQuery } from '@/state/hooks'
 import { BackButton } from '@/components/app/back-button'

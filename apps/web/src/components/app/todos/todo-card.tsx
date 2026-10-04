@@ -9,7 +9,7 @@ import {
   Repeat,
   Trash2,
 } from 'lucide-react'
-import { describeRecurrence } from 'convex/todos/recurrence'
+import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
 import { forwardRef, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { toast } from 'sonner'
@@ -20,7 +20,7 @@ import { TodoCheckInput } from './todo-check-input'
 import { UpdateTodoForm } from './update-todo-form'
 import { PRIORITY_SPINE } from './entry-fields'
 import { EntrySlip } from './entry-slip'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import type { Todo, TodoLocation } from '@/types/global'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { cn, truncateText } from '@/lib/utils'

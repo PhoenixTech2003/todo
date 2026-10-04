@@ -1,5 +1,5 @@
-import type { HabitXp } from '../../convex/habits/xp'
-import type { Doc } from 'convex/_generated/dataModel'
+import type { HabitXp } from '@todo/backend/convex/habits/xp'
+import type { Doc } from '@todo/backend/convex/_generated/dataModel'
 
 export type WorkspaceItem = Doc<'workspace'>
 export type WorkspacesList = Array<WorkspaceItem>

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { BellIcon, LoaderCircle, LogOut } from 'lucide-react'
 import { useConvexMutation } from '@convex-dev/react-query'
-import { api } from 'convex/_generated/api'
+import { api } from '@todo/backend/convex/_generated/api'
 import { useQueryClient } from '@tanstack/react-query'
 import { ReplicaProvider } from '@/state/provider'
 import {

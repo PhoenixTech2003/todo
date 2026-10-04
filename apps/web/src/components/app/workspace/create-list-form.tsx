@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form'
 import { toast } from 'sonner'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { useLocalMutation } from '@/state/hooks'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'

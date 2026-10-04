@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { useValue } from '@legendapp/state/react'
 import { useConvex, useConvexAuth } from 'convex/react'
-import { api } from '../../convex/_generated/api'
+import { api } from '@todo/backend/convex/_generated/api'
 import { setLocalUserId, useLocalUserId } from './session'
 import { createReplica } from './replica'
 import type { AppReplica } from './replica'

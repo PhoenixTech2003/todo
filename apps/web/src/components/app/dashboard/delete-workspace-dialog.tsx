@@ -1,6 +1,5 @@
 import { toast } from 'sonner'
 import { useState } from 'react'
-import type { Id } from 'convex/_generated/dataModel'
 import { useLocalMutation } from '@/state/hooks'
 import {
   Dialog,
@@ -25,7 +24,7 @@ export function DeleteWorkspaceDialog({
   const deleteWorkspace = useLocalMutation('deleteWorkspace')
   function handleDelete() {
     const deleteworkspacePromise = deleteWorkspace({
-      workspaceId: workspaceId as Id<'workspace'>,
+      workspaceId,
     })
     toast.promise(deleteworkspacePromise, {
       loading: 'Please wait while we delete your workspace',

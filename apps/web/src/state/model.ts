@@ -1,5 +1,5 @@
 import type { Infer } from 'convex/values'
-import type { recordValidator } from '../../convex/sync/validators'
+import type { recordValidator } from '@todo/backend/convex/sync/validators'
 
 export type RecordData = Infer<typeof recordValidator>
 export type Kind = RecordData['kind']

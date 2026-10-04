@@ -6,7 +6,7 @@ import { Search } from 'lucide-react'
 import { z } from 'zod'
 import { zodValidator } from '@tanstack/zod-adapter'
 import { AnimatePresence, motion } from 'motion/react'
-import type { Id } from 'convex/_generated/dataModel'
+import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { useLocalPage, useLocalQuery } from '@/state/hooks'
 import { ListCard } from '@/components/app/workspace/list-card'
 import { StateHandler } from '@/components/app/state-handler'
@@ -63,7 +63,7 @@ function WorkspaceListsPage() {
   } = useLocalPage(
     'GetWorkspaceLists',
     {
-      workspaceId: workspaceId as Id<'workspace'>,
+      workspaceId,
       searchTerm: searchTerm,
     },
     { initialNumItems: 6 },

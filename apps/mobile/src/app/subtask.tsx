@@ -6,8 +6,8 @@ import { ReminderField } from '@/components/reminder-field'
 import {
   reminderChoice,
   resolveReminder,
-} from '../../convex/notifications/reminderTimes'
-import type { ReminderChoice } from '../../convex/notifications/reminderTimes'
+} from '@todo/backend/convex/notifications/reminderTimes'
+import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import type { Due } from '@/components/date-fields'
 import { Button, Field, SheetBody, SheetTitle } from '@/components/ui'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
