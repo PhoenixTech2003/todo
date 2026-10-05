@@ -1,7 +1,7 @@
 import { Text, TextInput } from '@/components/typography'
 import * as Haptics from 'expo-haptics'
 import { Search, X } from 'lucide-react-native'
-import { Platform, Pressable, View } from 'react-native'
+import { Dimensions, Platform, Pressable, View } from 'react-native'
 import Animated, {
   FadeIn,
   FadeOut,
@@ -10,7 +10,8 @@ import Animated, {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useObservable, useValue } from '@legendapp/state/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigation } from 'expo-router'
 import type { Observable } from '@legendapp/state'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
@@ -510,15 +511,42 @@ export function SheetBody({ children }: { children: ReactNode }) {
   const theme = useTheme()
   const [viewportHeight, setViewportHeight] = useState(0)
   const android = Platform.OS === 'android'
+  const navigation = useNavigation()
+  const sheet = useRef<View>(null)
+  // On Android the sheet is laid out at its tallest detent and slid down for
+  // a shorter one, leaving its bottom off screen. Keep the scroller to the
+  // part that shows, so its last lines can scroll clear of the navigation bar.
+  const [offScreen, setOffScreen] = useState(0)
+  const measure = () =>
+    sheet.current?.measureInWindow((_x, y, _width, height) =>
+      setOffScreen(
+        Math.max(0, Math.round(y + height - Dimensions.get('screen').height)),
+      ),
+    )
+  useEffect(() => {
+    if (!android) return
+    const settled = navigation.addListener('transitionEnd' as never, measure)
+    const moved = navigation.addListener(
+      'sheetDetentChange' as never,
+      (event: { data?: { stable?: boolean } }) => {
+        if (event.data?.stable) measure()
+      },
+    )
+    return () => {
+      settled()
+      moved()
+    }
+  })
   return (
-    <View className="flex-1 bg-card">
+    // Measured once the sheet has settled; mid-animation it is still sliding in.
+    <View ref={sheet} className="flex-1 bg-card">
       {/* Keep the scroller first: iOS discovers it through the first-child chain.
           Keyboard-aware, so a focused field scrolls above the keyboard; the
           sheet itself does not resize when the keyboard opens. */}
       <KeyboardAwareScrollView
         bottomOffset={24}
         className="flex-1"
-        style={{ marginTop: android ? 28 : 0 }}
+        style={{ marginTop: android ? 28 : 0, marginBottom: offScreen }}
         nestedScrollEnabled
         onLayout={
           android
