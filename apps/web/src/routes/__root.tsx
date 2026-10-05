@@ -33,6 +33,10 @@ export const Route = createRootRouteWithContext<{
 }>()({
   ssr: false,
   shellComponent: RootDocument,
+  // Server-rendered into the shell, so the first paint is the splash rather
+  // than a blank page while the client bundle loads and auth resolves.
+  pendingComponent: Splash,
+  pendingMs: 0,
   head: () => ({
     scripts: [
       {
@@ -123,10 +127,29 @@ function RootComponent() {
   )
 }
 
+// Applies the stored theme before first paint, matching next-themes' storage.
+const themeScript = `try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.classList.add(t);document.documentElement.style.colorScheme=t}catch(e){}`
+
+function Splash() {
+  return (
+    <div
+      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background"
+      role="status"
+      aria-label="Loading"
+    >
+      <span className="text-2xl font-bold tracking-tight text-foreground">
+        To<span className="text-primary">do</span>
+      </span>
+      <span className="h-0.5 w-12 animate-pulse rounded-full bg-primary/60" />
+    </div>
+  )
+}
+
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <HeadContent />
       </head>
       <body>
