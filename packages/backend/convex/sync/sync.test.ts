@@ -186,6 +186,36 @@ describe('sync protocol', () => {
       write('habits', 'habit-one', { reminderTime: '7am' }),
     ).rejects.toThrow('Invalid reminder time')
   })
+  it('schedules every reminder and keeps the rest when an older build edits one', async () => {
+    const { t, write } = setup()
+    const at = Date.now() + 3_600_000
+    const pending = () =>
+      t.run(async (ctx) =>
+        (await ctx.db.system.query('_scheduled_functions').collect()).filter(
+          (job) =>
+            job.state.kind === 'pending' && job.name.includes('fireTodo'),
+        ),
+      )
+    const saved = await write('todos', 'todo-one', {
+      title: 'Call',
+      status: 'pending',
+      priority: 'none',
+      reminders: [at + 60_000, at],
+    })
+    expect(saved.reminders).toEqual([at, at + 60_000])
+    expect(saved.reminderAt).toBe(at)
+    expect(await pending()).toHaveLength(2)
+    // An app build that knows only `reminderAt` moves the earliest one.
+    const moved = await write('todos', 'todo-one', { reminderAt: at + 120_000 })
+    expect(moved.reminders).toEqual([at + 60_000, at + 120_000])
+    expect(moved.reminderAt).toBe(at + 60_000)
+    expect(await pending()).toHaveLength(2)
+    await write('todos', 'todo-one', { reminders: [] })
+    expect(await pending()).toHaveLength(0)
+    await expect(
+      write('todos', 'todo-one', { reminders: [Number.NaN] }),
+    ).rejects.toThrow('Invalid reminders')
+  })
   it('returns only records changed since a watermark for incremental pulls', async () => {
     const { user, write } = setup()
     const first = await write('workspace', 'workspace-one', { title: 'Old' })

@@ -2,12 +2,15 @@ import { Text } from '@/components/typography'
 import { format, parse } from 'date-fns'
 import * as Haptics from 'expo-haptics'
 import { router, useLocalSearchParams } from 'expo-router'
-import { BellOff, Clock } from 'lucide-react-native'
+import { Bell, BellOff, Check, Clock, Plus, X } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import {
+  MAX_REMINDERS,
   describeHabitReminder,
+  describeReminders,
   describeTodoReminder,
+  remindersOf,
   todoReminderPresets,
 } from '@todo/backend/convex/notifications/reminderTimes'
 import { DueFields, Picker } from '@/components/date-fields'
@@ -22,7 +25,7 @@ import { showToast } from '@/state/ui'
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
-/** Sets the push reminder for a todo, a subtask or a habit. */
+/** Sets the push reminders for a todo, a subtask or a habit. */
 export default function ReminderSheet() {
   const { kind, id } = useLocalSearchParams<{
     kind: 'todo' | 'subtask' | 'habit'
@@ -42,60 +45,56 @@ const fail = (error: Error) => showToast(error.message, 'error')
 
 function TodoReminder({ todoId }: { todoId: string }) {
   const todo = useLocalQuery('getTodo', { todoId })
-  const setReminder = useLocalMutation('setTodoReminder')
+  const setReminders = useLocalMutation('setTodoReminders')
   if (!todo) return null
   return (
-    <EntryReminder
+    <EntryReminders
       entry={todo}
-      onSet={(reminderAt) => setReminder({ todoId, reminderAt })}
+      onSet={(reminders) => setReminders({ todoId, reminders })}
     />
   )
 }
 
 function SubTaskReminder({ subTaskId }: { subTaskId: string }) {
   const subTask = useLocalQuery('getSubTask', { subTaskId })
-  const setReminder = useLocalMutation('setSubTaskReminder')
+  const setReminders = useLocalMutation('setSubTaskReminders')
   if (!subTask) return null
   return (
-    <EntryReminder
+    <EntryReminders
       entry={subTask}
-      onSet={(reminderAt) => setReminder({ subTaskId, reminderAt })}
+      onSet={(reminders) => setReminders({ subTaskId, reminders })}
     />
   )
 }
 
-/** A one-off reminder for a todo or a subtask. */
-function EntryReminder({
+/** One-off reminders for a todo or a subtask, as many as wanted. */
+function EntryReminders({
   entry,
   onSet,
 }: {
   entry: {
     title: string
+    reminders?: Array<number>
     reminderAt?: number
     dueDate?: string
     dueTime?: string
   }
-  onSet: (reminderAt: number | null) => Promise<unknown>
+  onSet: (reminders: Array<number>) => Promise<unknown>
 }) {
   const theme = useTheme()
   const now = useValue(useReplica().clock$)
-  const current = entry.reminderAt
+  const current = remindersOf(entry)
+  const full = current.length >= MAX_REMINDERS
   const custom$ = useObservable<Due>({
-    date: current
-      ? format(current, 'yyyy-MM-dd')
-      : (entry.dueDate ?? format(new Date(), 'yyyy-MM-dd')),
-    time: current ? format(current, 'HH:mm') : '09:00',
+    date: entry.dueDate ?? format(new Date(), 'yyyy-MM-dd'),
+    time: '09:00',
   })
   const custom = useValue(custom$)
 
-  const set = (at: number | null) =>
-    onSet(at)
-      .then(() =>
-        done(
-          at ? `Reminder set for ${describeTodoReminder(at)}` : 'Reminder off',
-        ),
-      )
-      .catch(fail)
+  const set = (reminders: Array<number>) => {
+    void Haptics.selectionAsync()
+    onSet(reminders).catch(fail)
+  }
   const customAt = custom.date
     ? parse(
         `${custom.date} ${custom.time || '09:00'}`,
@@ -107,49 +106,88 @@ function EntryReminder({
   return (
     <SheetBody>
       <SheetTitle
-        eyebrow="Reminder"
+        eyebrow="Reminders"
         title="Remind me"
-        subtitle={`${entry.title} — ${current ? describeTodoReminder(current) : 'no reminder'}`}
+        subtitle={`${entry.title} — ${current.length ? describeReminders(current, now) : 'no reminders'}`}
       />
-      {todoReminderPresets(entry.dueDate, entry.dueTime, now).map((preset) => (
-        <Pressable
-          key={preset.label}
-          onPress={() => set(preset.at)}
-          className={cn(
-            'flex-row items-center gap-3 min-h-14 rounded-2xl border bg-card px-4 py-4 active:bg-muted',
-            preset.at === current ? 'border-primary' : 'border-hairline',
-          )}
+      {current.map((at) => (
+        <View
+          key={at}
+          className="flex-row items-center gap-3 min-h-14 rounded-2xl border border-primary bg-card px-4 py-3"
         >
-          <Clock
+          <Bell
             size={16}
-            color={
-              preset.at === current ? theme.primary : theme.mutedForeground
-            }
+            color={at > now ? theme.primary : theme.mutedForeground}
           />
-          <Text className="flex-1 text-[15px] text-foreground">
-            {preset.label}
+          <Text
+            className={cn(
+              'flex-1 text-[15px]',
+              at > now ? 'text-foreground' : 'text-muted-foreground',
+            )}
+          >
+            {describeTodoReminder(at)}
+            {at > now ? '' : ' · sent'}
           </Text>
-          <Caption>{format(preset.at, 'EEE HH:mm')}</Caption>
-        </Pressable>
+          <Pressable
+            hitSlop={8}
+            onPress={() => set(current.filter((other) => other !== at))}
+            accessibilityLabel={`Remove the reminder for ${describeTodoReminder(at)}`}
+          >
+            <X size={18} color={theme.mutedForeground} />
+          </Pressable>
+        </View>
       ))}
-      <DueFields due$={custom$} label="Or pick a moment" />
+      {todoReminderPresets(entry.dueDate, entry.dueTime, now).map((preset) => {
+        const on = current.includes(preset.at)
+        return (
+          <Pressable
+            key={preset.label}
+            disabled={!on && full}
+            onPress={() =>
+              set(
+                on
+                  ? current.filter((at) => at !== preset.at)
+                  : [...current, preset.at],
+              )
+            }
+            accessibilityState={{ selected: on }}
+            className={cn(
+              'flex-row items-center gap-3 min-h-14 rounded-2xl border bg-card px-4 py-4 active:bg-muted',
+              on ? 'border-primary' : 'border-hairline',
+            )}
+          >
+            {on ? (
+              <Check size={16} color={theme.primary} />
+            ) : (
+              <Clock size={16} color={theme.mutedForeground} />
+            )}
+            <Text className="flex-1 text-[15px] text-foreground">
+              {preset.label}
+            </Text>
+            <Caption>{format(preset.at, 'EEE HH:mm')}</Caption>
+          </Pressable>
+        )
+      })}
+      <DueFields due$={custom$} label="Or add a moment" />
       <Button
         label={
-          customAt
-            ? `Remind me ${describeTodoReminder(customAt)}`
-            : 'Pick a date'
+          customAt ? `Add ${describeTodoReminder(customAt)}` : 'Pick a date'
         }
-        disabled={!customAt || customAt <= now}
-        onPress={() => customAt && set(customAt)}
+        icon={Plus}
+        disabled={
+          !customAt || customAt <= now || full || current.includes(customAt)
+        }
+        onPress={() => customAt && set([...current, customAt])}
       />
-      {current ? (
+      {current.length ? (
         <Button
-          label="Turn off reminder"
+          label="Turn off all reminders"
           icon={BellOff}
           variant="ghost"
-          onPress={() => set(null)}
+          onPress={() => set([])}
         />
       ) : null}
+      <Button label="Done" variant="ghost" onPress={() => router.back()} />
       <Caption className="text-center">
         Reminders arrive as push notifications on this phone.
       </Caption>

@@ -10,7 +10,7 @@ import {
   PriorityMargin,
   ReminderBand,
   WhenBands,
-  reminderAtFor,
+  remindersFor,
 } from './entry-fields'
 import {
   DateAwareTitleInput,
@@ -54,7 +54,7 @@ export function CreateTodoForm({
     dueDate: defaultDue,
   }
 
-  const [reminder, setReminder] = useState<ReminderChoice | null>(null)
+  const [reminders, setReminders] = useState<Array<ReminderChoice>>([])
   const [destination, setDestination] = useState<Id<'lists'> | undefined>(
     listId,
   )
@@ -81,7 +81,7 @@ export function CreateTodoForm({
           : undefined,
         priority: formData.value.priority,
         recurrence: formData.value.recurrence,
-        reminderAt: reminderAtFor(reminder, formData.value.dueDate),
+        reminders: remindersFor(reminders, formData.value.dueDate),
       })
       toast.promise(addTodoPromise, {
         loading: 'Adding your todo…',
@@ -219,8 +219,8 @@ export function CreateTodoForm({
           children={(dueDate) => (
             <ReminderBand
               due={dueDate}
-              value={reminder}
-              onChange={setReminder}
+              value={reminders}
+              onChange={setReminders}
             />
           )}
         />

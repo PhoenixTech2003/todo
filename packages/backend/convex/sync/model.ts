@@ -1,5 +1,10 @@
 import { ConvexError } from 'convex/values'
-import { isReminderDays, isReminderTime } from '../notifications/reminderTimes'
+import {
+  MAX_REMINDERS,
+  isReminderDays,
+  isReminderTime,
+  remindersOf,
+} from '../notifications/reminderTimes'
 import type { kindValidator, recordValidator } from './validators'
 import type { Infer } from 'convex/values'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -31,6 +36,7 @@ export const allowed: Record<Kind, Array<string>> = {
     'seriesId',
     'timeZone',
     'reminderAt',
+    'reminders',
   ],
   subTasks: [
     'title',
@@ -40,6 +46,7 @@ export const allowed: Record<Kind, Array<string>> = {
     'dueDate',
     'dueTime',
     'reminderAt',
+    'reminders',
   ],
   habits: [
     'title',
@@ -121,12 +128,18 @@ export async function record(
     'recurrence',
     'recurrenceIndex',
     'reminderAt',
+    'reminders',
     'reminderTime',
     'reminderDays',
   ]) {
     if (allowed[kind].includes(field) && value[field] === undefined)
       value[field] = null
   }
+  // Rows saved before `reminders` existed carry only `reminderAt`.
+  if (allowed[kind].includes('reminders'))
+    value.reminders = remindersOf(
+      value as { reminders?: Array<number> | null; reminderAt?: number | null },
+    )
   if (kind === 'habitCompletions')
     value.id = `completion:${value.habitId}:${value.completedDate}`
   return value as SyncRecord
@@ -140,8 +153,7 @@ export async function deletedAncestor(
   const relation = parents[kind]
   if (!relation) return false
   const parentId = (row as unknown as Record<string, unknown>)[relation[0]] as
-    | string
-    | undefined
+    string | undefined
   if (!parentId) return false
   const parent = await find(ctx, relation[1], row.createdBy, parentId)
   return !parent || deletedAncestor(ctx, relation[1], parent)
@@ -181,6 +193,15 @@ export function validate(
       !Number.isFinite(fields.reminderAt))
   )
     throw new ConvexError('Invalid reminder')
+  if (
+    fields.reminders != null &&
+    (!Array.isArray(fields.reminders) ||
+      fields.reminders.length > MAX_REMINDERS ||
+      !fields.reminders.every(
+        (at) => typeof at === 'number' && Number.isFinite(at),
+      ))
+  )
+    throw new ConvexError('Invalid reminders')
   if (fields.reminderTime != null && !isReminderTime(fields.reminderTime))
     throw new ConvexError('Invalid reminder time')
   if (fields.reminderDays != null && !isReminderDays(fields.reminderDays))

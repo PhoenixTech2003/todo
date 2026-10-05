@@ -34,6 +34,7 @@ export const fields = {
   seriesId: v.optional(v.string()),
   timeZone: v.optional(v.string()),
   reminderAt: v.optional(v.union(v.number(), v.null())),
+  reminders: v.optional(v.union(v.array(v.number()), v.null())),
   reminderTime: v.optional(v.union(v.string(), v.null())),
   reminderDays: v.optional(v.union(v.array(v.number()), v.null())),
   completed: v.optional(v.boolean()),

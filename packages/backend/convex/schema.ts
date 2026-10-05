@@ -50,8 +50,14 @@ export default defineSchema({
     ...syncFields,
     listId: v.optional(v.id('lists')),
     markAsOverdueScheudledFunctionId: v.optional(v.id('_scheduled_functions')),
-    /** When to send a push reminder (epoch ms). Mobile devices only. */
+    /** When to send push reminders (epoch ms, ascending). Mobile devices only. */
+    reminders: v.optional(v.array(v.number())),
+    reminderScheduledFunctionIds: v.optional(
+      v.array(v.id('_scheduled_functions')),
+    ),
+    /** The earliest of `reminders`, for app builds that know only one. */
     reminderAt: v.optional(v.number()),
+    /** Legacy: the single pending reminder before `reminders`. */
     reminderScheduledFunctionId: v.optional(v.id('_scheduled_functions')),
     title: v.string(),
     description: v.optional(v.string()),
@@ -106,8 +112,14 @@ export default defineSchema({
     dueDate: v.optional(v.string()),
     dueTime: v.optional(v.string()),
     completed: v.boolean(),
-    /** When to send a push reminder (epoch ms). Mobile devices only. */
+    /** When to send push reminders (epoch ms, ascending). Mobile devices only. */
+    reminders: v.optional(v.array(v.number())),
+    reminderScheduledFunctionIds: v.optional(
+      v.array(v.id('_scheduled_functions')),
+    ),
+    /** The earliest of `reminders`, for app builds that know only one. */
     reminderAt: v.optional(v.number()),
+    /** Legacy: the single pending reminder before `reminders`. */
     reminderScheduledFunctionId: v.optional(v.id('_scheduled_functions')),
     createdBy: v.string(),
   })

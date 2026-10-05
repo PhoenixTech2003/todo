@@ -2,7 +2,12 @@ import { v } from 'convex/values'
 import { internalMutation } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { deletedAncestor } from '../sync/model'
-import { describeDue, habitUnitDates, nextHabitReminder } from './reminderTimes'
+import {
+  describeDue,
+  habitUnitDates,
+  nextHabitReminder,
+  remindersOf,
+} from './reminderTimes'
 import type { MutationCtx } from '../_generated/server'
 import type { Doc, Id } from '../_generated/dataModel'
 
@@ -15,46 +20,65 @@ async function cancel(
   if (state?.state.kind === 'pending') await ctx.scheduler.cancel(job)
 }
 
-/** Replaces a todo's pending reminder with one for its current state. */
+/** Cancels an entry's pending reminders, including a legacy single one. */
+async function cancelAll(
+  ctx: MutationCtx,
+  entry: Doc<'todos'> | Doc<'subTasks'>,
+) {
+  for (const job of [
+    ...(entry.reminderScheduledFunctionIds ?? []),
+    entry.reminderScheduledFunctionId,
+  ])
+    await cancel(ctx, job)
+}
+
+/** Replaces a todo's pending reminders with ones for its current state. */
 export async function scheduleTodoReminder(
   ctx: MutationCtx,
   todo: Doc<'todos'>,
 ) {
-  await cancel(ctx, todo.reminderScheduledFunctionId)
-  let job: Id<'_scheduled_functions'> | undefined
+  await cancelAll(ctx, todo)
+  const jobs: Array<Id<'_scheduled_functions'>> = []
   if (
-    todo.reminderAt &&
-    todo.reminderAt > Date.now() &&
     todo.status !== 'completed' &&
     !(await deletedAncestor(ctx, 'todos', todo))
   )
-    job = await ctx.scheduler.runAt(
-      todo.reminderAt,
-      internal.notifications.reminders.fireTodo,
-      { todoId: todo._id, at: todo.reminderAt },
-    )
-  await ctx.db.patch(todo._id, { reminderScheduledFunctionId: job })
+    for (const at of remindersOf(todo))
+      if (at > Date.now())
+        jobs.push(
+          await ctx.scheduler.runAt(
+            at,
+            internal.notifications.reminders.fireTodo,
+            { todoId: todo._id, at },
+          ),
+        )
+  await ctx.db.patch(todo._id, {
+    reminderScheduledFunctionIds: jobs,
+    reminderScheduledFunctionId: undefined,
+  })
 }
 
-/** Replaces a subtask's pending reminder with one for its current state. */
+/** Replaces a subtask's pending reminders with ones for its current state. */
 export async function scheduleSubTaskReminder(
   ctx: MutationCtx,
   subTask: Doc<'subTasks'>,
 ) {
-  await cancel(ctx, subTask.reminderScheduledFunctionId)
-  let job: Id<'_scheduled_functions'> | undefined
-  if (
-    subTask.reminderAt &&
-    subTask.reminderAt > Date.now() &&
-    !subTask.completed &&
-    !(await deletedAncestor(ctx, 'subTasks', subTask))
-  )
-    job = await ctx.scheduler.runAt(
-      subTask.reminderAt,
-      internal.notifications.reminders.fireSubTask,
-      { subTaskId: subTask._id, at: subTask.reminderAt },
-    )
-  await ctx.db.patch(subTask._id, { reminderScheduledFunctionId: job })
+  await cancelAll(ctx, subTask)
+  const jobs: Array<Id<'_scheduled_functions'>> = []
+  if (!subTask.completed && !(await deletedAncestor(ctx, 'subTasks', subTask)))
+    for (const at of remindersOf(subTask))
+      if (at > Date.now())
+        jobs.push(
+          await ctx.scheduler.runAt(
+            at,
+            internal.notifications.reminders.fireSubTask,
+            { subTaskId: subTask._id, at },
+          ),
+        )
+  await ctx.db.patch(subTask._id, {
+    reminderScheduledFunctionIds: jobs,
+    reminderScheduledFunctionId: undefined,
+  })
 }
 
 /** Replaces a habit's pending reminder with the next one its settings call for. */
@@ -85,8 +109,7 @@ export const fireTodo = internalMutation({
   handler: async (ctx, { todoId, at }) => {
     const todo = await ctx.db.get(todoId)
     // A reminder moved or cleared since this run was scheduled.
-    if (!todo || todo.reminderAt !== at) return
-    await ctx.db.patch(todoId, { reminderScheduledFunctionId: undefined })
+    if (!todo || !remindersOf(todo).includes(at)) return
     if (
       todo.status === 'completed' ||
       (await deletedAncestor(ctx, 'todos', todo))
@@ -108,8 +131,7 @@ export const fireSubTask = internalMutation({
   args: { subTaskId: v.id('subTasks'), at: v.number() },
   handler: async (ctx, { subTaskId, at }) => {
     const subTask = await ctx.db.get(subTaskId)
-    if (!subTask || subTask.reminderAt !== at) return
-    await ctx.db.patch(subTaskId, { reminderScheduledFunctionId: undefined })
+    if (!subTask || !remindersOf(subTask).includes(at)) return
     if (subTask.completed || (await deletedAncestor(ctx, 'subTasks', subTask)))
       return
     const parent = await ctx.db.get(subTask.todoId)

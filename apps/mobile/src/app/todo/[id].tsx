@@ -11,7 +11,10 @@ import {
 import { Alert, Pressable, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
-import { describeTodoReminder } from '@todo/backend/convex/notifications/reminderTimes'
+import {
+  describeReminders,
+  remindersOf,
+} from '@todo/backend/convex/notifications/reminderTimes'
 import type { ReactNode } from 'react'
 import {
   TaskCard,
@@ -74,6 +77,7 @@ export default function TodoDetail() {
     )
 
   const due = gutterTime(todo.dueDate, todo.dueTime, todo.status)
+  const reminders = remindersOf(todo)
   const done = todo.status === 'completed'
   const fail = (error: Error) => showToast(error.message, 'error')
 
@@ -131,22 +135,24 @@ export default function TodoDetail() {
               params: { kind: 'todo', id: todo._id },
             })
           }
-          accessibilityHint="Sets a push reminder"
+          accessibilityHint="Sets push reminders"
         >
           <Particular label="Remind">
             <View className="flex-row items-center gap-2">
               <Bell
                 size={14}
-                color={todo.reminderAt ? theme.primary : theme.mutedForeground}
+                color={reminders.length ? theme.primary : theme.mutedForeground}
               />
               <Text
                 className={cn(
                   'text-sm',
-                  todo.reminderAt ? 'text-foreground' : 'text-muted-foreground',
+                  reminders.length
+                    ? 'text-foreground'
+                    : 'text-muted-foreground',
                 )}
               >
-                {todo.reminderAt
-                  ? describeTodoReminder(todo.reminderAt)
+                {reminders.length
+                  ? describeReminders(reminders)
                   : 'Add a reminder'}
               </Text>
             </View>
@@ -347,10 +353,10 @@ function SubtaskRow({
       }
       accessibilityHint="Opens the subtask"
       meta={
-        subtask.reminderAt && !subtask.completed ? (
+        remindersOf(subtask).length > 0 && !subtask.completed ? (
           <TaskChip
             icon={Bell}
-            label={describeTodoReminder(subtask.reminderAt)}
+            label={describeReminders(remindersOf(subtask))}
             color={theme.primary}
           />
         ) : undefined

@@ -95,7 +95,10 @@ describe('offline domain actions', () => {
         title: 'Weekly review',
         dueDate: '2026-10-02T09:00',
         recurrence: { freq: 'weekly', interval: 1 },
-        reminderAt: new Date('2026-10-02T08:50').getTime(),
+        reminders: [
+          new Date('2026-10-02T08:50').getTime(),
+          new Date('2026-10-01T09:00').getTime(),
+        ],
       },
       'task',
     )
@@ -105,14 +108,20 @@ describe('offline domain actions', () => {
       dueDate: '2026-10-02T09:00',
       recurrence: { freq: 'weekly', interval: 1 },
     })
-    expect(records.task!.reminderAt).toBe(
+    expect(records.task!.reminders).toEqual([
+      new Date('2026-10-01T09:00').getTime(),
       new Date('2026-10-02T08:50').getTime(),
+    ])
+    expect(records.task!.reminderAt).toBe(
+      new Date('2026-10-01T09:00').getTime(),
     )
     act('toggleTodoStatus', { todoId: 'task', status: 'completed' })
-    expect(records['recurrence:task:1']!.reminderAt).toBe(
+    expect(records['recurrence:task:1']!.reminders).toEqual([
+      new Date('2026-10-08T09:00').getTime(),
       new Date('2026-10-09T08:50').getTime(),
-    )
-    act('setTodoReminder', { todoId: 'task', reminderAt: null })
+    ])
+    act('setTodoReminders', { todoId: 'task', reminders: [] })
+    expect(records.task!.reminders).toEqual([])
     expect(records.task!.reminderAt).toBeNull()
 
     act(

@@ -4,8 +4,9 @@ import { useObservable, useValue } from '@legendapp/state/react'
 import { DueFields, dueArgument } from '@/components/date-fields'
 import { ReminderField } from '@/components/reminder-field'
 import {
-  reminderChoice,
-  resolveReminder,
+  reminderChoices,
+  remindersOf,
+  resolveReminders,
 } from '@todo/backend/convex/notifications/reminderTimes'
 import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import type { Due } from '@/components/date-fields'
@@ -33,11 +34,11 @@ export default function EditSubtask() {
     title: subtask?.title ?? params.title ?? '',
     description: subtask?.description ?? '',
     due: { date: subtask?.dueDate ?? '', time: subtask?.dueTime ?? '' } as Due,
-    reminder: reminderChoice(
-      subtask?.reminderAt,
+    reminders: reminderChoices(
+      subtask ? remindersOf(subtask) : [],
       subtask?.dueDate,
       subtask?.dueTime,
-    ) as ReminderChoice | null,
+    ) as Array<ReminderChoice>,
   })
   const title = useValue(form$.title)
   const due = useValue(form$.due)
@@ -49,8 +50,8 @@ export default function EditSubtask() {
       title: form.title,
       description: form.description.trim() || undefined,
       dueDate: dueArgument(form.due),
-      reminderAt: resolveReminder(
-        form.reminder,
+      reminders: resolveReminders(
+        form.reminders,
         form.due.date || null,
         form.due.time || null,
       ),
@@ -88,7 +89,7 @@ export default function EditSubtask() {
         textAlignVertical="top"
       />
       <DueFields due$={form$.due} />
-      <ReminderField reminder$={form$.reminder} due={due} />
+      <ReminderField reminders$={form$.reminders} due={due} />
       <Button
         label={id ? 'Save changes' : 'Add subtask'}
         disabled={!title.trim()}

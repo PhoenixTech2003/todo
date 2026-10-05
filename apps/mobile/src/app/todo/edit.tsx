@@ -9,8 +9,9 @@ import type { RecurrenceRule } from '@todo/backend/convex/todos/recurrence'
 import { DueFields, dueArgument } from '@/components/date-fields'
 import { ReminderField } from '@/components/reminder-field'
 import {
-  reminderChoice,
-  resolveReminder,
+  reminderChoices,
+  remindersOf,
+  resolveReminders,
 } from '@todo/backend/convex/notifications/reminderTimes'
 import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import type { Due } from '@/components/date-fields'
@@ -69,11 +70,11 @@ export default function EditTodo() {
     } as Due,
     priority: (todo?.priority ?? 'none') as Priority,
     repeat: presetOf(todo?.recurrence),
-    reminder: reminderChoice(
-      todo?.reminderAt,
+    reminders: reminderChoices(
+      todo ? remindersOf(todo) : [],
       todo?.dueDate,
       todo?.dueTime,
-    ) as ReminderChoice | null,
+    ) as Array<ReminderChoice>,
     saving: false,
   })
   const title = useValue(form$.title)
@@ -100,8 +101,8 @@ export default function EditTodo() {
       dueDate: dueArgument(form.due),
       priority: form.priority,
       recurrence: form.due.date ? rule : undefined,
-      reminderAt: resolveReminder(
-        form.reminder,
+      reminders: resolveReminders(
+        form.reminders,
         form.due.date || null,
         form.due.time || null,
       ),
@@ -173,7 +174,7 @@ export default function EditTodo() {
         textAlignVertical="top"
       />
       <DueFields due$={form$.due} />
-      <ReminderField reminder$={form$.reminder} due={due} />
+      <ReminderField reminders$={form$.reminders} due={due} />
       {due.date ? (
         <View className="gap-3">
           <Caption className="uppercase tracking-widest">Repeats</Caption>

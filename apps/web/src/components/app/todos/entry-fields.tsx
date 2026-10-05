@@ -10,9 +10,11 @@ import {
 } from 'date-fns'
 import { Bell, X } from 'lucide-react'
 import {
-  reminderChoice,
+  MAX_REMINDERS,
+  reminderChoices,
   reminderOffsets,
-  resolveReminder,
+  remindersOf,
+  resolveReminders,
 } from '@todo/backend/convex/notifications/reminderTimes'
 import {
   RECURRENCE_PRESETS,
@@ -21,7 +23,10 @@ import {
   sameRecurrence,
 } from '@todo/backend/convex/todos/recurrence'
 import { DateLeaf, Leaf, MonthSheet } from './date-leaf'
-import type { RecurrenceFreq, RecurrenceRule } from '@todo/backend/convex/todos/recurrence'
+import type {
+  RecurrenceFreq,
+  RecurrenceRule,
+} from '@todo/backend/convex/todos/recurrence'
 import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import { GUTTER } from '@/components/app/docket'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
@@ -506,29 +511,30 @@ export function PriorityMargin({
   )
 }
 
-/** The `reminderAt` to save for a form's reminder choice and due date. */
-export function reminderAtFor(choice: ReminderChoice | null, due?: Date) {
-  return resolveReminder(
-    choice,
+/** The reminders to save for a form's choices and due date. */
+export function remindersFor(choices: Array<ReminderChoice>, due?: Date) {
+  return resolveReminders(
+    choices,
     due ? format(due, 'yyyy-MM-dd') : null,
     due ? format(due, 'HH:mm') : null,
   )
 }
 
-/** The form choice for an entry's saved reminder. */
-export function reminderChoiceFor(entry: {
+/** The form choices for an entry's saved reminders. */
+export function reminderChoicesFor(entry: {
+  reminders?: Array<number>
   reminderAt?: number
   dueDate?: string
   dueTime?: string
 }) {
-  return reminderChoice(entry.reminderAt, entry.dueDate, entry.dueTime)
+  return reminderChoices(remindersOf(entry), entry.dueDate, entry.dueTime)
 }
 
 /**
- * A push reminder for the entry being written, delivered to the mobile app.
- * Relative choices follow the due date as it changes on the slip; a picked
- * moment is fixed, and chosen on the same month sheet and time rail as the
- * due date.
+ * Push reminders for the entry being written, delivered to the mobile app —
+ * as many as wanted. Relative choices toggle and follow the due date as it
+ * changes on the slip; a picked moment is fixed, and chosen on the same month
+ * sheet and time rail as the due date.
  */
 export function ReminderBand({
   due,
@@ -536,18 +542,30 @@ export function ReminderBand({
   onChange,
 }: {
   due?: Date
-  value: ReminderChoice | null
-  onChange: (choice: ReminderChoice | null) => void
+  value: Array<ReminderChoice>
+  onChange: (choices: Array<ReminderChoice>) => void
 }) {
-  const [picking, setPicking] = useState(false)
+  /** The fixed reminder open on the leaf, by its place in `value`. */
+  const [picking, setPicking] = useState<number | null>(null)
   const offsets = due ? reminderOffsets(format(due, 'HH:mm')) : []
-  const at = reminderAtFor(value, due)
-  const fixed = value && 'at' in value ? new Date(value.at) : null
-  const passed = at !== null && at <= Date.now()
+  const moments = remindersFor(value, due)
+  const full = value.length >= MAX_REMINDERS
+  const open = picking !== null ? value[picking] : undefined
+  const fixed = open && 'at' in open ? new Date(open.at) : null
 
-  const choose = (choice: ReminderChoice | null) => {
-    onChange(choice)
-    setPicking(false)
+  const hasOffset = (offset: number) =>
+    value.some((choice) => 'offset' in choice && choice.offset === offset)
+  const toggle = (offset: number) => {
+    setPicking(null)
+    onChange(
+      hasOffset(offset)
+        ? value.filter((c) => !('offset' in c && c.offset === offset))
+        : [...value, { offset }],
+    )
+  }
+  const remove = (index: number) => {
+    setPicking(null)
+    onChange(value.filter((_, i) => i !== index))
   }
 
   return (
@@ -556,8 +574,11 @@ export function ReminderBand({
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <button
             type="button"
-            className={chipClasses(!value)}
-            onClick={() => choose(null)}
+            className={chipClasses(!value.length)}
+            onClick={() => {
+              setPicking(null)
+              onChange([])
+            }}
           >
             Off
           </button>
@@ -565,51 +586,91 @@ export function ReminderBand({
             <button
               key={offset}
               type="button"
-              className={chipClasses(
-                !!value && 'offset' in value && value.offset === offset,
-              )}
-              onClick={() => choose({ offset })}
+              aria-pressed={hasOffset(offset)}
+              disabled={!hasOffset(offset) && full}
+              className={chipClasses(hasOffset(offset))}
+              onClick={() => toggle(offset)}
             >
               {label}
             </button>
           ))}
+          {value.map((choice, index) =>
+            'at' in choice ? (
+              <span
+                key={index}
+                className={cn(
+                  chipClasses(true),
+                  'inline-flex items-center gap-1 tabular-nums',
+                )}
+              >
+                <button
+                  type="button"
+                  aria-expanded={picking === index}
+                  onClick={() =>
+                    setPicking((current) => (current === index ? null : index))
+                  }
+                >
+                  {format(choice.at, 'd MMM HH:mm')}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove the reminder at ${format(choice.at, 'd MMM HH:mm')}`}
+                  onClick={() => remove(index)}
+                >
+                  <X className="size-3" aria-hidden />
+                </button>
+              </span>
+            ) : null,
+          )}
           <button
             type="button"
-            aria-expanded={picking}
-            className={cn(
-              chipClasses(picking || !!fixed),
-              fixed && 'tabular-nums',
-            )}
+            disabled={full}
+            className={chipClasses(false)}
             onClick={() => {
-              if (!fixed)
-                onChange({
-                  at: at ?? addHours(startOfHour(new Date()), 1).getTime(),
-                })
-              setPicking((open) => !open)
+              const last = moments[moments.length - 1] as number | undefined
+              onChange([
+                ...value,
+                {
+                  at: last
+                    ? last + 3_600_000
+                    : addHours(startOfHour(new Date()), 1).getTime(),
+                },
+              ])
+              setPicking(value.length)
             }}
           >
-            {fixed ? format(fixed, 'd MMM HH:mm') : 'Pick a time'}
+            Add a time
           </button>
         </div>
-        {at !== null && (
-          <p
-            className={cn(
-              'flex w-full items-center gap-1.5 pl-[5.25rem] text-[11px]',
-              passed ? 'text-destructive' : 'text-muted-foreground',
-            )}
-          >
-            <Bell className="size-3" aria-hidden />
-            {passed
-              ? 'That moment has passed — pick a later one.'
-              : `Push to the mobile app · ${format(at, "EEE d MMM 'at' HH:mm")}`}
-          </p>
-        )}
+        {moments.map((at) => {
+          const passed = at <= Date.now()
+          return (
+            <p
+              key={at}
+              className={cn(
+                'flex w-full items-center gap-1.5 pl-[5.25rem] text-[11px]',
+                passed ? 'text-destructive' : 'text-muted-foreground',
+              )}
+            >
+              <Bell className="size-3" aria-hidden />
+              {passed
+                ? `${format(at, "EEE d MMM 'at' HH:mm")} has passed — pick a later one.`
+                : `Push to the mobile app · ${format(at, "EEE d MMM 'at' HH:mm")}`}
+            </p>
+          )
+        })}
       </Band>
 
-      <Leaf open={picking && !!fixed}>
+      <Leaf open={!!fixed}>
         <DateLeaf
           value={fixed ?? undefined}
-          onChange={(date) => onChange({ at: date.getTime() })}
+          onChange={(date) =>
+            onChange(
+              value.map((choice, i) =>
+                i === picking ? { at: date.getTime() } : choice,
+              ),
+            )
+          }
         />
       </Leaf>
     </>

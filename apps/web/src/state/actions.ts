@@ -1,13 +1,20 @@
 import { isPastDue } from '@todo/backend/convex/todos/due'
 import { nextOccurrenceDate } from '@todo/backend/convex/todos/recurrence'
-import { shiftReminder } from '@todo/backend/convex/notifications/reminderTimes'
+import {
+  reminderFields,
+  remindersOf,
+  shiftReminder,
+} from '@todo/backend/convex/notifications/reminderTimes'
 import { allRecords, isLive } from './model'
 import type { Kind, RecordData, Replica } from './model'
 
 type DueFields = Pick<
   RecordData,
-  'title' | 'description' | 'dueDate' | 'priority' | 'recurrence' | 'reminderAt'
->
+  'title' | 'description' | 'dueDate' | 'priority' | 'recurrence'
+> & {
+  /** Push reminders; left out on an update, they stay as they were. */
+  reminders?: Array<number>
+}
 export type ActionArgs = {
   createWorkspace: { title: string }
   updateWorkspaceDetails: { workspaceId: string; title: string }
@@ -24,25 +31,25 @@ export type ActionArgs = {
   moveTodoToList: { todoId: string; listId?: string }
   removeTodoFromDate: { todoId: string }
   deleteTodo: { todoId: string }
-  /** Push reminder for the mobile app; null clears it. */
-  setTodoReminder: { todoId: string; reminderAt: number | null }
+  /** Push reminders for the mobile app; an empty list clears them. */
+  setTodoReminders: { todoId: string; reminders: Array<number> }
   addSubTask: {
     todoId: string
     title: string
     description?: string
     dueDate?: string
-    reminderAt?: number | null
+    reminders?: Array<number>
   }
   updateSubTask: {
     subTaskId: string
     title: string
     description?: string
     dueDate?: string
-    /** Left out, the reminder stays as it was. */
-    reminderAt?: number | null
+    /** Left out, the reminders stay as they were. */
+    reminders?: Array<number>
   }
-  /** Push reminder for the mobile app; null clears it. */
-  setSubTaskReminder: { subTaskId: string; reminderAt: number | null }
+  /** Push reminders for the mobile app; an empty list clears them. */
+  setSubTaskReminders: { subTaskId: string; reminders: Array<number> }
   toggleSubTask: { subTaskId: string; completed: boolean }
   deleteSubTask: { subTaskId: string }
   createHabit: {
@@ -134,9 +141,11 @@ export function changesFor<T extends keyof ActionArgs>(
             dueDate: next,
             dueTime: row.dueTime,
             timeZone: row.timeZone ?? zone,
-            reminderAt: row.reminderAt
-              ? shiftReminder(row.reminderAt, row.dueDate, next)
-              : null,
+            ...reminderFields(
+              remindersOf(row).map((at) =>
+                shiftReminder(at, row.dueDate!, next),
+              ),
+            ),
             status: 'pending',
           },
           nextId,
@@ -200,7 +209,7 @@ export function changesFor<T extends keyof ActionArgs>(
           ...fields,
           listId: a.listId ?? null,
           recurrenceIndex: a.recurrence ? 0 : null,
-          reminderAt: a.reminderAt ?? null,
+          ...reminderFields(a.reminders ?? []),
         })
       else {
         const row = get(a.todoId, 'todos')
@@ -209,8 +218,7 @@ export function changesFor<T extends keyof ActionArgs>(
           recurrenceIndex: fields.recurrence
             ? (row.recurrenceIndex ?? 0)
             : null,
-          // Left out, the reminder stays as it was.
-          ...(a.reminderAt !== undefined && { reminderAt: a.reminderAt }),
+          ...(a.reminders && reminderFields(a.reminders)),
         })
       }
       break
@@ -236,8 +244,8 @@ export function changesFor<T extends keyof ActionArgs>(
     case 'deleteTodo':
       remove(get(a.todoId, 'todos'))
       break
-    case 'setTodoReminder':
-      patch(get(a.todoId, 'todos'), { reminderAt: a.reminderAt })
+    case 'setTodoReminders':
+      patch(get(a.todoId, 'todos'), reminderFields(a.reminders))
       break
     case 'addSubTask':
       get(a.todoId, 'todos')
@@ -247,7 +255,7 @@ export function changesFor<T extends keyof ActionArgs>(
         description: a.description ?? null,
         ...due(a.dueDate),
         completed: false,
-        reminderAt: a.reminderAt ?? null,
+        ...reminderFields(a.reminders ?? []),
       })
       break
     case 'updateSubTask':
@@ -255,11 +263,11 @@ export function changesFor<T extends keyof ActionArgs>(
         title: title(a.title),
         description: a.description ?? null,
         ...due(a.dueDate),
-        ...(a.reminderAt !== undefined && { reminderAt: a.reminderAt }),
+        ...(a.reminders && reminderFields(a.reminders)),
       })
       break
-    case 'setSubTaskReminder':
-      patch(get(a.subTaskId, 'subTasks'), { reminderAt: a.reminderAt })
+    case 'setSubTaskReminders':
+      patch(get(a.subTaskId, 'subTasks'), reminderFields(a.reminders))
       break
     case 'toggleSubTask': {
       const row = get(a.subTaskId, 'subTasks')

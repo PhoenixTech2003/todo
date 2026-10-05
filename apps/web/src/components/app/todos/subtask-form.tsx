@@ -7,8 +7,8 @@ import {
   EntryMark,
   ReminderBand,
   WhenBands,
-  reminderAtFor,
-  reminderChoiceFor,
+  reminderChoicesFor,
+  remindersFor,
 } from './entry-fields'
 import {
   DateAwareTitleInput,
@@ -44,12 +44,12 @@ interface SubtaskPayload {
   title: string
   description?: string
   dueDate?: string
-  reminderAt: number | null
+  reminders: Array<number>
 }
 
 interface SubtaskSlipProps {
   defaultValues: SubtaskFormValues
-  defaultReminder?: ReminderChoice | null
+  defaultReminders?: Array<ReminderChoice>
   submitLabel: string
   messages: { loading: string; success: string; error: string }
   submit: (payload: SubtaskPayload) => Promise<unknown>
@@ -58,13 +58,13 @@ interface SubtaskSlipProps {
 
 function SubtaskSlip({
   defaultValues,
-  defaultReminder = null,
+  defaultReminders = [],
   submitLabel,
   messages,
   submit,
   onClose,
 }: SubtaskSlipProps) {
-  const [reminder, setReminder] = useState(defaultReminder)
+  const [reminders, setReminders] = useState(defaultReminders)
   const form = useForm({
     defaultValues,
     validators: {
@@ -82,7 +82,7 @@ function SubtaskSlip({
               "yyyy-MM-dd'T'HH:mm",
             )
           : undefined,
-        reminderAt: reminderAtFor(reminder, formData.value.dueDate),
+        reminders: remindersFor(reminders, formData.value.dueDate),
       })
 
       toast.promise(promise, {
@@ -189,8 +189,8 @@ function SubtaskSlip({
           children={(dueDate) => (
             <ReminderBand
               due={dueDate}
-              value={reminder}
-              onChange={setReminder}
+              value={reminders}
+              onChange={setReminders}
             />
           )}
         />
@@ -266,7 +266,7 @@ export function UpdateSubtaskForm({
         description: subtask.description,
         dueDate: subtaskDueDate(subtask),
       }}
-      defaultReminder={reminderChoiceFor(subtask)}
+      defaultReminders={reminderChoicesFor(subtask)}
       submitLabel="Save subtask"
       messages={{
         loading: 'Saving the subtask…',

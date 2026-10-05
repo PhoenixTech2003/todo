@@ -4,7 +4,7 @@ import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
 /**
  * ── Reminders ──
  *
- * A todo reminds once, at an absolute moment. A habit reminds at a time of
+ * A todo or subtask reminds at any number of absolute moments. A habit reminds at a time of
  * day, on chosen weekdays (none chosen = every day), until it is marked for
  * its day or week.
  *
@@ -136,6 +136,64 @@ export function reminderChoice(
   return preset ? { offset: preset.offset } : { at }
 }
 
+/** The form choices for saved reminders, presets where they match. */
+export function reminderChoices(
+  list: Array<number>,
+  dueDate: string | null | undefined,
+  dueTime: string | null | undefined,
+): Array<ReminderChoice> {
+  return list.map((at) => reminderChoice(at, dueDate, dueTime)!)
+}
+
+/** The moments a form's choices come to, earliest first, without repeats. */
+export function resolveReminders(
+  choices: Array<ReminderChoice>,
+  dueDate: string | null | undefined,
+  dueTime: string | null | undefined,
+): Array<number> {
+  return sortReminders(
+    choices
+      .map((choice) => resolveReminder(choice, dueDate, dueTime))
+      .filter((at): at is number => at !== null),
+  )
+}
+
+export const MAX_REMINDERS = 10
+
+export function sortReminders(list: Array<number>) {
+  return [...new Set(list)].sort((a, b) => a - b)
+}
+
+/** An entry's reminders; rows saved before the list carry one `reminderAt`. */
+export function remindersOf(entry: {
+  reminders?: Array<number> | null
+  reminderAt?: number | null
+}): Array<number> {
+  return entry.reminders ?? (entry.reminderAt ? [entry.reminderAt] : [])
+}
+
+/**
+ * The fields that save a list of reminders. `reminderAt` mirrors the earliest
+ * so app builds that know a single reminder still show one.
+ */
+export function reminderFields(list: Array<number>) {
+  const reminders = sortReminders(list)
+  return { reminders, reminderAt: reminders[0] ?? null }
+}
+
+/**
+ * An older app build edits only `reminderAt`, the earliest reminder: swap
+ * that one and keep the rest.
+ */
+export function replaceEarliestReminder(
+  current: Array<number>,
+  earliest: number | null | undefined,
+  next: number | null | undefined,
+) {
+  const rest = current.filter((at) => at !== earliest)
+  return sortReminders(next ? [...rest, next] : rest)
+}
+
 /** One-tap reminders relative to the due moment, still in the future. */
 export function todoReminderPresets(
   dueDate: string | null | undefined,
@@ -154,6 +212,16 @@ export function todoReminderPresets(
 export function describeTodoReminder(at: number | null | undefined) {
   if (!at) return 'Off'
   return format(at, "EEE d MMM 'at' HH:mm")
+}
+
+/** A line for an entry's reminders: the next one, and how many more. */
+export function describeReminders(list: Array<number>, now = Date.now()) {
+  if (!list.length) return 'Off'
+  const next = list.find((at) => at > now) ?? list[list.length - 1]
+  const more = list.length - 1
+  return more
+    ? `${describeTodoReminder(next)} · +${more} more`
+    : describeTodoReminder(next)
 }
 
 /**

@@ -8,6 +8,11 @@ import {
   scheduleSubTaskReminder,
   scheduleTodoReminder,
 } from '../notifications/reminders'
+import {
+  reminderFields,
+  remindersOf,
+  replaceEarliestReminder,
+} from '../notifications/reminderTimes'
 import { kindValidator, patchValidator } from './validators'
 import {
   bumpHead,
@@ -18,6 +23,7 @@ import {
   record,
   validate,
 } from './model'
+import type { Doc } from '../_generated/dataModel'
 
 export const write = mutation({
   args: {
@@ -63,6 +69,25 @@ export const write = mutation({
       }
     }
     if (inheritedDelete) patch.deleted = true
+    const { reminders, reminderAt } = args.fields
+    if (
+      (args.kind === 'todos' || args.kind === 'subTasks') &&
+      (reminders !== undefined || reminderAt !== undefined)
+    ) {
+      const saved = row as Doc<'todos' | 'subTasks'> | null
+      Object.assign(
+        patch,
+        reminderFields(
+          reminders !== undefined
+            ? (reminders ?? [])
+            : replaceEarliestReminder(
+                saved ? remindersOf(saved) : [],
+                saved?.reminderAt,
+                reminderAt,
+              ),
+        ),
+      )
+    }
     for (const field of Object.keys(patch))
       if (patch[field] === null) patch[field] = undefined
     if (!row) {

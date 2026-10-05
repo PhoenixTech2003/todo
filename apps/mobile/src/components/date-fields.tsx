@@ -87,6 +87,9 @@ export function DueFields({
   const theme = useTheme()
   const due = useValue(due$)
   const value = asDate(due)
+  // Replace the object rather than set a child: an in-place change keeps its
+  // reference, and the React Compiler skips renders for an unchanged one.
+  const set = (change: Partial<Due>) => due$.set({ ...due$.peek(), ...change })
   return (
     <View className="gap-3">
       <Caption className="uppercase tracking-widest">{label}</Caption>
@@ -99,7 +102,7 @@ export function DueFields({
               key={quick.label}
               label={quick.label}
               active={active}
-              onPress={() => due$.date.set(active ? '' : date)}
+              onPress={() => set({ date: active ? '' : date })}
             />
           )
         })}
@@ -108,7 +111,7 @@ export function DueFields({
         <Picker
           mode="date"
           value={value}
-          onPick={(date) => due$.date.set(format(date, 'yyyy-MM-dd'))}
+          onPick={(date) => set({ date: format(date, 'yyyy-MM-dd') })}
         >
           <CalendarDays size={15} color={theme.mutedForeground} />
           <Text className="font-sans-medium text-[13px] text-foreground">
@@ -119,7 +122,7 @@ export function DueFields({
           <Picker
             mode="time"
             value={value}
-            onPick={(date) => due$.time.set(format(date, 'HH:mm'))}
+            onPick={(date) => set({ time: format(date, 'HH:mm') })}
           >
             <Clock size={15} color={theme.mutedForeground} />
             <Text className="font-sans-medium text-[13px] text-foreground">
@@ -128,7 +131,7 @@ export function DueFields({
           </Picker>
         ) : due.date ? (
           <Pressable
-            onPress={() => due$.time.set('17:00')}
+            onPress={() => set({ time: '17:00' })}
             className="min-h-12 flex-row items-center gap-2 rounded-xl border border-dashed border-border px-3"
           >
             <Clock size={15} color={theme.mutedForeground} />
