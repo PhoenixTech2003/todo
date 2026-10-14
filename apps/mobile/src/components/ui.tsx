@@ -15,7 +15,12 @@ import { useNavigation } from 'expo-router'
 import type { Observable } from '@legendapp/state'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
-import type { PressableProps, TextInputProps, TextProps } from 'react-native'
+import type {
+  TextInput as NativeTextInput,
+  PressableProps,
+  TextInputProps,
+  TextProps,
+} from 'react-native'
 import { useContrastSurface, useTheme } from '@/lib/theme'
 import { cn } from '@/lib/cn'
 
@@ -133,6 +138,7 @@ export function Field({
   value$,
   label,
   className,
+  autoFocus,
   ...props
 }: Omit<TextInputProps, 'value' | 'onChangeText'> & {
   value$: Observable<string>
@@ -141,6 +147,19 @@ export function Field({
 }) {
   const theme = useTheme()
   const value = useValue(value$)
+  const navigation = useNavigation()
+  const input = useRef<NativeTextInput>(null)
+  // Focusing while a sheet is still sliding in measures the field mid-slide,
+  // so the keyboard-aware scroller jumps to the bottom. Wait for it to settle.
+  useEffect(() => {
+    if (!autoFocus) return
+    return navigation.addListener(
+      'transitionEnd' as never,
+      (event: { data?: { closing?: boolean } }) => {
+        if (!event.data?.closing) input.current?.focus()
+      },
+    )
+  }, [autoFocus, navigation])
   return (
     <View className="gap-2.5">
       {label ? (
@@ -148,6 +167,7 @@ export function Field({
       ) : null}
       <TextInput
         {...props}
+        ref={input}
         value={value}
         onChangeText={(text) => value$.set(text)}
         placeholderTextColor={theme.mutedForeground}

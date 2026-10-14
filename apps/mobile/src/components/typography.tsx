@@ -1,5 +1,5 @@
 import { Text as NativeText, TextInput as NativeTextInput } from 'react-native'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ComponentPropsWithRef } from 'react'
 import { cn } from '@/lib/cn'
 
 /** Explicit font families keep Inter's weights consistent on iOS and Android. */
@@ -13,6 +13,6 @@ export function Text({
 export function TextInput({
   className,
   ...props
-}: ComponentProps<typeof NativeTextInput>) {
+}: ComponentPropsWithRef<typeof NativeTextInput>) {
   return <NativeTextInput {...props} className={cn('font-sans', className)} />
 }
