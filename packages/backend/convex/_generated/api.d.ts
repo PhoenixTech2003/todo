@@ -10,11 +10,17 @@
 
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
+import type * as habits_xp from "../habits/xp.js";
+import type * as http from "../http.js";
 import type * as notes_actions from "../notes/actions.js";
 import type * as notes_http from "../notes/http.js";
 import type * as notes_model from "../notes/model.js";
 import type * as notes_mutations from "../notes/mutations.js";
 import type * as notes_queries from "../notes/queries.js";
+import type * as notifications_mutation from "../notifications/mutation.js";
+import type * as notifications_push from "../notifications/push.js";
+import type * as notifications_reminderTimes from "../notifications/reminderTimes.js";
+import type * as notifications_reminders from "../notifications/reminders.js";
 import type * as planner_actions from "../planner/actions.js";
 import type * as planner_edit from "../planner/edit.js";
 import type * as planner_model from "../planner/model.js";
@@ -22,13 +28,6 @@ import type * as planner_mutations from "../planner/mutations.js";
 import type * as planner_queries from "../planner/queries.js";
 import type * as planner_rank from "../planner/rank.js";
 import type * as planner_validators from "../planner/validators.js";
-import type * as todos_schedule from "../todos/schedule.js";
-import type * as habits_xp from "../habits/xp.js";
-import type * as http from "../http.js";
-import type * as notifications_mutation from "../notifications/mutation.js";
-import type * as notifications_push from "../notifications/push.js";
-import type * as notifications_reminderTimes from "../notifications/reminderTimes.js";
-import type * as notifications_reminders from "../notifications/reminders.js";
 import type * as sync_model from "../sync/model.js";
 import type * as sync_mutations from "../sync/mutations.js";
 import type * as sync_queries from "../sync/queries.js";
@@ -36,6 +35,7 @@ import type * as sync_validators from "../sync/validators.js";
 import type * as todos_due from "../todos/due.js";
 import type * as todos_mutations from "../todos/mutations.js";
 import type * as todos_recurrence from "../todos/recurrence.js";
+import type * as todos_schedule from "../todos/schedule.js";
 
 import type {
   ApiFromModules,
@@ -46,11 +46,17 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   crons: typeof crons;
+  "habits/xp": typeof habits_xp;
+  http: typeof http;
   "notes/actions": typeof notes_actions;
   "notes/http": typeof notes_http;
   "notes/model": typeof notes_model;
   "notes/mutations": typeof notes_mutations;
   "notes/queries": typeof notes_queries;
+  "notifications/mutation": typeof notifications_mutation;
+  "notifications/push": typeof notifications_push;
+  "notifications/reminderTimes": typeof notifications_reminderTimes;
+  "notifications/reminders": typeof notifications_reminders;
   "planner/actions": typeof planner_actions;
   "planner/edit": typeof planner_edit;
   "planner/model": typeof planner_model;
@@ -58,13 +64,6 @@ declare const fullApi: ApiFromModules<{
   "planner/queries": typeof planner_queries;
   "planner/rank": typeof planner_rank;
   "planner/validators": typeof planner_validators;
-  "todos/schedule": typeof todos_schedule;
-  "habits/xp": typeof habits_xp;
-  http: typeof http;
-  "notifications/mutation": typeof notifications_mutation;
-  "notifications/push": typeof notifications_push;
-  "notifications/reminderTimes": typeof notifications_reminderTimes;
-  "notifications/reminders": typeof notifications_reminders;
   "sync/model": typeof sync_model;
   "sync/mutations": typeof sync_mutations;
   "sync/queries": typeof sync_queries;
@@ -72,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   "todos/due": typeof todos_due;
   "todos/mutations": typeof todos_mutations;
   "todos/recurrence": typeof todos_recurrence;
+  "todos/schedule": typeof todos_schedule;
 }>;
 
 /**
