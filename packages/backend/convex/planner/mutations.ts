@@ -1,4 +1,5 @@
 import { ConvexError, v } from 'convex/values'
+import { fromZonedTime } from 'date-fns-tz'
 import { internalMutation, mutation } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
@@ -32,6 +33,24 @@ async function settingsOf(ctx: MutationCtx, owner: string) {
 }
 
 /**
+ * When the next evening draft should start. If today's draft time has
+ * already passed and tomorrow has no plan yet, that is now: the next cron
+ * run drafts it and sends the notification.
+ */
+async function firstRunAt(
+  ctx: MutationCtx,
+  owner: string,
+  time: string,
+  timeZone: string,
+) {
+  const now = Date.now()
+  const today = localDay(timeZone, now)
+  const passed = fromZonedTime(`${today}T${time}`, timeZone).getTime() <= now
+  if (passed && !(await planFor(ctx, owner, nextDay(today)))) return now
+  return nextRunAt(time, timeZone, now)
+}
+
+/**
  * Gives every user an evening draft at 20:00 local time from their first
  * visit, and follows them when their time zone changes.
  */
@@ -44,7 +63,11 @@ export const ensureSettings = mutation({
     const settings = await settingsOf(ctx, user._id)
     if (settings?.timeZone === timeZone) return null
     const time = settings?.time ?? DEFAULT_PLAN_TIME
-    const fields = { time, timeZone, nextRunAt: nextRunAt(time, timeZone, Date.now()) }
+    const fields = {
+      time,
+      timeZone,
+      nextRunAt: await firstRunAt(ctx, user._id, time, timeZone),
+    }
     if (settings) await ctx.db.patch(settings._id, fields)
     else await ctx.db.insert('planSettings', { createdBy: user._id, ...fields })
     return null
@@ -58,7 +81,11 @@ export const saveSettings = mutation({
     const user = await authComponent.getAuthUser(ctx)
     if (!TIME.test(time)) throw new ConvexError('Choose a time like 20:00')
     if (!isTimeZone(timeZone)) throw new ConvexError('Unknown time zone')
-    const fields = { time, timeZone, nextRunAt: nextRunAt(time, timeZone, Date.now()) }
+    const fields = {
+      time,
+      timeZone,
+      nextRunAt: await firstRunAt(ctx, user._id, time, timeZone),
+    }
     const settings = await settingsOf(ctx, user._id)
     if (settings) await ctx.db.patch(settings._id, fields)
     else await ctx.db.insert('planSettings', { createdBy: user._id, ...fields })

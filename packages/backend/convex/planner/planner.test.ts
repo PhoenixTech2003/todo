@@ -196,4 +196,31 @@ describe('3-3-3 drafts', () => {
     const habits = await t.run((ctx) => ctx.db.query('habits').collect())
     expect(habits.filter((h) => h.focus)).toHaveLength(3)
   })
+
+  it('drafts tomorrow straight away when today’s draft time has passed', async () => {
+    vi.useFakeTimers()
+    // 21:20 in Blantyre (UTC+2), after the 20:00 default.
+    vi.setSystemTime(new Date('2026-10-16T19:20:00Z'))
+    const { t, user } = setup()
+    await user.mutation(api.planner.mutations.ensureSettings, {
+      timeZone: 'Africa/Blantyre',
+    })
+    const settings = await t.run((ctx) => ctx.db.query('planSettings').unique())
+    expect(settings?.nextRunAt).toBe(Date.now())
+
+    // With tomorrow already planned, the draft waits for tomorrow evening.
+    await t.mutation(internal.planner.mutations.saveDraft, {
+      owner: 'owner',
+      date: '2026-10-17',
+      notes: [],
+      notify: false,
+    })
+    await user.mutation(api.planner.mutations.saveSettings, {
+      time: '19:00',
+      timeZone: 'Africa/Blantyre',
+    })
+    const later = await t.run((ctx) => ctx.db.query('planSettings').unique())
+    expect(later?.nextRunAt).toBe(new Date('2026-10-17T17:00:00Z').getTime())
+    vi.useRealTimers()
+  })
 })
