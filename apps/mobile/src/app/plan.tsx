@@ -3,14 +3,16 @@ import { useState } from 'react'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 import { format, parseISO } from 'date-fns'
-import { useValue } from '@legendapp/state/react'
+import { useObservable, useValue } from '@legendapp/state/react'
 import { useAction, useMutation } from 'convex/react'
-import { Check, RotateCcw } from 'lucide-react-native'
+import { Check, ChevronRight, RotateCcw, Sparkles } from 'lucide-react-native'
 import { api } from '@todo/backend/convex/_generated/api'
-import { PlanBlocks } from '@/components/plan/plan-blocks'
+import { BLOCKS, PlanBlocks } from '@/components/plan/plan-blocks'
 import { errorText, usePlan } from '@/components/plan/use-plan'
 import type { Plan } from '@/components/plan/use-plan'
-import { Button, Caption, Choice, Docket, DocketHeader, Screen } from '@/components/ui'
+import { Button, Caption, Choice, Screen, Segmented } from '@/components/ui'
+import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/cn'
 import { useLocalQuery } from '@/state/hooks'
 import { planLists$ } from '@/state/plan'
 import { showToast } from '@/state/ui'
@@ -22,62 +24,107 @@ const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 export default function PlanScreen() {
   const { overview, tomorrow } = usePlan()
   const saveSettings = useMutation(api.planner.mutations.saveSettings)
+  const view$ = useObservable<'today' | 'tomorrow'>('today')
+  const view = useValue(view$)
+  const showToday = view === 'today' && !!overview?.today
 
   return (
-    <Screen back title="Plan" subtitle="Deep work, then important tasks, then rest">
+    <Screen
+      back
+      title={showToday ? 'Today' : 'Tomorrow'}
+      subtitle="3-3-3 plan"
+      toolbar={
+        overview?.today ? (
+          <Segmented
+            value$={view$}
+            options={[
+              { value: 'today', label: 'Today' },
+              { value: 'tomorrow', label: 'Tomorrow' },
+            ]}
+          />
+        ) : undefined
+      }
+    >
       {overview ? (
-        <>
-          <Tomorrow date={tomorrow} plan={overview.tomorrow} />
-          {overview.today && <Today plan={overview.today} />}
-          <Docket>
-            <DocketHeader label="Evening draft" />
-            <View className="gap-3 px-5 pb-5">
-              <Text className="text-sm leading-5 text-muted-foreground">
-                Tomorrow’s draft arrives at this time each evening, ranked by
-                priority, then due date, then whatever has waited longest.
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {EVENING.map((time) => (
-                  <Choice
-                    key={time}
-                    label={time}
-                    active={(overview.settings?.time ?? '20:00') === time}
-                    onPress={() =>
-                      void saveSettings({ time, timeZone: timeZone() }).catch(
-                        (error: unknown) => showToast(errorText(error), 'error'),
-                      )
-                    }
-                  />
-                ))}
-              </View>
-              {!overview.connected && (
-                <Caption>
-                  Connect To-do from the Notes app to bring brainstorming
-                  notes into the plan.
-                </Caption>
-              )}
+        <View className="gap-10">
+          {showToday && overview.today ? (
+            <Today plan={overview.today} />
+          ) : (
+            <Tomorrow date={tomorrow} plan={overview.tomorrow} />
+          )}
+          <View className="gap-3 border-t border-hairline pt-6">
+            <Text className="text-[15px] font-sans-semibold text-foreground">
+              Evening draft
+            </Text>
+            <Text className="text-sm leading-5 text-muted-foreground">
+              Tomorrow’s draft arrives at this time each evening.
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {EVENING.map((time) => (
+                <Choice
+                  key={time}
+                  label={time}
+                  active={(overview.settings?.time ?? '20:00') === time}
+                  onPress={() =>
+                    void saveSettings({ time, timeZone: timeZone() }).catch(
+                      (error: unknown) => showToast(errorText(error), 'error'),
+                    )
+                  }
+                />
+              ))}
             </View>
-          </Docket>
-        </>
+            {!overview.connected && (
+              <Caption className="text-[12px] leading-5">
+                To bring in ideas from brainstorming notes, open Notes and
+                choose Connect To-do from your account menu.
+              </Caption>
+            )}
+          </View>
+        </View>
       ) : null}
     </Screen>
   )
 }
 
-function Heading({ label, date, status }: { label: string; date: string; status: string }) {
+function Status({
+  date,
+  chip,
+  tone = 'muted',
+}: {
+  date: string
+  chip: string
+  tone?: 'muted' | 'draft' | 'done'
+}) {
   return (
-    <View className="gap-1">
-      <Text className="text-[30px] font-sans-semibold tracking-[-1px] text-foreground">
-        {label}
+    <View className="flex-row items-center gap-2">
+      <Text className="text-[15px] text-muted-foreground">
+        {format(parseISO(date), 'EEEE d MMMM')}
       </Text>
-      <Caption>
-        {format(parseISO(date), 'EEEE d MMMM')} / {status}
-      </Caption>
+      <View
+        className={cn(
+          'rounded-full px-2.5 py-1',
+          tone === 'draft' && 'bg-primary/15',
+          tone === 'done' && 'bg-success/15',
+          tone === 'muted' && 'bg-muted',
+        )}
+      >
+        <Text
+          className={cn(
+            'text-[11px] font-sans-semibold',
+            tone === 'draft' && 'text-primary',
+            tone === 'done' && 'text-success',
+            tone === 'muted' && 'text-muted-foreground',
+          )}
+        >
+          {chip}
+        </Text>
+      </View>
     </View>
   )
 }
 
 function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
+  const theme = useTheme()
   const planTomorrow = useAction(api.planner.actions.planTomorrow)
   const updateSlots = useMutation(api.planner.mutations.updateSlots)
   const discard = useMutation(api.planner.mutations.discard)
@@ -100,18 +147,39 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
 
   if (!plan || plan.status === 'denied')
     return (
-      <View className="gap-4">
-        <Heading label="Tomorrow" date={date} status={plan ? 'draft discarded' : 'no draft yet'} />
-        <Text className="text-[15px] leading-6 text-muted-foreground">
-          {plan
-            ? 'You discarded tonight’s draft. Draft it again whenever you’re ready.'
-            : 'Your draft arrives in the evening. Draft it now to see what tomorrow looks like.'}
-        </Text>
-        <Button
-          label={busy === 'drafting' ? 'Drafting…' : 'Plan tomorrow'}
-          disabled={!!busy}
-          onPress={() => void run('drafting', () => planTomorrow({ date }))}
-        />
+      <View className="gap-5">
+        <Status date={date} chip={plan ? 'Discarded' : 'Not planned'} />
+        <View className="gap-4 rounded-[24px] border border-hairline bg-card p-6">
+          <View className="flex-row gap-2">
+            {BLOCKS.map((block) => (
+              <View key={block.slot} className="flex-1 flex-row gap-1">
+                {[0, 1, 2].map((i) => (
+                  <View
+                    key={i}
+                    className="h-2.5 flex-1 rounded-full"
+                    style={{ backgroundColor: block.ink(theme), opacity: 0.25 }}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+          <Text className="text-[19px] font-sans-semibold leading-6 text-foreground">
+            {plan
+              ? 'You discarded tonight’s draft.'
+              : 'Your draft for tomorrow arrives this evening.'}
+          </Text>
+          <Text className="text-sm leading-5 text-muted-foreground">
+            One task for your first three hours, three important tasks for the
+            next three, then your focus habits. Picked by priority, then due
+            date, then whatever has waited longest.
+          </Text>
+          <Button
+            icon={Sparkles}
+            label={busy === 'drafting' ? 'Drafting…' : 'Draft tomorrow now'}
+            disabled={!!busy}
+            onPress={() => void run('drafting', () => planTomorrow({ date }))}
+          />
+        </View>
       </View>
     )
 
@@ -127,12 +195,19 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
   const ready = unlinked.every(([noteId]) => chosen[noteId])
 
   return (
-    <View className="gap-4">
-      <Heading
-        label="Tomorrow"
-        date={date}
-        status={draft ? `draft, ${plan.candidates.length} tasks considered` : 'accepted'}
-      />
+    <View className="gap-6">
+      <View className="gap-1.5">
+        <Status
+          date={date}
+          chip={draft ? 'Draft' : 'Accepted'}
+          tone={draft ? 'draft' : 'done'}
+        />
+        {draft && (
+          <Text className="text-[13px] text-muted-foreground">
+            From {plan.candidates.length} open tasks. Tap anything to change it.
+          </Text>
+        )}
+      </View>
       <PlanBlocks
         plan={plan}
         editable={draft}
@@ -143,23 +218,23 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
         }
       />
       {draft && unlinked.length > 0 && (
-        <Docket>
-          <DocketHeader label="Lists for these notes" />
-          <View className="gap-2 px-5 pb-5">
-            <Caption>Each brainstorming note sends its tasks to one list.</Caption>
-            {unlinked.map(([noteId, title]) => (
-              <Button
-                key={noteId}
-                variant="outline"
-                size="sm"
-                label={`${title || 'Untitled'}: ${chosen[noteId] ? 'list chosen' : 'choose a list'}`}
-                onPress={() =>
-                  router.push({ pathname: '/plan-list', params: { noteId, title } })
-                }
-              />
-            ))}
-          </View>
-        </Docket>
+        <View className="gap-2">
+          <Text className="text-[15px] font-sans-semibold text-foreground">
+            Where should these notes’ tasks go?
+          </Text>
+          {unlinked.map(([noteId, title]) => (
+            <Button
+              key={noteId}
+              variant="outline"
+              size="sm"
+              icon={chosen[noteId] ? Check : ChevronRight}
+              label={`${title || 'Untitled'}: ${chosen[noteId] ? 'list chosen' : 'choose a list'}`}
+              onPress={() =>
+                router.push({ pathname: '/plan-list', params: { noteId, title } })
+              }
+            />
+          ))}
+        </View>
       )}
       {draft && (
         <View className="gap-2">
@@ -184,16 +259,16 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
           <View className="flex-row gap-2">
             <Button
               className="flex-1"
-              variant="outline"
+              variant="ghost"
               size="sm"
               icon={RotateCcw}
-              label="Redraft"
+              label={busy === 'drafting' ? 'Redrafting…' : 'Redraft'}
               disabled={!!busy}
               onPress={() => void run('drafting', () => planTomorrow({ date }))}
             />
             <Button
               className="flex-1"
-              variant="outline"
+              variant="ghost"
               size="sm"
               label="Discard"
               disabled={!!busy}
@@ -220,13 +295,15 @@ function Today({ plan }: { plan: Plan }) {
     habitIds: plan.rest,
     date: plan.date,
   })
+  const total = todoIds.length + plan.rest.length
   const finished = Object.values(done).filter(Boolean).length
+  const all = total > 0 && finished === total
   return (
-    <View className="gap-4">
-      <Heading
-        label="Today"
+    <View className="gap-6">
+      <Status
         date={plan.date}
-        status={`${finished} of ${todoIds.length + plan.rest.length} done`}
+        chip={all ? 'All done' : `${finished} of ${total} done`}
+        tone={all ? 'done' : 'muted'}
       />
       <PlanBlocks plan={plan} editable={false} done={done} />
     </View>
