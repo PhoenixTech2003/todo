@@ -4,7 +4,9 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useConvexAuth, useMutation } from 'convex/react'
+import { api } from '@todo/backend/convex/_generated/api'
 import { toast } from 'sonner'
 import { LoaderCircle, LogOut } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -49,6 +51,16 @@ export function DashboardLayout() {
   const queryClient = useQueryClient()
   const { isPending, isRefetching, data } = authClient.useSession()
   const [isSigningOut, setIsSigningOut] = useState(false)
+  const { isAuthenticated } = useConvexAuth()
+  const ensurePlanSettings = useMutation(api.planner.mutations.ensureSettings)
+
+  // The evening draft follows the time zone this device is in.
+  useEffect(() => {
+    if (!isAuthenticated) return
+    void ensurePlanSettings({
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }).catch(() => {})
+  }, [isAuthenticated, ensurePlanSettings])
 
   const handleSignOut = useCallback(async () => {
     if (!navigator.onLine) {

@@ -182,6 +182,28 @@ export const selectors = {
       (t) => t.dueDate && t.dueDate >= a.startDate && t.dueDate <= a.endDate,
     ),
   }),
+  /** Whether each of a plan's todos and habits is done, for its day. */
+  getPlanProgress: (
+    r: Replica,
+    a: { todoIds: Array<string>; habitIds: Array<string>; date: string },
+  ) => {
+    const done: Record<string, boolean> = {}
+    for (const id of a.todoIds) {
+      const row = r[id]
+      done[id] = !!row && isLive(r, row) && row.status === 'completed'
+    }
+    for (const id of a.habitIds) done[id] = false
+    for (const row of allRecords(r))
+      if (
+        row.kind === 'habitCompletions' &&
+        !row.deleted &&
+        row.completedDate === a.date &&
+        row.habitId &&
+        row.habitId in done
+      )
+        done[row.habitId] = true
+    return done
+  },
   getSubTask: (r: Replica, a: { subTaskId: string }) => {
     const row = rows(r, 'subTasks').find((part) => part.id === a.subTaskId)
     return row ? doc<'subTasks'>(row) : null

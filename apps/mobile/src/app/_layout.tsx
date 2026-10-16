@@ -161,6 +161,15 @@ function RootStack() {
           name="account"
           options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }}
         />
+        <Stack.Screen name="plan" />
+        <Stack.Screen
+          name="plan-choose"
+          options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
+        />
+        <Stack.Screen
+          name="plan-list"
+          options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />

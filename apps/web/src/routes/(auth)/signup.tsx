@@ -42,9 +42,10 @@ function getSafeCallbackUrl(redirectUrl: string | undefined): string {
 }
 
 export const Route = createFileRoute('/(auth)/signup')({
-  beforeLoad: ({ context }) => {
+  beforeLoad: ({ context, search }) => {
     if (context.isAuthenticated) {
-      throw redirect({ to: '/dashboard' })
+      // Signed in already: carry on to where sign-in was asked for.
+      throw redirect({ href: getSafeCallbackUrl(search.redirectUrl) })
     }
   },
   validateSearch: zodValidator(signUpPageSearchParams),

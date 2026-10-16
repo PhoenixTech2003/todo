@@ -38,6 +38,7 @@ export const fields = {
   reminderTime: v.optional(v.union(v.string(), v.null())),
   reminderDays: v.optional(v.union(v.array(v.number()), v.null())),
   completed: v.optional(v.boolean()),
+  focus: v.optional(v.boolean()),
   completedDate: v.optional(v.string()),
   frequency: v.optional(v.union(v.literal('daily'), v.literal('weekly'))),
   category: v.optional(

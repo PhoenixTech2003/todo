@@ -29,6 +29,14 @@ export function AppBridges() {
 function useNotifications() {
   const store = useReplica()
   const register = useMutation(api.notifications.mutation.registerExpoPushToken)
+  const ensurePlanSettings = useMutation(api.planner.mutations.ensureSettings)
+
+  // The evening plan draft follows the time zone this phone is in.
+  useEffect(() => {
+    void ensurePlanSettings({
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }).catch(() => {})
+  }, [ensurePlanSettings])
 
   useEffect(() => {
     let cancelled = false
@@ -52,6 +60,11 @@ function useNotifications() {
 
   useEffect(() => {
     const handle = (response: Notifications.NotificationResponse) => {
+      // The evening draft of tomorrow's plan carries only the planned date.
+      if (typeof response.notification.request.content.data?.date === 'string') {
+        router.push('/plan')
+        return
+      }
       const habitId = habitIdOf(response.notification)
       if (habitId) {
         if (response.actionIdentifier === COMPLETE_ACTION)

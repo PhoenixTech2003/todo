@@ -23,6 +23,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Tooltip,
@@ -73,6 +74,7 @@ export function HabitDetailSheet({
   )
 
   const deleteHabit = useLocalMutation('deleteHabit')
+  const setFocus = useLocalMutation('setHabitFocus')
 
   const daysActive = Math.max(
     1,
@@ -242,6 +244,28 @@ export function HabitDetailSheet({
               </ul>
             </motion.div>
           )}
+
+          <motion.div
+            {...stagger(5)}
+            className="flex items-start justify-between gap-4 border-t border-hairline pt-4"
+          >
+            <label htmlFor="habit-focus" className="min-w-0">
+              <span className="block text-sm font-semibold">In focus</span>
+              <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">
+                Up to three focus habits fill the last three hours of each
+                day’s 3-3-3 plan.
+              </span>
+            </label>
+            <Switch
+              id="habit-focus"
+              checked={!!habit.focus}
+              onCheckedChange={(focus) =>
+                Promise.resolve()
+                  .then(() => setFocus({ habitId: habit._id, focus }))
+                  .catch((error: Error) => toast.error(error.message))
+              }
+            />
+          </motion.div>
 
           <motion.div {...stagger(5)}>
             <HabitReminderEditor habit={habit} />

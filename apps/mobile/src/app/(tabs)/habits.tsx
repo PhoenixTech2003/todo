@@ -1,7 +1,7 @@
 import { Text } from '@/components/typography'
 import { endOfWeek, format, startOfWeek, subDays } from 'date-fns'
 import { router } from 'expo-router'
-import { Bell, BellRing, Flame, Plus } from 'lucide-react-native'
+import { Bell, BellRing, Flame, Plus, Target } from 'lucide-react-native'
 import { Alert, Pressable, View } from 'react-native'
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated'
 import { useValue } from '@legendapp/state/react'
@@ -208,6 +208,7 @@ function HabitRow({
   const theme = useTheme()
   const toggle = useLocalMutation('toggleHabitCompletion')
   const remove = useLocalMutation('deleteHabit')
+  const setFocus = useLocalMutation('setHabitFocus')
   const meta = CATEGORY_META[habit.category]
   const categoryColor = theme.categories[habit.category]
   const Icon = meta.icon
@@ -262,6 +263,23 @@ function HabitRow({
               </Caption>
             </View>
           </View>
+          <Pressable
+            hitSlop={8}
+            onPress={() =>
+              Promise.resolve()
+                .then(() => setFocus({ habitId: habit._id, focus: !habit.focus }))
+                .catch((error: Error) => showToast(error.message, 'error'))
+            }
+            accessibilityRole="switch"
+            accessibilityState={{ checked: !!habit.focus }}
+            accessibilityLabel="In focus for the daily plan"
+            className="rounded-full px-1.5 py-1 active:bg-muted"
+          >
+            <Target
+              size={15}
+              color={habit.focus ? theme.success : theme.mutedForeground}
+            />
+          </Pressable>
           <Pressable
             hitSlop={8}
             onPress={() =>

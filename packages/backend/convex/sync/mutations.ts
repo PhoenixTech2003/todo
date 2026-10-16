@@ -1,13 +1,13 @@
 import { ConvexError, v } from 'convex/values'
-import { fromZonedTime } from 'date-fns-tz'
 import { mutation } from '../_generated/server'
-import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
 import {
   scheduleHabitReminder,
   scheduleSubTaskReminder,
-  scheduleTodoReminder,
 } from '../notifications/reminders'
+import { queueSubTaskCompletion, queueTodoCompletion } from '../notes/model'
+import { capFocus } from '../planner/model'
+import { scheduleTodo } from '../todos/schedule'
 import {
   reminderFields,
   remindersOf,
@@ -43,6 +43,8 @@ export const write = mutation({
     if (row?.deleted && args.kind !== 'habitCompletions')
       return record(ctx, args.kind, row)
     validate(args.kind, args.fields, !row)
+    // What completion looked like before this write, to tell Notes of a change.
+    const previous = row as Partial<Doc<'todos'> & Doc<'subTasks'>> | null
     const patch: Record<string, unknown> = {
       ...args.fields,
       updatedAt: Date.now(),
@@ -123,44 +125,20 @@ export const write = mutation({
     }
     if (!row) throw new ConvexError('Unable to save record')
     if (args.kind === 'todos') {
-      const todo = await ctx.db.get(ctx.db.normalizeId('todos', row._id)!)
-      if (todo?.markAsOverdueScheudledFunctionId) {
-        const job = await ctx.db.system.get(
-          todo.markAsOverdueScheudledFunctionId,
-        )
-        if (job?.state.kind === 'pending')
-          await ctx.scheduler.cancel(todo.markAsOverdueScheudledFunctionId)
-      }
-      let scheduled
-      if (
-        todo &&
-        !todo.deleted &&
-        todo.status === 'pending' &&
-        todo.dueDate &&
-        todo.dueTime &&
-        todo.timeZone
-      ) {
-        const time =
-          fromZonedTime(
-            `${todo.dueDate}T${todo.dueTime}`,
-            todo.timeZone,
-          ).getTime() + 60_000
-        if (Number.isFinite(time))
-          scheduled = await ctx.scheduler.runAt(
-            Math.max(Date.now(), time),
-            internal.todos.mutations.ToggleTodoStatusOverdue,
-            { todoId: todo._id },
-          )
-      }
-      await ctx.db.patch(row._id, {
-        markAsOverdueScheudledFunctionId: scheduled,
-      })
-      const saved = await ctx.db.get(ctx.db.normalizeId('todos', row._id)!)
-      if (saved) await scheduleTodoReminder(ctx, saved)
+      const todoId = ctx.db.normalizeId('todos', row._id)!
+      await scheduleTodo(ctx, todoId)
+      if (args.fields.status !== undefined)
+        await queueTodoCompletion(ctx, todoId, previous?.status)
     }
     if (args.kind === 'subTasks') {
       const subTask = await ctx.db.get(ctx.db.normalizeId('subTasks', row._id)!)
       if (subTask) await scheduleSubTaskReminder(ctx, subTask)
+      if (subTask && args.fields.completed !== undefined)
+        await queueSubTaskCompletion(ctx, subTask, previous?.completed)
+    }
+    if (args.kind === 'habits' && args.fields.focus) {
+      const habit = await ctx.db.get(ctx.db.normalizeId('habits', row._id)!)
+      if (habit) await capFocus(ctx, habit)
     }
     if (args.kind === 'habits') {
       const habit = await ctx.db.get(ctx.db.normalizeId('habits', row._id)!)

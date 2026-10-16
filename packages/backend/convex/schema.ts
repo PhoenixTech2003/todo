@@ -1,6 +1,11 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 import { recurrenceValidator } from './todos/recurrence'
+import {
+  candidateValidator,
+  habitOptionValidator,
+  planStatusValidator,
+} from './planner/validators'
 
 const syncFields = {
   clientId: v.optional(v.string()),
@@ -155,6 +160,8 @@ export default defineSchema({
     /** Weekdays to remind on, 0 = Sunday. Empty or absent means every day. */
     reminderDays: v.optional(v.array(v.number())),
     timeZone: v.optional(v.string()),
+    /** One of the (at most 3) habits the daily plan's rest block uses. */
+    focus: v.optional(v.boolean()),
     /** The pending reminder, so a stale scheduled run can tell it was replaced. */
     nextReminderAt: v.optional(v.number()),
     reminderScheduledFunctionId: v.optional(v.id('_scheduled_functions')),
@@ -178,4 +185,67 @@ export default defineSchema({
     .index('by_habitId', ['habitId'])
     .index('by_createdBy_date', ['createdBy', 'completedDate'])
     .index('by_habitId_date', ['habitId', 'completedDate']),
+  /**
+   * A user's connection to the Notes app. Each side holds the token it sends
+   * and only a hash of the token it receives.
+   */
+  notesLinks: defineTable({
+    createdBy: v.string(),
+    /** The `state` Notes started the connection with. */
+    state: v.string(),
+    /** One-time code Notes exchanges for its token, until it is redeemed. */
+    codeHash: v.optional(v.string()),
+    codeExpiresAt: v.optional(v.number()),
+    /** Hash of the token Notes sends to To-do. */
+    tokenHash: v.optional(v.string()),
+    /** The token To-do sends to Notes. */
+    notesToken: v.optional(v.string()),
+    connectedAt: v.optional(v.number()),
+  })
+    .index('by_createdBy', ['createdBy'])
+    .index('by_codeHash', ['codeHash'])
+    .index('by_tokenHash', ['tokenHash']),
+  /** Which brainstorming entry in Notes a todo or subtask came from. */
+  noteEntries: defineTable({
+    createdBy: v.string(),
+    noteId: v.string(),
+    entryId: v.string(),
+    todoId: v.optional(v.id('todos')),
+    subTaskId: v.optional(v.id('subTasks')),
+    /** The local ID a recurring todo's later occurrences carry as `seriesId`. */
+    seriesRoot: v.optional(v.string()),
+  })
+    .index('by_createdBy_and_entryId', ['createdBy', 'entryId'])
+    .index('by_createdBy_and_seriesRoot', ['createdBy', 'seriesRoot'])
+    .index('by_todoId', ['todoId'])
+    .index('by_subTaskId', ['subTaskId']),
+  /** When the evening draft of tomorrow's 3-3-3 plan is made. */
+  planSettings: defineTable({
+    createdBy: v.string(),
+    /** `HH:mm` in `timeZone`. */
+    time: v.string(),
+    timeZone: v.string(),
+    nextRunAt: v.number(),
+  })
+    .index('by_createdBy', ['createdBy'])
+    .index('by_nextRunAt', ['nextRunAt']),
+  /**
+   * One day's 3-3-3 plan: a deep-work task for the first three hours, three
+   * important tasks for the next three and three focus habits for the last.
+   */
+  plans: defineTable({
+    createdBy: v.string(),
+    /** The planned day, `yyyy-MM-dd`. */
+    date: v.string(),
+    status: planStatusValidator,
+    generatedAt: v.number(),
+    /** Every eligible task when the draft was made, best first. */
+    candidates: v.array(candidateValidator),
+    habits: v.array(habitOptionValidator),
+    /** Candidate keys, in order. */
+    deep: v.array(v.string()),
+    important: v.array(v.string()),
+    /** Habit IDs, in order. */
+    rest: v.array(v.string()),
+  }).index('by_createdBy_and_date', ['createdBy', 'date']),
 })

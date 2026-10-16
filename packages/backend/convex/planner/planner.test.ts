@@ -1,0 +1,194 @@
+/// <reference types="vite/client" />
+import { describe, expect, it, vi } from 'vitest'
+import { convexTest } from 'convex-test'
+import schema from '../schema'
+import { api, internal } from '../_generated/api'
+import type { QueryCtx } from '../_generated/server'
+import type { Kind, SyncRecord } from '../sync/model'
+import type { TaskEntry } from '../notes/model'
+
+vi.mock('../auth', () => ({
+  authComponent: {
+    getAuthUser: async (ctx: QueryCtx) => {
+      const identity = await ctx.auth.getUserIdentity()
+      if (!identity) throw new Error('Unauthenticated')
+      return { _id: identity.subject }
+    },
+    safeGetAuthUser: async (ctx: QueryCtx) => {
+      const identity = await ctx.auth.getUserIdentity()
+      return identity ? { _id: identity.subject } : null
+    },
+  },
+}))
+const modules = import.meta.glob('/convex/**/*.*s')
+
+function setup() {
+  const t = convexTest(schema, modules)
+  const user = t.withIdentity({ subject: 'owner' })
+  const write = (kind: Kind, id: string, fields: Partial<SyncRecord>) =>
+    user.mutation(api.sync.mutations.write, {
+      kind,
+      id,
+      fields,
+      writeId: crypto.randomUUID(),
+      createdAt: Date.now(),
+    })
+  return { t, user, write }
+}
+
+async function seedList(write: ReturnType<typeof setup>['write']) {
+  await write('workspace', 'workspace-1', { title: 'Work' })
+  await write('lists', 'list-0001', { title: 'Ideas', workspaceId: 'workspace-1' })
+}
+
+const entry = (entryId: string, fields: Partial<TaskEntry> = {}): TaskEntry => ({
+  entryId,
+  title: entryId,
+  description: '',
+  dueDate: '',
+  dueTime: '',
+  reminders: [],
+  priority: 'none',
+  subtasks: [],
+  ...fields,
+})
+
+describe('transfer from Notes', () => {
+  it('creates the todo and subtasks once, however often it is retried', async () => {
+    const { t, write } = setup()
+    await seedList(write)
+    const args = {
+      owner: 'owner',
+      noteId: 'note-1',
+      listId: 'list-0001',
+      timeZone: 'Africa/Blantyre',
+      tasks: [
+        entry('t1', {
+          priority: 'high',
+          subtasks: [
+            {
+              entryId: 's1',
+              title: 's1',
+              description: '',
+              dueDate: '',
+              dueTime: '',
+              reminders: [],
+              completed: false,
+            },
+          ],
+        }),
+      ],
+    }
+    const first = await t.mutation(internal.notes.mutations.transfer, args)
+    const again = await t.mutation(internal.notes.mutations.transfer, args)
+    expect(again).toEqual(first)
+    expect(first[0]).toMatchObject({
+      entryId: 't1',
+      todoId: 'notes:t1',
+      subtasks: [{ entryId: 's1', subTaskId: 'notes:s1' }],
+    })
+    const todos = await t.run((ctx) => ctx.db.query('todos').collect())
+    expect(todos).toHaveLength(1)
+    expect(todos[0]).toMatchObject({ title: 't1', priority: 'high', status: 'pending' })
+  })
+})
+
+describe('3-3-3 drafts', () => {
+  it('fills the blocks by priority and due date and accepts into todos', async () => {
+    const { t, user, write } = setup()
+    await seedList(write)
+    await write('todos', 'todo-high', {
+      title: 'Ship the release',
+      priority: 'high',
+      status: 'pending',
+      listId: 'list-0001',
+    })
+    await write('todos', 'todo-medium', {
+      title: 'Review the budget',
+      priority: 'medium',
+      status: 'pending',
+      dueDate: '2026-10-20',
+      listId: 'list-0001',
+    })
+    await write('habits', 'habit-walk', {
+      title: 'Walk',
+      frequency: 'daily',
+      category: 'health',
+      focus: true,
+    })
+    await t.mutation(internal.planner.mutations.saveDraft, {
+      owner: 'owner',
+      date: '2026-10-17',
+      notify: false,
+      notes: [
+        {
+          noteId: 'note-1',
+          noteTitle: 'Ideas',
+          createdAt: 1,
+          link: {
+            workspaceId: 'workspace-1',
+            workspaceTitle: 'Work',
+            listId: 'list-0001',
+            listTitle: 'Ideas',
+          },
+          tasks: [entry('t1', { title: 'Call the bank', priority: 'medium' })],
+        },
+      ],
+    })
+    const overview = await user.query(api.planner.queries.overview, {
+      today: '2026-10-16',
+      tomorrow: '2026-10-17',
+    })
+    const plan = overview!.tomorrow!
+    expect(plan.deep).toEqual(['todo:todo-high'])
+    // The dated medium task outranks the undated one from the note.
+    expect(plan.important).toEqual(['todo:todo-medium', 'note:note-1:t1'])
+    expect(plan.rest).toEqual(['habit-walk'])
+
+    await expect(
+      user.mutation(api.planner.mutations.updateSlots, {
+        planId: plan._id,
+        deep: ['todo:todo-high'],
+        important: ['todo:todo-high'],
+        rest: [],
+      }),
+    ).rejects.toThrow()
+
+    await t.mutation(internal.planner.mutations.commitAccept, {
+      owner: 'owner',
+      planId: plan._id,
+      timeZone: 'Africa/Blantyre',
+      notes: [
+        {
+          noteId: 'note-1',
+          listId: 'list-0001',
+          chosen: false,
+          tasks: [entry('t1', { title: 'Call the bank', priority: 'medium' })],
+        },
+      ],
+    })
+    const accepted = (await user.query(api.planner.queries.overview, {
+      today: '2026-10-17',
+      tomorrow: '2026-10-18',
+    }))!.today!
+    expect(accepted.important).toEqual(['todo:todo-medium', 'todo:notes:t1'])
+    const todos = await t.run((ctx) => ctx.db.query('todos').collect())
+    // Picked tasks without a date fall due on the planned day.
+    expect(todos.find((r) => r.clientId === 'todo-high')?.dueDate).toBe('2026-10-17')
+    expect(todos.find((r) => r.clientId === 'notes:t1')?.dueDate).toBe('2026-10-17')
+    expect(todos.find((r) => r.clientId === 'todo-medium')?.dueDate).toBe('2026-10-20')
+  })
+
+  it('keeps at most three focus habits', async () => {
+    const { t, write } = setup()
+    for (const id of ['habit-a1', 'habit-b2', 'habit-c3', 'habit-d4'])
+      await write('habits', id, {
+        title: id,
+        frequency: 'daily',
+        category: 'health',
+        focus: true,
+      })
+    const habits = await t.run((ctx) => ctx.db.query('habits').collect())
+    expect(habits.filter((h) => h.focus)).toHaveLength(3)
+  })
+})

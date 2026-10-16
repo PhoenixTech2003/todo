@@ -1,0 +1,133 @@
+import { ConvexError, v } from 'convex/values'
+import { action, internalAction } from '../_generated/server'
+import { internal } from '../_generated/api'
+import { authComponent } from '../auth'
+import { notesApiUrl, notesAppUrl, secret, sha256, transferredValidator } from './model'
+import type { ActionCtx } from '../_generated/server'
+
+/**
+ * Approves Notes' request to connect: To-do issues a one-time code and sends
+ * the browser back to Notes, which trades the code for its token.
+ */
+export const approveConnect = action({
+  args: { state: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { state }) => {
+    const user = await authComponent.getAuthUser(ctx)
+    const app = notesAppUrl()
+    if (!app) throw new ConvexError('Connecting to Notes is not set up yet')
+    if (!/^[\w-]{16,128}$/.test(state))
+      throw new ConvexError('This connection link is broken. Start again from Notes.')
+    const code = secret()
+    await ctx.runMutation(internal.notes.mutations.storeConnect, {
+      owner: user._id,
+      state,
+      codeHash: await sha256(code),
+    })
+    const url = new URL('/connect/todo', app)
+    url.searchParams.set('code', code)
+    url.searchParams.set('state', state)
+    return url.toString()
+  },
+})
+
+export const disconnect = action({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const user = await authComponent.getAuthUser(ctx)
+    await callNotes(ctx, user._id, '/todo/disconnect', {}).catch(() => null)
+    await ctx.runMutation(internal.notes.mutations.forget, { owner: user._id })
+    return null
+  },
+})
+
+/** Sends a request to Notes as `owner`; null when they are not connected. */
+export async function callNotes(
+  ctx: ActionCtx,
+  owner: string,
+  path: string,
+  body: unknown,
+): Promise<unknown> {
+  const api = notesApiUrl()
+  const token = await ctx.runQuery(internal.notes.queries.notesToken, { owner })
+  if (!api || !token) return null
+  const response = await fetch(new URL(path, api), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
+  if (response.status === 401) {
+    // Notes no longer knows this connection.
+    await ctx.runMutation(internal.notes.mutations.forget, { owner })
+    return null
+  }
+  if (!response.ok)
+    throw new Error(`Notes answered ${response.status}: ${await response.text()}`)
+  return response.json()
+}
+
+const MAX_ATTEMPTS = 8
+/** 30s, 1m, 2m … about two hours in all. */
+const retryDelay = (attempt: number) => 30_000 * 2 ** attempt
+
+export const pushCompletion = internalAction({
+  args: {
+    owner: v.string(),
+    noteId: v.string(),
+    entryId: v.string(),
+    completed: v.boolean(),
+    attempt: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { attempt, owner, ...body } = args
+    try {
+      await callNotes(ctx, owner, '/todo/completed', body)
+    } catch (error) {
+      if (attempt + 1 >= MAX_ATTEMPTS) throw error
+      await ctx.scheduler.runAfter(
+        retryDelay(attempt),
+        internal.notes.actions.pushCompletion,
+        { ...args, attempt: attempt + 1 },
+      )
+    }
+    return null
+  },
+})
+
+const linkValidator = v.object({
+  workspaceId: v.string(),
+  workspaceTitle: v.string(),
+  listId: v.string(),
+  listTitle: v.string(),
+})
+
+/** Marks tasks the plan sent to To-do as transferred in their note. */
+export const pushTransferred = internalAction({
+  args: {
+    owner: v.string(),
+    noteId: v.string(),
+    items: v.array(transferredValidator),
+    link: v.optional(linkValidator),
+    attempt: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { attempt, owner, ...body } = args
+    try {
+      await callNotes(ctx, owner, '/todo/transferred', body)
+    } catch (error) {
+      if (attempt + 1 >= MAX_ATTEMPTS) throw error
+      await ctx.scheduler.runAfter(
+        retryDelay(attempt),
+        internal.notes.actions.pushTransferred,
+        { ...args, attempt: attempt + 1 },
+      )
+    }
+    return null
+  },
+})

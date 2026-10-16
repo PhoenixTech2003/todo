@@ -11,11 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as appRouteRouteImport } from './routes/(app)/route'
+import { Route as appConnectRouteImport } from './routes/(app)/connect'
 import { Route as authSignupRouteImport } from './routes/(auth)/signup'
 import { Route as appCalendarIndexRouteImport } from './routes/(app)/calendar/index'
 import { Route as appDashboardIndexRouteImport } from './routes/(app)/dashboard/index'
 import { Route as appHabitsIndexRouteImport } from './routes/(app)/habits/index'
 import { Route as appInboxIndexRouteImport } from './routes/(app)/inbox/index'
+import { Route as appPlanIndexRouteImport } from './routes/(app)/plan/index'
 import { Route as appTodayIndexRouteImport } from './routes/(app)/today/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as appDashboardWorkspaceWorkspaceIdListsIndexRouteImport } from './routes/(app)/dashboard/workspace/$workspaceId/lists/index'
@@ -29,6 +31,11 @@ const IndexRoute = IndexRouteImport.update({
 const appRouteRoute = appRouteRouteImport.update({
   id: '/(app)',
   getParentRoute: () => rootRouteImport,
+} as any)
+const appConnectRoute = appConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => appRouteRoute,
 } as any)
 const authSignupRoute = authSignupRouteImport.update({
   id: '/(auth)/signup',
@@ -53,6 +60,11 @@ const appHabitsIndexRoute = appHabitsIndexRouteImport.update({
 const appInboxIndexRoute = appInboxIndexRouteImport.update({
   id: '/inbox/',
   path: '/inbox/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appPlanIndexRoute = appPlanIndexRouteImport.update({
+  id: '/plan/',
+  path: '/plan/',
   getParentRoute: () => appRouteRoute,
 } as any)
 const appTodayIndexRoute = appTodayIndexRouteImport.update({
@@ -80,24 +92,28 @@ const appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/connect': typeof appConnectRoute
   '/signup': typeof authSignupRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/calendar/': typeof appCalendarIndexRoute
   '/dashboard/': typeof appDashboardIndexRoute
   '/habits/': typeof appHabitsIndexRoute
   '/inbox/': typeof appInboxIndexRoute
+  '/plan/': typeof appPlanIndexRoute
   '/today/': typeof appTodayIndexRoute
   '/dashboard/workspace/$workspaceId/lists/': typeof appDashboardWorkspaceWorkspaceIdListsIndexRoute
   '/dashboard/workspace/$workspaceId/lists/$listId/todos/': typeof appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/connect': typeof appConnectRoute
   '/signup': typeof authSignupRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/calendar': typeof appCalendarIndexRoute
   '/dashboard': typeof appDashboardIndexRoute
   '/habits': typeof appHabitsIndexRoute
   '/inbox': typeof appInboxIndexRoute
+  '/plan': typeof appPlanIndexRoute
   '/today': typeof appTodayIndexRoute
   '/dashboard/workspace/$workspaceId/lists': typeof appDashboardWorkspaceWorkspaceIdListsIndexRoute
   '/dashboard/workspace/$workspaceId/lists/$listId/todos': typeof appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute
@@ -106,12 +122,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/(app)': typeof appRouteRouteWithChildren
+  '/(app)/connect': typeof appConnectRoute
   '/(auth)/signup': typeof authSignupRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/(app)/calendar/': typeof appCalendarIndexRoute
   '/(app)/dashboard/': typeof appDashboardIndexRoute
   '/(app)/habits/': typeof appHabitsIndexRoute
   '/(app)/inbox/': typeof appInboxIndexRoute
+  '/(app)/plan/': typeof appPlanIndexRoute
   '/(app)/today/': typeof appTodayIndexRoute
   '/(app)/dashboard/workspace/$workspaceId/lists/': typeof appDashboardWorkspaceWorkspaceIdListsIndexRoute
   '/(app)/dashboard/workspace/$workspaceId/lists/$listId/todos/': typeof appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute
@@ -120,24 +138,28 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/connect'
     | '/signup'
     | '/api/auth/$'
     | '/calendar/'
     | '/dashboard/'
     | '/habits/'
     | '/inbox/'
+    | '/plan/'
     | '/today/'
     | '/dashboard/workspace/$workspaceId/lists/'
     | '/dashboard/workspace/$workspaceId/lists/$listId/todos/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/connect'
     | '/signup'
     | '/api/auth/$'
     | '/calendar'
     | '/dashboard'
     | '/habits'
     | '/inbox'
+    | '/plan'
     | '/today'
     | '/dashboard/workspace/$workspaceId/lists'
     | '/dashboard/workspace/$workspaceId/lists/$listId/todos'
@@ -145,12 +167,14 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/(app)'
+    | '/(app)/connect'
     | '/(auth)/signup'
     | '/api/auth/$'
     | '/(app)/calendar/'
     | '/(app)/dashboard/'
     | '/(app)/habits/'
     | '/(app)/inbox/'
+    | '/(app)/plan/'
     | '/(app)/today/'
     | '/(app)/dashboard/workspace/$workspaceId/lists/'
     | '/(app)/dashboard/workspace/$workspaceId/lists/$listId/todos/'
@@ -178,6 +202,13 @@ declare module '@tanstack/react-router' {
       fullPath: ''
       preLoaderRoute: typeof appRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/(app)/connect': {
+      id: '/(app)/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof appConnectRouteImport
+      parentRoute: typeof appRouteRoute
     }
     '/(auth)/signup': {
       id: '/(auth)/signup'
@@ -214,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appInboxIndexRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/plan/': {
+      id: '/(app)/plan/'
+      path: '/plan'
+      fullPath: '/plan/'
+      preLoaderRoute: typeof appPlanIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
     '/(app)/today/': {
       id: '/(app)/today/'
       path: '/today'
@@ -246,20 +284,24 @@ declare module '@tanstack/react-router' {
 }
 
 interface appRouteRouteChildren {
+  appConnectRoute: typeof appConnectRoute
   appCalendarIndexRoute: typeof appCalendarIndexRoute
   appDashboardIndexRoute: typeof appDashboardIndexRoute
   appHabitsIndexRoute: typeof appHabitsIndexRoute
   appInboxIndexRoute: typeof appInboxIndexRoute
+  appPlanIndexRoute: typeof appPlanIndexRoute
   appTodayIndexRoute: typeof appTodayIndexRoute
   appDashboardWorkspaceWorkspaceIdListsIndexRoute: typeof appDashboardWorkspaceWorkspaceIdListsIndexRoute
   appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute: typeof appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute
 }
 
 const appRouteRouteChildren: appRouteRouteChildren = {
+  appConnectRoute: appConnectRoute,
   appCalendarIndexRoute: appCalendarIndexRoute,
   appDashboardIndexRoute: appDashboardIndexRoute,
   appHabitsIndexRoute: appHabitsIndexRoute,
   appInboxIndexRoute: appInboxIndexRoute,
+  appPlanIndexRoute: appPlanIndexRoute,
   appTodayIndexRoute: appTodayIndexRoute,
   appDashboardWorkspaceWorkspaceIdListsIndexRoute:
     appDashboardWorkspaceWorkspaceIdListsIndexRoute,
@@ -282,7 +324,9 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
+
 import type { createStart } from '@tanstack/react-start'
+
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true

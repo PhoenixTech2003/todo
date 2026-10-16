@@ -56,6 +56,7 @@ export const allowed: Record<Kind, Array<string>> = {
     'reminderTime',
     'reminderDays',
     'timeZone',
+    'focus',
   ],
   habitCompletions: ['habitId', 'completedDate'],
 }

@@ -67,6 +67,8 @@ export type ActionArgs = {
     reminderDays: Array<number> | null
   }
   deleteHabit: { habitId: string }
+  /** One of the (at most 3) habits the daily plan's rest block uses. */
+  setHabitFocus: { habitId: string; focus: boolean }
 }
 export type Patch = { id: string; kind: Kind; fields: Partial<RecordData> }
 /** Pure local transaction: every screen and sync write starts from these changes. */
@@ -300,6 +302,17 @@ export function changesFor<T extends keyof ActionArgs>(
         timeZone: zone,
       })
       break
+    case 'setHabitFocus': {
+      const habit = get(a.habitId, 'habits')
+      const focused = allRecords(records).filter(
+        (r) =>
+          r.kind === 'habits' && r.focus && r.id !== habit.id && isLive(records, r),
+      )
+      if (a.focus && focused.length >= 3)
+        throw new Error('Three habits are already in focus. Take one out first.')
+      patch(habit, { focus: a.focus })
+      break
+    }
     case 'toggleHabitCompletion': {
       get(a.habitId, 'habits')
       const existing = allRecords(records).find(

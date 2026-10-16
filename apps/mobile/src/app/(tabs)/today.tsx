@@ -1,7 +1,7 @@
 import { Text } from '@/components/typography'
 import { format } from 'date-fns'
 import { router } from 'expo-router'
-import { ArrowUpRight, Plus } from 'lucide-react-native'
+import { ArrowUpRight, LayoutList, Plus } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import { ProgressRing } from '@/components/progress-ring'
 import { dailyOverview, overviewColors } from '@/lib/daily-overview'
@@ -15,6 +15,8 @@ import { TodoSections } from '@/components/todos/todo-sections'
 import { IconButton, Screen } from '@/components/ui'
 import { useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
+import { usePlan } from '@/components/plan/use-plan'
+import { useTheme } from '@/lib/theme'
 
 export default function Today() {
   const store = useReplica()
@@ -103,6 +105,7 @@ export default function Today() {
           </Pressable>
         </View>
       </View>
+      <PlanLink />
       <TodoSections
         resetKey={args}
         overdue={overdue}
@@ -112,5 +115,32 @@ export default function Today() {
         empty="Nothing left for today."
       />
     </Screen>
+  )
+}
+
+/** Where the day's 3-3-3 plan and tomorrow's draft live. */
+function PlanLink() {
+  const { overview } = usePlan()
+  const theme = useTheme()
+  const draft = overview?.tomorrow?.status === 'draft'
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push('/plan')}
+      className="min-h-16 flex-row items-center gap-3 rounded-[24px] border border-hairline bg-card px-5 py-4 active:bg-muted"
+    >
+      <LayoutList size={18} color={draft ? theme.primary : theme.mutedForeground} />
+      <View className="min-w-0 flex-1">
+        <Text className="text-[15px] font-sans-semibold text-foreground">
+          {draft ? 'Tomorrow’s plan is ready to review' : '3-3-3 plan'}
+        </Text>
+        <Text className="text-[12px] text-muted-foreground">
+          {overview?.today
+            ? 'See today’s deep work, important tasks and habits'
+            : 'Deep work, important tasks, then rest'}
+        </Text>
+      </View>
+      <ArrowUpRight size={16} color={theme.mutedForeground} />
+    </Pressable>
   )
 }

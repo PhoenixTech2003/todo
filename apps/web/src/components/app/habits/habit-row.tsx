@@ -85,6 +85,9 @@ export function HabitRow({
           >
             {habit.title}
           </span>
+          {habit.focus && (
+            <span className="label-meta shrink-0 text-chart-3">In focus</span>
+          )}
 
           {/* Leader: carries the eye from the name to its standing. */}
           <span
