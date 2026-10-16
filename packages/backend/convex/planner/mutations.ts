@@ -223,6 +223,8 @@ export const commitAccept = internalMutation({
     if (!plan || plan.createdBy !== owner || plan.status !== 'draft')
       throw new ConvexError('Only a draft can be accepted')
     const renamed = new Map<string, string>()
+    /** Where each note's tasks were filed, by the list ID it was sent with. */
+    const places = new Map<string, string>()
     const results = []
     for (const note of notes) {
       const list = (await find(ctx, 'lists', owner, note.listId)) as Doc<'lists'> | null
@@ -241,6 +243,7 @@ export const commitAccept = internalMutation({
         items.push(item)
       }
       const workspace = await ctx.db.get(list.workspaceId)
+      places.set(note.listId, workspace ? `${workspace.title} › ${list.title}` : list.title)
       results.push({
         noteId: note.noteId,
         items,
@@ -290,11 +293,17 @@ export const commitAccept = internalMutation({
       status: 'accepted',
       deep: rename(plan.deep),
       important: rename(plan.important),
-      candidates: plan.candidates.map((c) =>
-        renamed.has(c.key)
-          ? { ...c, key: renamed.get(c.key)!, todoId: renamed.get(c.key)!.slice(5) }
-          : c,
-      ),
+      candidates: plan.candidates.map((c) => {
+        const key = renamed.get(c.key)
+        if (!key) return c
+        const note = c.note && notes.find((n) => n.noteId === c.note!.noteId)
+        return {
+          ...c,
+          key,
+          todoId: key.slice(5),
+          location: note ? (places.get(note.listId) ?? c.location) : c.location,
+        }
+      }),
     })
     await bumpHead(ctx, owner)
     return results

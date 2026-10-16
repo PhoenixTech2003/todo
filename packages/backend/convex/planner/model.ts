@@ -83,6 +83,22 @@ export function isTimeZone(value: string) {
 /** Open todos, with the titles of their open subtasks. */
 export async function todoCandidates(ctx: QueryCtx, owner: string) {
   const result: Array<Candidate> = []
+  const places = new Map<string, string>()
+  /** `Workspace › List` for a list, looked up once per list. */
+  const placeOf = async (listId: Doc<'todos'>['listId']) => {
+    if (!listId) return 'Inbox'
+    const known = places.get(listId)
+    if (known) return known
+    const list = await ctx.db.get(listId)
+    const workspace = list ? await ctx.db.get(list.workspaceId) : null
+    const place = list
+      ? workspace
+        ? `${workspace.title} › ${list.title}`
+        : list.title
+      : 'Inbox'
+    places.set(listId, place)
+    return place
+  }
   for (const status of ['pending', 'overdue'] as const) {
     const todos = await ctx.db
       .query('todos')
@@ -104,6 +120,7 @@ export async function todoCandidates(ctx: QueryCtx, owner: string) {
       result.push({
         key: `todo:${id}`,
         todoId: id,
+        location: await placeOf(todo.listId),
         title: todo.title,
         priority: todo.priority,
         dueDate: todo.dueDate,
@@ -138,6 +155,9 @@ export function noteCandidates(notes: Array<NoteTasks>): Array<Candidate> {
         dueDate: task.dueDate || undefined,
         // Older entries lack their own time; their order in the note stands in.
         createdAt: task.createdAt ?? note.createdAt + index,
+        location: note.link
+          ? `${note.link.workspaceTitle} › ${note.link.listTitle}`
+          : undefined,
         subtasks: task.subtasks
           .filter((s) => !s.completed && s.title.trim())
           .map((s) => s.title.trim()),

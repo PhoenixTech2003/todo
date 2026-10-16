@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  FolderOpen,
   MoreHorizontal,
   NotebookPen,
   Plus,
@@ -65,6 +66,8 @@ type Item = {
   title: string
   meta: string
   note?: string
+  /** `Workspace › List` the task is filed in. */
+  location?: string
   priorityInk?: string
   subtasks?: Array<string>
   done?: boolean
@@ -119,6 +122,7 @@ export function PlanBlocks({
         title: c?.title ?? 'A removed task',
         meta: c ? reason(c, plan.date) : '',
         note: c?.note ? c.note.noteTitle || 'Notes' : undefined,
+        location: c?.location ?? (c?.note ? 'No list yet' : undefined),
         priorityInk: c ? PRIORITY_SPINE[c.priority] : undefined,
         subtasks: c?.subtasks,
         done: c?.todoId ? done?.[c.todoId] : undefined,
@@ -378,6 +382,12 @@ function Meta({ item }: { item: Item }) {
         )}
         {item.meta}
       </span>
+      {item.location && (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <FolderOpen className="size-3 shrink-0" />
+          <span className="truncate">{item.location}</span>
+        </span>
+      )}
       {item.note !== undefined && (
         <span className="inline-flex items-center gap-1">
           <NotebookPen className="size-3" />

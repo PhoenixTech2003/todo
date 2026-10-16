@@ -36,6 +36,8 @@ export const candidateValidator = v.object({
   subtasks: v.array(v.string()),
   /** The todo's local ID, once the task lives in To-do. */
   todoId: v.optional(v.string()),
+  /** Where the task is filed: `Workspace › List`, or `Inbox`. */
+  location: v.optional(v.string()),
   note: v.optional(noteSourceValidator),
 })
 

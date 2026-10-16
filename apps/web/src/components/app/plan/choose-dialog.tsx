@@ -69,6 +69,7 @@ export function ChooseDialog({
                 <span className="w-full truncate font-medium">{candidate.title}</span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   {reason(candidate, day)}
+                  {candidate.location && <span>{candidate.location}</span>}
                   {candidate.note && (
                     <span className="inline-flex items-center gap-1">
                       <NotebookPen className="size-3!" /> Notes

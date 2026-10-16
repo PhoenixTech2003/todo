@@ -60,6 +60,7 @@ export default function PlanChoose() {
                       ? 'Focus habit'
                       : 'Habit'}
                 </Caption>
+                {candidate?.location && <Caption>{candidate.location}</Caption>}
                 {candidate?.note && (
                   <NotebookPen size={11} color={theme.mutedForeground} />
                 )}

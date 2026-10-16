@@ -144,6 +144,11 @@ describe('3-3-3 drafts', () => {
     // The dated medium task outranks the undated one from the note.
     expect(plan.important).toEqual(['todo:todo-medium', 'note:note-1:t1'])
     expect(plan.rest).toEqual(['habit-walk'])
+    // Each task says where it is filed, from To-do or from the note's list.
+    const location = (key: string) =>
+      plan.candidates.find((c) => c.key === key)?.location
+    expect(location('todo:todo-high')).toBe('Work › Ideas')
+    expect(location('note:note-1:t1')).toBe('Work › Ideas')
 
     await expect(
       user.mutation(api.planner.mutations.updateSlots, {
