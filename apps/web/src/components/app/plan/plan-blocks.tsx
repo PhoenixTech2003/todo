@@ -40,21 +40,22 @@ export type Plan = Doc<'plans'>
 /** The three blocks of a 3-3-3 day, in the order the day runs. */
 export const BLOCKS: Array<{
   slot: Slot
-  when: string
   title: string
+  /** For the day bar, where there is little room. */
+  short: string
   ink: string
 }> = [
-  { slot: 'deep', when: 'First 3 hours', title: 'Deep work', ink: 'var(--primary)' },
+  { slot: 'deep', title: 'First 3 hours', short: 'First 3 hours', ink: 'var(--primary)' },
   {
     slot: 'important',
-    when: 'Next 3 hours',
-    title: 'Important and urgent',
+    title: '3 important but urgent tasks',
+    short: 'Important but urgent',
     ink: 'var(--chart-4)',
   },
   {
     slot: 'rest',
-    when: 'Last 3 hours',
-    title: 'Rest and maintenance',
+    title: '3 maintenance tasks',
+    short: 'Maintenance',
     ink: 'var(--chart-3)',
   },
 ]
@@ -78,9 +79,9 @@ type Edit = {
 }
 
 /**
- * A 3-3-3 day: a bar of nine hours to read it at a glance, then each block
- * on a timeline, weighted by what it asks of you. Deep work is one large
- * task; the important block is three numbered slots; rest is three habits.
+ * A 3-3-3 day: a bar of nine segments to read it at a glance, then each
+ * block on a timeline: the first 3 hours' task, 3 important but urgent
+ * tasks and 3 maintenance tasks, all on the same numbered card.
  */
 export function PlanBlocks({
   plan,
@@ -161,10 +162,12 @@ export function PlanBlocks({
 
         <Block block={BLOCKS[0]}>
           {deep.length ? (
-            <DeepCard item={deep[0]} edit={editFor('deep', 0, 1)} />
+            <ol>
+              <EntryCard index={0} item={deep[0]} edit={editFor('deep', 0, 1)} />
+            </ol>
           ) : (
             <OpenSlot
-              big
+              index={0}
               label={
                 plan.candidates.some((c) => c.priority === 'high')
                   ? 'Choose the one task worth your best hours'
@@ -180,7 +183,7 @@ export function PlanBlocks({
             {Array.from({ length: SLOT_SIZE.important }, (_, index) => {
               const item = important.at(index)
               return item ? (
-                <TaskRow
+                <EntryCard
                   key={item.key}
                   index={index}
                   item={item}
@@ -200,18 +203,20 @@ export function PlanBlocks({
         </Block>
 
         <Block block={BLOCKS[2]}>
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <ol className="flex flex-col gap-2">
             {Array.from({ length: SLOT_SIZE.rest }, (_, index) => {
               const item = rest.at(index)
               return item ? (
-                <HabitTile
+                <EntryCard
                   key={item.key}
+                  index={index}
                   item={item}
                   edit={editFor('rest', index, rest.length)}
                 />
               ) : (
                 <li key={`open-${index}`}>
                   <OpenSlot
+                    index={index}
                     label={
                       index === rest.length
                         ? plan.habits.length
@@ -220,12 +225,11 @@ export function PlanBlocks({
                         : ''
                     }
                     onAdd={index === rest.length ? add('rest') : undefined}
-                    tall
                   />
                 </li>
               )
             })}
-          </ul>
+          </ol>
         </Block>
       </ol>
 
@@ -294,7 +298,7 @@ function DayBar({
       <div className="mt-2 flex gap-2 text-[11px] text-muted-foreground">
         {BLOCKS.map((block) => (
           <span key={block.slot} className="flex-1 truncate">
-            {block.title}
+            {block.short}
           </span>
         ))}
       </div>
@@ -317,93 +321,50 @@ function Block({
       />
       <header className="mb-3 flex items-baseline gap-3">
         <h4 className="text-lg font-bold tracking-tight">{block.title}</h4>
-        <span className="text-xs text-muted-foreground">{block.when}</span>
       </header>
       {children}
     </li>
   )
 }
 
-/** The morning's one task, given the room it deserves. */
-function DeepCard({ item, edit }: { item: Item; edit?: Edit }) {
+/** Every entry in every block: the same card, numbered within its block. */
+function EntryCard({ index, item, edit }: { index: number; item: Item; edit?: Edit }) {
   return (
-    <article className="group relative overflow-hidden rounded-xl border border-[color-mix(in_srgb,var(--ink)_30%,var(--border))] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))] p-5 shadow-elev-2 sm:p-6">
-      <div className="flex items-start gap-3">
-        {item.done !== undefined && <DoneMark done={item.done} large />}
+    <li className="group rounded-xl border border-hairline bg-card px-4 py-3.5 shadow-elev-1">
+      <div className="flex items-center gap-4">
+        {item.done !== undefined ? (
+          <DoneMark done={item.done} />
+        ) : (
+          <span
+            data-numeric
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] text-xs font-bold text-(--ink)"
+          >
+            {index + 1}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
-          <h5
+          <p
             className={cn(
-              'text-2xl leading-tight font-bold tracking-[-0.02em] sm:text-[28px]',
-              item.done && 'text-muted-foreground line-through decoration-(--ink)',
+              'truncate text-[15px] font-semibold',
+              item.done && 'text-muted-foreground line-through',
             )}
           >
             {item.title}
-          </h5>
+          </p>
           <Meta item={item} />
         </div>
         {edit && <ItemMenu edit={edit} />}
       </div>
       {item.subtasks && item.subtasks.length > 0 && (
-        <ul className="mt-5 flex flex-col gap-2 border-t border-[color-mix(in_srgb,var(--ink)_20%,transparent)] pt-4">
+        <ul className="mt-3 ml-11 flex flex-col gap-1.5 border-t border-hairline pt-3">
           {item.subtasks.map((subtask, i) => (
-            <li key={i} className="flex items-start gap-3 text-[15px] leading-snug">
-              <span className="mt-[3px] size-4 shrink-0 rounded-[5px] border border-hairline-strong bg-card" />
+            <li key={i} className="flex items-start gap-2.5 text-[13px] leading-snug text-foreground/80">
+              <span className="mt-[3px] size-3.5 shrink-0 rounded-[4px] border border-hairline-strong" />
               {subtask}
             </li>
           ))}
         </ul>
       )}
-    </article>
-  )
-}
-
-function TaskRow({ index, item, edit }: { index: number; item: Item; edit?: Edit }) {
-  return (
-    <li className="group flex items-center gap-4 rounded-xl border border-hairline bg-card px-4 py-3.5 shadow-elev-1">
-      {item.done !== undefined ? (
-        <DoneMark done={item.done} />
-      ) : (
-        <span
-          data-numeric
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] text-xs font-bold text-(--ink)"
-        >
-          {index + 1}
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p
-          className={cn(
-            'truncate text-[15px] font-semibold',
-            item.done && 'text-muted-foreground line-through',
-          )}
-        >
-          {item.title}
-        </p>
-        <Meta item={item} />
-      </div>
-      {edit && <ItemMenu edit={edit} />}
-    </li>
-  )
-}
-
-function HabitTile({ item, edit }: { item: Item; edit?: Edit }) {
-  return (
-    <li className="group relative flex min-h-24 flex-col justify-between gap-3 rounded-xl border border-[color-mix(in_srgb,var(--ink)_25%,var(--border))] bg-[color-mix(in_srgb,var(--ink)_7%,var(--card))] p-4">
-      <div className="flex items-start gap-2">
-        <p
-          className={cn(
-            'min-w-0 flex-1 text-[15px] leading-snug font-semibold',
-            item.done && 'text-muted-foreground line-through',
-          )}
-        >
-          {item.title}
-        </p>
-        {edit && <ItemMenu edit={edit} />}
-      </div>
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {item.done !== undefined && <DoneMark done={item.done} small />}
-        {item.meta}
-      </p>
     </li>
   )
 }
@@ -427,17 +388,17 @@ function Meta({ item }: { item: Item }) {
   )
 }
 
-function DoneMark({ done, large, small }: { done: boolean; large?: boolean; small?: boolean }) {
+function DoneMark({ done }: { done: boolean }) {
   return (
     <span
       aria-label={done ? 'Done' : 'Not done yet'}
       className={cn(
         'flex shrink-0 items-center justify-center rounded-full border-2',
-        large ? 'mt-1.5 size-6' : small ? 'size-4' : 'size-7',
+        'size-7',
         done ? 'border-(--ink) bg-(--ink) text-white' : 'border-hairline-strong',
       )}
     >
-      {done && <Check className={small ? 'size-2.5' : 'size-3.5'} strokeWidth={3} />}
+      {done && <Check className="size-3.5" strokeWidth={3} />}
     </span>
   )
 }
@@ -446,29 +407,22 @@ function OpenSlot({
   label,
   onAdd,
   index,
-  big,
-  tall,
 }: {
   label: string
   onAdd?: () => void
-  index?: number
-  big?: boolean
-  tall?: boolean
+  index: number
 }) {
   const content = (
     <>
-      {index !== undefined && (
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed border-hairline-strong text-xs text-muted-foreground">
-          {index + 1}
-        </span>
-      )}
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed border-hairline-strong text-xs text-muted-foreground">
+        {index + 1}
+      </span>
       {onAdd && <Plus className="size-4 shrink-0" />}
       <span className="truncate">{label}</span>
     </>
   )
   const className = cn(
-    'flex w-full items-center gap-3 rounded-xl border border-dashed border-hairline-strong px-4 text-left text-sm text-muted-foreground',
-    big ? 'min-h-28 justify-center' : tall ? 'min-h-24 justify-center' : 'min-h-[58px]',
+    'flex min-h-[62px] w-full items-center gap-3 rounded-xl border border-dashed border-hairline-strong px-4 text-left text-sm text-muted-foreground',
   )
   return onAdd ? (
     <button

@@ -169,9 +169,9 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
               : 'Your draft for tomorrow arrives this evening.'}
           </Text>
           <Text className="text-sm leading-5 text-muted-foreground">
-            One task for your first three hours, three important tasks for the
-            next three, then your focus habits. Picked by priority, then due
-            date, then whatever has waited longest.
+            One task for your first 3 hours, 3 important but urgent tasks, and
+            3 maintenance tasks. Picked by priority, then due date, then
+            whatever has waited longest.
           </Text>
           <Button
             icon={Sparkles}

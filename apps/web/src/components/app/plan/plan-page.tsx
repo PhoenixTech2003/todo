@@ -190,9 +190,9 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
               : 'Your draft for tomorrow arrives this evening.'}
           </p>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            One task for your first three hours, three important tasks for the
-            next three, and your focus habits to finish. Picked by priority,
-            then due date, then whatever has waited longest.
+            One task for your first 3 hours, 3 important but urgent tasks, and
+            3 maintenance tasks. Picked by priority, then due date, then
+            whatever has waited longest.
           </p>
           <Button className="mt-6" disabled={drafting} onClick={() => void draft()}>
             <Sparkles />

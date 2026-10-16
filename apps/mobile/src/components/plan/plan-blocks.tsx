@@ -31,21 +31,22 @@ import { cn } from '@/lib/cn'
 
 export const BLOCKS: Array<{
   slot: Slot
-  when: string
   title: string
+  /** For the day bar, where there is little room. */
+  short: string
   ink: (theme: Palette) => string
 }> = [
-  { slot: 'deep', when: 'First 3 hours', title: 'Deep work', ink: (t) => t.primary },
+  { slot: 'deep', title: 'First 3 hours', short: 'First 3 hours', ink: (t) => t.primary },
   {
     slot: 'important',
-    when: 'Next 3 hours',
-    title: 'Important and urgent',
+    title: '3 important but urgent tasks',
+    short: 'Urgent',
     ink: (t) => t.medium,
   },
   {
     slot: 'rest',
-    when: 'Last 3 hours',
-    title: 'Rest and maintenance',
+    title: '3 maintenance tasks',
+    short: 'Maintenance',
     ink: (t) => t.success,
   },
 ]
@@ -67,9 +68,10 @@ const tint = (hex: string, alpha: number) =>
     .padStart(2, '0')}`
 
 /**
- * A 3-3-3 day: a bar of nine hours to read at a glance, then each block on
- * a timeline. Deep work is one large card, the important block three
- * numbered slots, rest three habits. Tap an entry in a draft to change it.
+ * A 3-3-3 day: a bar of nine segments to read at a glance, then each block
+ * on a timeline: the first 3 hours' task, 3 important but urgent tasks and
+ * 3 maintenance tasks, all on the same numbered card. Tap an entry in a
+ * draft to change it.
  */
 export function PlanBlocks({
   plan,
@@ -187,7 +189,8 @@ export function PlanBlocks({
           <Block block={BLOCKS[0]}>
             {deep ? (
               <View>
-                <DeepCard
+                <EntryCard
+                  index={0}
                   item={deep}
                   ink={BLOCKS[0].ink(theme)}
                   onPress={select('deep', 0)}
@@ -196,7 +199,7 @@ export function PlanBlocks({
               </View>
             ) : (
               <OpenSlot
-                tall
+                index={0}
                 label={
                   plan.candidates.some((c) => c.priority === 'high')
                     ? 'Choose the one task worth your best hours'
@@ -213,7 +216,7 @@ export function PlanBlocks({
                 const item = items.important.at(index)
                 return item ? (
                   <View key={item.key}>
-                    <TaskRow
+                    <EntryCard
                       index={index}
                       item={item}
                       ink={BLOCKS[1].ink(theme)}
@@ -241,7 +244,8 @@ export function PlanBlocks({
                 const item = items.rest.at(index)
                 return item ? (
                   <View key={item.key}>
-                    <HabitRow
+                    <EntryCard
+                      index={index}
                       item={item}
                       ink={BLOCKS[2].ink(theme)}
                       onPress={select('rest', index)}
@@ -251,6 +255,7 @@ export function PlanBlocks({
                 ) : (
                   <OpenSlot
                     key={`open-${index}`}
+                    index={index}
                     label={
                       index === items.rest.length
                         ? plan.habits.length
@@ -315,7 +320,7 @@ function DayBar({
             numberOfLines={1}
             className="flex-1 text-[11px] text-muted-foreground"
           >
-            {block.title}
+            {block.short}
           </Text>
         ))}
       </View>
@@ -342,64 +347,16 @@ function Block({
           borderColor: theme.background,
         }}
       />
-      <View className="mb-3 flex-row items-baseline gap-2">
-        <Text className="text-[18px] font-sans-bold tracking-tight text-foreground">
-          {block.title}
-        </Text>
-        <Text className="text-[12px] text-muted-foreground">{block.when}</Text>
-      </View>
+      <Text className="mb-3 text-[18px] font-sans-bold tracking-tight text-foreground">
+        {block.title}
+      </Text>
       {children}
     </View>
   )
 }
 
-function DeepCard({
-  item,
-  ink,
-  onPress,
-}: {
-  item: Item
-  ink: string
-  onPress?: () => void
-}) {
-  return (
-    <Pressable
-      disabled={!onPress}
-      onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityHint={onPress ? 'Shows ways to change this task' : undefined}
-      className="rounded-[22px] p-5 active:opacity-80"
-      style={{ backgroundColor: tint(ink, 0.08), borderWidth: 1, borderColor: tint(ink, 0.35) }}
-    >
-      <View className="flex-row items-start gap-3">
-        {item.done !== undefined && <DoneMark done={item.done} ink={ink} />}
-        <View className="min-w-0 flex-1">
-          <Text
-            className={cn(
-              'text-[24px] font-sans-bold leading-[29px] tracking-[-0.5px] text-foreground',
-              item.done && 'text-muted-foreground line-through',
-            )}
-          >
-            {item.title}
-          </Text>
-          <Meta item={item} />
-        </View>
-      </View>
-      {item.subtasks && item.subtasks.length > 0 && (
-        <View className="mt-4 gap-2.5 border-t pt-4" style={{ borderColor: tint(ink, 0.25) }}>
-          {item.subtasks.map((subtask, i) => (
-            <View key={i} className="flex-row items-start gap-3">
-              <View className="mt-[3px] size-4 rounded-[5px] border border-control-border bg-card" />
-              <Text className="flex-1 text-[15px] leading-5 text-foreground">{subtask}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-    </Pressable>
-  )
-}
-
-function TaskRow({
+/** Every entry in every block: the same card, numbered within its block. */
+function EntryCard({
   index,
   item,
   ink,
@@ -415,67 +372,47 @@ function TaskRow({
       disabled={!onPress}
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityHint={onPress ? 'Shows ways to change this task' : undefined}
-      className="min-h-16 flex-row items-center gap-3.5 rounded-[18px] border border-hairline bg-card px-4 py-3.5 active:bg-muted"
+      accessibilityHint={onPress ? 'Shows ways to change this entry' : undefined}
+      className="min-h-16 rounded-[18px] border border-hairline bg-card px-4 py-3.5 active:bg-muted"
     >
-      {item.done !== undefined ? (
-        <DoneMark done={item.done} ink={ink} />
-      ) : (
-        <View
-          className="size-7 items-center justify-center rounded-full"
-          style={{ backgroundColor: tint(ink, 0.15) }}
-        >
-          <Text className="text-[12px] font-sans-bold" style={{ color: ink }}>
-            {index + 1}
+      <View className="flex-row items-center gap-3.5">
+        {item.done !== undefined ? (
+          <DoneMark done={item.done} ink={ink} />
+        ) : (
+          <View
+            className="size-7 items-center justify-center rounded-full"
+            style={{ backgroundColor: tint(ink, 0.15) }}
+          >
+            <Text className="text-[12px] font-sans-bold" style={{ color: ink }}>
+              {index + 1}
+            </Text>
+          </View>
+        )}
+        <View className="min-w-0 flex-1">
+          <Text
+            numberOfLines={2}
+            className={cn(
+              'text-[15px] font-sans-semibold text-foreground',
+              item.done && 'text-muted-foreground line-through',
+            )}
+          >
+            {item.title}
           </Text>
+          <Meta item={item} />
+        </View>
+      </View>
+      {item.subtasks && item.subtasks.length > 0 && (
+        <View className="ml-[42px] mt-3 gap-2 border-t border-hairline pt-3">
+          {item.subtasks.map((subtask, i) => (
+            <View key={i} className="flex-row items-start gap-2.5">
+              <View className="mt-[3px] size-3.5 rounded-[4px] border border-control-border" />
+              <Text className="flex-1 text-[13px] leading-[18px] text-foreground/80">
+                {subtask}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
-      <View className="min-w-0 flex-1">
-        <Text
-          numberOfLines={2}
-          className={cn(
-            'text-[15px] font-sans-semibold text-foreground',
-            item.done && 'text-muted-foreground line-through',
-          )}
-        >
-          {item.title}
-        </Text>
-        <Meta item={item} />
-      </View>
-    </Pressable>
-  )
-}
-
-function HabitRow({
-  item,
-  ink,
-  onPress,
-}: {
-  item: Item
-  ink: string
-  onPress?: () => void
-}) {
-  return (
-    <Pressable
-      disabled={!onPress}
-      onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      className="min-h-14 flex-row items-center gap-3 rounded-[18px] px-4 py-3 active:opacity-80"
-      style={{ backgroundColor: tint(ink, 0.09) }}
-    >
-      {item.done !== undefined && <DoneMark done={item.done} ink={ink} />}
-      <Text
-        numberOfLines={1}
-        className={cn(
-          'flex-1 text-[15px] font-sans-semibold text-foreground',
-          item.done && 'text-muted-foreground line-through',
-        )}
-      >
-        {item.title}
-      </Text>
-      <Text className="text-[12px]" style={{ color: ink }}>
-        {item.meta}
-      </Text>
     </Pressable>
   )
 }
@@ -523,12 +460,10 @@ function OpenSlot({
   label,
   onPress,
   index,
-  tall,
 }: {
   label: string
   onPress?: () => void
-  index?: number
-  tall?: boolean
+  index: number
 }) {
   const theme = useTheme()
   return (
@@ -538,15 +473,13 @@ function OpenSlot({
       accessibilityRole={onPress ? 'button' : undefined}
       className={cn(
         'flex-row items-center gap-3 rounded-[18px] border border-dashed border-control-border px-4 active:bg-muted',
-        tall ? 'min-h-28 justify-center' : 'min-h-14',
+        'min-h-16',
         !onPress && 'opacity-50',
       )}
     >
-      {index !== undefined && (
-        <View className="size-7 items-center justify-center rounded-full border border-dashed border-control-border">
-          <Text className="text-[12px] text-muted-foreground">{index + 1}</Text>
-        </View>
-      )}
+      <View className="size-7 items-center justify-center rounded-full border border-dashed border-control-border">
+        <Text className="text-[12px] text-muted-foreground">{index + 1}</Text>
+      </View>
       {onPress && <Plus size={16} color={theme.mutedForeground} />}
       <Text className="text-[14px] text-muted-foreground">{label}</Text>
     </Pressable>

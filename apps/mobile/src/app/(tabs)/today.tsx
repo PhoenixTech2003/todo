@@ -136,8 +136,8 @@ function PlanLink() {
         </Text>
         <Text className="text-[12px] text-muted-foreground">
           {overview?.today
-            ? 'See today’s deep work, important tasks and habits'
-            : 'Deep work, important tasks, then rest'}
+            ? 'See how today’s 3-3-3 plan is going'
+            : 'First 3 hours, 3 urgent tasks, 3 maintenance tasks'}
         </Text>
       </View>
       <ArrowUpRight size={16} color={theme.mutedForeground} />
