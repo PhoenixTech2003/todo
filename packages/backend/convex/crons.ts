@@ -5,7 +5,7 @@ const crons = cronJobs()
 
 // Each user's evening draft starts within 15 minutes of their chosen time.
 crons.interval(
-  'draft tomorrow’s plans',
+  'draft tomorrows plans',
   { minutes: 15 },
   internal.planner.mutations.runDue,
   {},
