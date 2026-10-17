@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import {
   ExternalLink,
   FolderInput,
@@ -92,7 +92,22 @@ function TodoLocationChip({ location }: { location: TodoLocation }) {
 
 export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
   ({ todo, variant = 'entry' }: TodoCardProps, ref) => {
-    const [sheetIsOpen, setSheetIsOpen] = useState(false)
+    // `?open=<id>` opens this todo's sheet on arrival; closing it drops the param.
+    const { open } = useSearch({ strict: false })
+    const navigate = useNavigate()
+    const [sheetIsOpen, setSheetOpen] = useState(open === todo._id)
+    const setSheetIsOpen = (next: boolean) => {
+      setSheetOpen(next)
+      if (!next && open === todo._id)
+        void navigate({
+          to: '.',
+          search: (prev: Record<string, unknown>) => ({
+            ...prev,
+            open: undefined,
+          }),
+          replace: true,
+        })
+    }
     const [updateTodoDialogOpen, setUpdateTodoDialogOpen] = useState(false)
     const [deleteTodoDialogOpen, setDeleteTodoDialogOpen] = useState(false)
     const [moveToListOpen, setMoveToListOpen] = useState(false)

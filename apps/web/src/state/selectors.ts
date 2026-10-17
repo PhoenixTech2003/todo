@@ -88,6 +88,8 @@ export const selectors = {
         ...doc<'lists'>(row),
         workspaceTitle: r[row.workspaceId!]?.title ?? '',
       })),
+  getTodo: (r: Replica, a: { todoId: string }) =>
+    todos(r).find((t) => t._id === a.todoId) ?? null,
   GetListDetails: (r: Replica, a: { listId: string }) =>
     r[a.listId] && isLive(r, r[a.listId]!) ? doc<'lists'>(r[a.listId]!) : null,
   GetPendingTodos: (r: Replica, a: Search & { listId: string }) =>

@@ -32,6 +32,8 @@ import {
 
 const inboxSearchSchema = z.object({
   searchTerm: z.string().optional(),
+  /** A todo whose sheet opens on arrival, e.g. from the day's plan. */
+  open: z.string().optional(),
 })
 
 export const Route = createFileRoute('/(app)/inbox/')({

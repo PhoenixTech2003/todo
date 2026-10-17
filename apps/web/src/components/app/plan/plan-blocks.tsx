@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { isPastDue } from '@todo/backend/convex/todos/due'
 import {
   ArrowDown,
   ArrowUp,
@@ -25,8 +27,11 @@ import type { Doc } from '@todo/backend/convex/_generated/dataModel'
 import type { Slot } from '@todo/backend/convex/planner/rank'
 import type { Slots } from '@todo/backend/convex/planner/edit'
 import type { CSSProperties, ReactNode } from 'react'
+import type { Todo } from '@/types/global'
 import { PRIORITY_SPINE } from '@/components/app/todos/entry-fields'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,7 +51,12 @@ export const BLOCKS: Array<{
   short: string
   ink: string
 }> = [
-  { slot: 'deep', title: 'First 3 hours', short: 'First 3 hours', ink: 'var(--primary)' },
+  {
+    slot: 'deep',
+    title: 'First 3 hours',
+    short: 'First 3 hours',
+    ink: 'var(--primary)',
+  },
   {
     slot: 'important',
     title: '3 important but urgent tasks',
@@ -71,6 +81,9 @@ type Item = {
   priorityInk?: string
   subtasks?: Array<string>
   done?: boolean
+  /** The todo or habit an accepted plan's entry stands for. */
+  todoId?: string
+  habitId?: string
 }
 
 type Edit = {
@@ -98,9 +111,10 @@ export function PlanBlocks({
   done?: Record<string, boolean>
   onChange?: (slots: Slots) => void
 }) {
-  const [choosing, setChoosing] = useState<{ slot: Slot; index: number } | null>(
-    null,
-  )
+  const [choosing, setChoosing] = useState<{
+    slot: Slot
+    index: number
+  } | null>(null)
   const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
   const habits = new Map(plan.habits.map((h) => [h.id, h]))
   const change = (slots: Slots | null) => slots && onChange?.(slots)
@@ -114,6 +128,7 @@ export function PlanBlocks({
           title: habit?.title ?? 'A removed habit',
           meta: habit?.focus ? 'Focus habit' : 'Habit',
           done: done?.[key],
+          habitId: habit ? key : undefined,
         }
       }
       const c = byKey.get(key)
@@ -126,17 +141,25 @@ export function PlanBlocks({
         priorityInk: c ? PRIORITY_SPINE[c.priority] : undefined,
         subtasks: c?.subtasks,
         done: c?.todoId ? done?.[c.todoId] : undefined,
+        todoId: c?.todoId,
       }
     })
 
-  const editFor = (slot: Slot, index: number, count: number): Edit | undefined =>
+  const editFor = (
+    slot: Slot,
+    index: number,
+    count: number,
+  ): Edit | undefined =>
     editable
       ? {
           swap: options(plan, slot).length
             ? () => change(swapAt(plan, slot, index))
             : undefined,
           choose: () => setChoosing({ slot, index }),
-          up: index > 0 ? () => change(move(plan, slot, index, index - 1)) : undefined,
+          up:
+            index > 0
+              ? () => change(move(plan, slot, index, index - 1))
+              : undefined,
           down:
             index < count - 1
               ? () => change(move(plan, slot, index, index + 1))
@@ -149,6 +172,8 @@ export function PlanBlocks({
       ? () => setChoosing({ slot, index: plan[slot].length })
       : undefined
 
+  // A day under way: its entries tick off and open like the todos they are.
+  const day = done && !editable ? plan.date : undefined
   const deep = itemsOf('deep')
   const important = itemsOf('important')
   const rest = itemsOf('rest')
@@ -167,7 +192,12 @@ export function PlanBlocks({
         <Block block={BLOCKS[0]}>
           {deep.length ? (
             <ol>
-              <EntryCard index={0} item={deep[0]} edit={editFor('deep', 0, 1)} />
+              <EntryCard
+                index={0}
+                item={deep[0]}
+                edit={editFor('deep', 0, 1)}
+                day={day}
+              />
             </ol>
           ) : (
             <OpenSlot
@@ -192,13 +222,16 @@ export function PlanBlocks({
                   index={index}
                   item={item}
                   edit={editFor('important', index, important.length)}
+                  day={day}
                 />
               ) : (
                 <li key={`open-${index}`}>
                   <OpenSlot
                     index={index}
                     label={index === important.length ? 'Open slot' : ''}
-                    onAdd={index === important.length ? add('important') : undefined}
+                    onAdd={
+                      index === important.length ? add('important') : undefined
+                    }
                   />
                 </li>
               )
@@ -216,6 +249,7 @@ export function PlanBlocks({
                   index={index}
                   item={item}
                   edit={editFor('rest', index, rest.length)}
+                  day={day}
                 />
               ) : (
                 <li key={`open-${index}`}>
@@ -272,7 +306,11 @@ function DayBar({
   const total = plan.deep.length + plan.important.length + plan.rest.length
   return (
     <div>
-      <div className="flex gap-2" role="img" aria-label={`${total} of 7 slots planned`}>
+      <div
+        className="flex gap-2"
+        role="img"
+        aria-label={`${total} of 7 slots planned`}
+      >
         {BLOCKS.map((block) => {
           const list = items[block.slot]
           // Deep work is one task across all three of its hours.
@@ -318,7 +356,10 @@ function Block({
   children: ReactNode
 }) {
   return (
-    <li className="relative pl-8" style={{ '--ink': block.ink } as CSSProperties}>
+    <li
+      className="relative pl-8"
+      style={{ '--ink': block.ink } as CSSProperties}
+    >
       <span
         aria-hidden="true"
         className="absolute top-1 left-0 size-[15px] rounded-full border-[3px] border-background bg-(--ink) shadow-[0_0_0_1px_var(--ink)]"
@@ -332,12 +373,52 @@ function Block({
 }
 
 /** Every entry in every block: the same card, numbered within its block. */
-function EntryCard({ index, item, edit }: { index: number; item: Item; edit?: Edit }) {
+function EntryCard({
+  index,
+  item,
+  edit,
+  day,
+}: {
+  index: number
+  item: Item
+  edit?: Edit
+  /** The accepted plan's date: the entry can then be ticked off and opened. */
+  day?: string
+}) {
+  const todo = useLocalQuery('getTodo', { todoId: item.todoId ?? '' })
+  const toggleTodo = useLocalMutation('toggleTodoStatus')
+  const toggleHabit = useLocalMutation('toggleHabitCompletion')
+  const tick = () => {
+    if (!day || item.done === undefined) return
+    if (item.habitId)
+      void toggleHabit({
+        habitId: item.habitId,
+        date: day,
+        completed: !item.done,
+      })
+    else if (todo)
+      void toggleTodo({ todoId: todo._id, status: nextStatus(todo) })
+  }
+  const tickable =
+    !!day && item.done !== undefined && (!!item.habitId || !!todo)
+
   return (
     <li className="group rounded-xl border border-hairline bg-card px-4 py-3.5 shadow-elev-1">
       <div className="flex items-center gap-4">
         {item.done !== undefined ? (
-          <DoneMark done={item.done} />
+          tickable ? (
+            <button
+              type="button"
+              onClick={tick}
+              aria-pressed={item.done}
+              aria-label={`Mark ${item.title} ${item.done ? 'not done' : 'done'}`}
+              className="rounded-full transition-transform active:scale-95"
+            >
+              <DoneMark done={item.done} />
+            </button>
+          ) : (
+            <DoneMark done={item.done} />
+          )
         ) : (
           <span
             data-numeric
@@ -353,23 +434,111 @@ function EntryCard({ index, item, edit }: { index: number; item: Item; edit?: Ed
               item.done && 'text-muted-foreground line-through',
             )}
           >
-            {item.title}
+            {day && todo ? (
+              <TodoLink todo={todo} className="hover:underline">
+                {item.title}
+              </TodoLink>
+            ) : (
+              item.title
+            )}
           </p>
           <Meta item={item} />
         </div>
         {edit && <ItemMenu edit={edit} />}
       </div>
-      {item.subtasks && item.subtasks.length > 0 && (
-        <ul className="mt-3 ml-11 flex flex-col gap-1.5 border-t border-hairline pt-3">
-          {item.subtasks.map((subtask, i) => (
-            <li key={i} className="flex items-start gap-2.5 text-[13px] leading-snug text-foreground/80">
-              <span className="mt-[3px] size-3.5 shrink-0 rounded-[4px] border border-hairline-strong" />
-              {subtask}
-            </li>
-          ))}
-        </ul>
+      {day && todo ? (
+        <PlanSubtasks todoId={todo._id} />
+      ) : (
+        item.subtasks &&
+        item.subtasks.length > 0 && (
+          <ul className="mt-3 ml-11 flex flex-col gap-1.5 border-t border-hairline pt-3">
+            {item.subtasks.map((subtask, i) => (
+              <li
+                key={i}
+                className="flex items-start gap-2.5 text-[13px] leading-snug text-foreground/80"
+              >
+                {/* A bullet, not a box: a draft's subtasks can't be ticked yet. */}
+                <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+                {subtask}
+              </li>
+            ))}
+          </ul>
+        )
       )}
     </li>
+  )
+}
+
+/** Unticking puts a todo back where its due date says it belongs. */
+function nextStatus(todo: Todo): Todo['status'] {
+  if (todo.status !== 'completed') return 'completed'
+  return isPastDue({
+    dueDate: todo.dueDate,
+    dueTime: todo.dueTime,
+    timeZone: todo.timeZone ?? undefined,
+  })
+    ? 'overdue'
+    : 'pending'
+}
+
+/** The todo where it lives, with its sheet open. */
+function TodoLink({
+  todo,
+  className,
+  children,
+}: {
+  todo: Todo
+  className?: string
+  children: ReactNode
+}) {
+  const { listId, workspaceId } = todo.location ?? {}
+  return listId && workspaceId ? (
+    <Link
+      to="/dashboard/workspace/$workspaceId/lists/$listId/todos"
+      params={{ workspaceId, listId }}
+      search={{ view: 'list', open: todo._id }}
+      className={className}
+    >
+      {children}
+    </Link>
+  ) : (
+    <Link to="/inbox" search={{ open: todo._id }} className={className}>
+      {children}
+    </Link>
+  )
+}
+
+/** A planned todo's subtasks, ticked off right here. */
+function PlanSubtasks({ todoId }: { todoId: string }) {
+  const { subtasks } = useLocalQuery('GetAllSubtasks', { todoId })
+  const toggle = useLocalMutation('toggleSubTask')
+  if (!subtasks.length) return null
+  return (
+    <ul className="mt-3 ml-11 flex flex-col gap-1.5 border-t border-hairline pt-3">
+      {subtasks.map((subtask) => (
+        <li key={subtask._id}>
+          <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-foreground/80">
+            <Checkbox
+              className="mt-px"
+              checked={subtask.completed}
+              onCheckedChange={(checked) =>
+                void toggle({
+                  subTaskId: subtask._id,
+                  completed: checked === true,
+                })
+              }
+            />
+            <span
+              className={cn(
+                subtask.completed && 'text-muted-foreground line-through',
+              )}
+            >
+              {subtask.title}
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -378,7 +547,10 @@ function Meta({ item }: { item: Item }) {
     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
         {item.priorityInk && (
-          <span className="size-2 rounded-full" style={{ background: item.priorityInk }} />
+          <span
+            className="size-2 rounded-full"
+            style={{ background: item.priorityInk }}
+          />
         )}
         {item.meta}
       </span>
@@ -405,7 +577,9 @@ function DoneMark({ done }: { done: boolean }) {
       className={cn(
         'flex shrink-0 items-center justify-center rounded-full border-2',
         'size-7',
-        done ? 'border-(--ink) bg-(--ink) text-white' : 'border-hairline-strong',
+        done
+          ? 'border-(--ink) bg-(--ink) text-white'
+          : 'border-hairline-strong',
       )}
     >
       {done && <Check className="size-3.5" strokeWidth={3} />}

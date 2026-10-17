@@ -2,6 +2,7 @@ import { Text } from '@/components/typography'
 import { useState } from 'react'
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
+import * as Haptics from 'expo-haptics'
 import {
   ArrowDown,
   ArrowUp,
@@ -29,6 +30,10 @@ import type { Plan } from './use-plan'
 import { priorityColor, useTheme } from '@/lib/theme'
 import type { Palette } from '@/lib/theme'
 import { cn } from '@/lib/cn'
+import { Checkbox } from '@/components/ui'
+import { nextStatus } from '@/components/todos/todo-row'
+import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { showToast } from '@/state/ui'
 
 export const BLOCKS: Array<{
   slot: Slot
@@ -37,7 +42,12 @@ export const BLOCKS: Array<{
   short: string
   ink: (theme: Palette) => string
 }> = [
-  { slot: 'deep', title: 'First 3 hours', short: 'First 3 hours', ink: (t) => t.primary },
+  {
+    slot: 'deep',
+    title: 'First 3 hours',
+    short: 'First 3 hours',
+    ink: (t) => t.primary,
+  },
   {
     slot: 'important',
     title: '3 important but urgent tasks',
@@ -62,6 +72,9 @@ type Item = {
   priorityInk?: string
   subtasks?: Array<string>
   done?: boolean
+  /** The todo or habit an accepted plan's entry stands for. */
+  todoId?: string
+  habitId?: string
 }
 
 /** Hex colour at an alpha, for tints of a block's ink. */
@@ -110,6 +123,7 @@ export function PlanBlocks({
           title: habit?.title ?? 'A removed habit',
           meta: habit?.focus ? 'Focus habit' : 'Habit',
           done: done?.[key],
+          habitId: habit ? key : undefined,
         }
       }
       const c = byKey.get(key)
@@ -122,6 +136,7 @@ export function PlanBlocks({
         priorityInk: c ? priorityColor(theme, c.priority) : undefined,
         subtasks: c?.subtasks,
         done: c?.todoId ? done?.[c.todoId] : undefined,
+        todoId: c?.todoId,
       }
     })
   const items = {
@@ -142,7 +157,11 @@ export function PlanBlocks({
           disabled={!options(plan, slot).length}
           onPress={() => change(swapAt(plan, slot, index))}
         />
-        <Tool icon={Search} label="Choose" onPress={() => choose(slot, index)} />
+        <Tool
+          icon={Search}
+          label="Choose"
+          onPress={() => choose(slot, index)}
+        />
         {count > 1 && (
           <>
             <Tool
@@ -171,13 +190,17 @@ export function PlanBlocks({
   const select = (slot: Slot, index: number) =>
     editable
       ? () =>
-          setSelected(selected === `${slot}:${index}` ? null : `${slot}:${index}`)
+          setSelected(
+            selected === `${slot}:${index}` ? null : `${slot}:${index}`,
+          )
       : undefined
   const add = (slot: Slot) =>
     editable && options(plan, slot).length
       ? () => choose(slot, plan[slot].length)
       : undefined
 
+  // A day under way: its entries tick off and open like the todos they are.
+  const day = done && !editable ? plan.date : undefined
   const deep = items.deep.at(0)
   return (
     <View className="gap-8">
@@ -198,6 +221,7 @@ export function PlanBlocks({
                   item={deep}
                   ink={BLOCKS[0].ink(theme)}
                   onPress={select('deep', 0)}
+                  day={day}
                 />
                 {tools('deep', 0)}
               </View>
@@ -225,6 +249,7 @@ export function PlanBlocks({
                       item={item}
                       ink={BLOCKS[1].ink(theme)}
                       onPress={select('important', index)}
+                      day={day}
                     />
                     {tools('important', index)}
                   </View>
@@ -234,7 +259,9 @@ export function PlanBlocks({
                     index={index}
                     label={index === items.important.length ? 'Open slot' : ''}
                     onPress={
-                      index === items.important.length ? add('important') : undefined
+                      index === items.important.length
+                        ? add('important')
+                        : undefined
                     }
                   />
                 )
@@ -253,6 +280,7 @@ export function PlanBlocks({
                       item={item}
                       ink={BLOCKS[2].ink(theme)}
                       onPress={select('rest', index)}
+                      day={day}
                     />
                     {tools('rest', index)}
                   </View>
@@ -267,7 +295,9 @@ export function PlanBlocks({
                           : 'No habits yet'
                         : ''
                     }
-                    onPress={index === items.rest.length ? add('rest') : undefined}
+                    onPress={
+                      index === items.rest.length ? add('rest') : undefined
+                    }
                   />
                 )
               })}
@@ -289,7 +319,10 @@ function DayBar({
 }) {
   const theme = useTheme()
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <View className="flex-row gap-2">
         {BLOCKS.map((block) => {
           const list = items[block.slot]
@@ -365,23 +398,64 @@ function EntryCard({
   item,
   ink,
   onPress,
+  day,
 }: {
   index: number
   item: Item
   ink: string
   onPress?: () => void
+  /** The accepted plan's date: the entry can then be ticked off and opened. */
+  day?: string
 }) {
+  const todo = useLocalQuery('getTodo', { todoId: item.todoId ?? '' })
+  const toggleTodo = useLocalMutation('toggleTodoStatus')
+  const toggleHabit = useLocalMutation('toggleHabitCompletion')
+  const tickable =
+    !!day && item.done !== undefined && (!!item.habitId || !!todo)
+  const tick = () => {
+    if (!day || item.done === undefined) return
+    void Haptics.selectionAsync()
+    const write = item.habitId
+      ? toggleHabit({ habitId: item.habitId, date: day, completed: !item.done })
+      : todo
+        ? toggleTodo({ todoId: todo._id, status: nextStatus(todo) })
+        : null
+    write?.catch((error: Error) => showToast(error.message, 'error'))
+  }
+  // On a day under way, a todo's card opens its sheet.
+  const open =
+    day && todo
+      ? () => router.push({ pathname: '/todo/[id]', params: { id: todo._id } })
+      : onPress
   return (
     <Pressable
-      disabled={!onPress}
-      onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityHint={onPress ? 'Shows ways to change this entry' : undefined}
+      disabled={!open}
+      onPress={open}
+      accessibilityRole={open ? 'button' : undefined}
+      accessibilityHint={
+        day && todo
+          ? 'Opens the full todo details'
+          : open
+            ? 'Shows ways to change this entry'
+            : undefined
+      }
       className="min-h-16 rounded-[18px] border border-hairline bg-card px-4 py-3.5 active:bg-muted"
     >
       <View className="flex-row items-center gap-3.5">
         {item.done !== undefined ? (
-          <DoneMark done={item.done} ink={ink} />
+          tickable ? (
+            <Pressable
+              onPress={tick}
+              hitSlop={10}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: item.done }}
+              accessibilityLabel={`Mark ${item.title} ${item.done ? 'not done' : 'done'}`}
+            >
+              <DoneMark done={item.done} ink={ink} />
+            </Pressable>
+          ) : (
+            <DoneMark done={item.done} ink={ink} />
+          )
         ) : (
           <View
             className="size-7 items-center justify-center rounded-full"
@@ -405,19 +479,59 @@ function EntryCard({
           <Meta item={item} />
         </View>
       </View>
-      {item.subtasks && item.subtasks.length > 0 && (
-        <View className="ml-[42px] mt-3 gap-2 border-t border-hairline pt-3">
-          {item.subtasks.map((subtask, i) => (
-            <View key={i} className="flex-row items-start gap-2.5">
-              <View className="mt-[3px] size-3.5 rounded-[4px] border border-control-border" />
-              <Text className="flex-1 text-[13px] leading-[18px] text-foreground/80">
-                {subtask}
-              </Text>
-            </View>
-          ))}
-        </View>
+      {day && todo ? (
+        <PlanSubtasks todoId={todo._id} ink={ink} />
+      ) : (
+        item.subtasks &&
+        item.subtasks.length > 0 && (
+          <View className="ml-[42px] mt-3 gap-2 border-t border-hairline pt-3">
+            {item.subtasks.map((subtask, i) => (
+              <View key={i} className="flex-row items-start gap-2.5">
+                {/* A bullet, not a box: a draft's subtasks can't be ticked yet. */}
+                <View className="mt-[7px] size-1.5 rounded-full bg-muted-foreground/50" />
+                <Text className="flex-1 text-[13px] leading-[18px] text-foreground/80">
+                  {subtask}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )
       )}
     </Pressable>
+  )
+}
+
+/** A planned todo's subtasks, ticked off right here. */
+function PlanSubtasks({ todoId, ink }: { todoId: string; ink: string }) {
+  const { subtasks } = useLocalQuery('GetAllSubtasks', { todoId })
+  const toggle = useLocalMutation('toggleSubTask')
+  if (!subtasks.length) return null
+  return (
+    <View className="ml-[42px] mt-3 gap-2.5 border-t border-hairline pt-3">
+      {subtasks.map((subtask) => (
+        <View key={subtask._id} className="flex-row items-center gap-2.5">
+          <Checkbox
+            size={18}
+            color={ink}
+            checked={subtask.completed}
+            label={`Mark ${subtask.title} ${subtask.completed ? 'incomplete' : 'complete'}`}
+            onChange={(completed) =>
+              toggle({ subTaskId: subtask._id, completed }).catch(
+                (error: Error) => showToast(error.message, 'error'),
+              )
+            }
+          />
+          <Text
+            className={cn(
+              'flex-1 text-[13px] leading-[18px] text-foreground/80',
+              subtask.completed && 'text-muted-foreground line-through',
+            )}
+          >
+            {subtask.title}
+          </Text>
+        </View>
+      ))}
+    </View>
   )
 }
 
@@ -427,14 +541,19 @@ function Meta({ item }: { item: Item }) {
     <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1">
       <View className="flex-row items-center gap-1.5">
         {item.priorityInk && (
-          <View className="size-2 rounded-full" style={{ backgroundColor: item.priorityInk }} />
+          <View
+            className="size-2 rounded-full"
+            style={{ backgroundColor: item.priorityInk }}
+          />
         )}
         <Text className="text-[12px] text-muted-foreground">{item.meta}</Text>
       </View>
       {item.location && (
         <View className="flex-row items-center gap-1">
           <FolderOpen size={11} color={theme.mutedForeground} />
-          <Text className="text-[12px] text-muted-foreground">{item.location}</Text>
+          <Text className="text-[12px] text-muted-foreground">
+            {item.location}
+          </Text>
         </View>
       )}
       {item.note !== undefined && (
@@ -461,7 +580,9 @@ function DoneMark({ done, ink }: { done: boolean; ink: string }) {
         backgroundColor: done ? ink : 'transparent',
       }}
     >
-      {done && <Check size={14} strokeWidth={3} color={theme.checkboxForeground} />}
+      {done && (
+        <Check size={14} strokeWidth={3} color={theme.checkboxForeground} />
+      )}
     </View>
   )
 }
