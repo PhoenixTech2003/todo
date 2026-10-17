@@ -1,4 +1,5 @@
 import { ConvexError } from 'convex/values'
+import { queueCalendarPush } from '../notes/calendar'
 import {
   MAX_REMINDERS,
   isReminderDays,
@@ -227,6 +228,8 @@ export async function receipt(
 }
 
 export async function bumpHead(ctx: MutationCtx, createdBy: string) {
+  // Every write passes here, so this is where Notes' calendar hears of it.
+  await queueCalendarPush(ctx, createdBy)
   const head = await ctx.db
     .query('syncHeads')
     .withIndex('by_owner', (q) => q.eq('createdBy', createdBy))

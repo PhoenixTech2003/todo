@@ -13,5 +13,6 @@ http.route({ path: '/notes/transfer', method: 'POST', handler: notes.transfer })
 http.route({ path: '/notes/disconnect', method: 'POST', handler: notes.disconnect })
 http.route({ path: '/notes/calendar', method: 'POST', handler: notes.calendar })
 http.route({ path: '/notes/reschedule', method: 'POST', handler: notes.reschedule })
+http.route({ path: '/notes/calendar-mirror', method: 'POST', handler: notes.calendarMirror })
 
 export default http

@@ -13,6 +13,10 @@ vi.mock('../auth', () => ({
       if (!identity) throw new Error('Unauthenticated')
       return { _id: identity.subject }
     },
+    safeGetAuthUser: async (ctx: QueryCtx) => {
+      const identity = await ctx.auth.getUserIdentity()
+      return identity ? { _id: identity.subject } : null
+    },
   },
 }))
 const modules = import.meta.glob('/convex/**/*.*s')
@@ -137,5 +141,65 @@ describe("Notes' due-date calendar", () => {
         dueTime: '',
       }),
     ).rejects.toThrow()
+  })
+})
+
+describe('the mirrored Notes calendar', () => {
+  const task = (title: string) => ({
+    noteId: 'note-one',
+    noteTitle: 'Garden',
+    entryId: title,
+    title,
+    dueDate: '2099-03-04',
+    dueTime: '',
+  })
+
+  it('keeps the newest snapshot, even when an older one arrives late', async () => {
+    const { t } = await setup()
+    const store = (title: string, takenAt: number) =>
+      t.mutation(internal.notes.calendar.storeNoteCalendar, {
+        owner: 'owner',
+        tasks: [task(title)],
+        takenAt,
+      })
+    await store('newer', 2)
+    await store('older', 1)
+    const snapshot = await t
+      .withIdentity({ subject: 'owner' })
+      .query(api.notes.calendar.noteCalendar, {})
+    expect(snapshot).toEqual({ tasks: [task('newer')], syncedAt: 2 })
+  })
+
+  it('queues one push to Notes for writes in a row, only when connected', async () => {
+    const { t, write } = await setup()
+    const link = () =>
+      t.run((ctx) =>
+        ctx.db
+          .query('notesLinks')
+          .withIndex('by_createdBy', (q) => q.eq('createdBy', 'owner'))
+          .unique(),
+      )
+    expect(await link()).toBeNull()
+
+    await t.run((ctx) =>
+      ctx.db.insert('notesLinks', {
+        createdBy: 'owner',
+        state: 'state',
+        connectedAt: 1,
+      }),
+    )
+    await write('todos', 'first-todo', {
+      title: 'One',
+      status: 'pending',
+      priority: 'none',
+    })
+    const queued = (await link())?.calendarPushId
+    expect(queued).toBeDefined()
+    await write('todos', 'second-todo', {
+      title: 'Two',
+      status: 'pending',
+      priority: 'none',
+    })
+    expect((await link())?.calendarPushId).toBe(queued)
   })
 })

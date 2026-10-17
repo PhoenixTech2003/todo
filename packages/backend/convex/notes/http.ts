@@ -2,6 +2,7 @@ import { ConvexError } from 'convex/values'
 import { httpAction } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { secret, sha256 } from './model'
+import { noteCalendarTasks } from './actions'
 import type { ActionCtx } from '../_generated/server'
 
 /**
@@ -120,6 +121,21 @@ export const reschedule = httpAction(async (ctx, request) => {
   } catch (error) {
     return fail(error instanceof ConvexError ? String(error.data) : 'Unable to move this todo')
   }
+  return json({ ok: true })
+})
+
+/** Notes' snapshot of its open brainstorming tasks, sent after each change. */
+export const calendarMirror = httpAction(async (ctx, request) => {
+  const owner = await ownerOf(ctx, request)
+  if (!owner) return fail('Not connected', 401)
+  const body = await readBody(request)
+  if (!Array.isArray(body?.tasks) || typeof body.takenAt !== 'number')
+    return fail('Send the tasks and when they were read')
+  await ctx.runMutation(internal.notes.calendar.storeNoteCalendar, {
+    owner,
+    tasks: noteCalendarTasks(body.tasks as Array<Record<string, string>>),
+    takenAt: body.takenAt,
+  })
   return json({ ok: true })
 })
 

@@ -1,52 +1,55 @@
-import { useAction } from 'convex/react'
-import { useEffect, useState } from 'react'
+import { useAction, useQuery } from 'convex/react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '@todo/backend/convex/_generated/api'
 import type { FunctionReturnType } from 'convex/server'
 
-export type NoteTask = FunctionReturnType<
-  typeof api.notes.actions.noteCalendar
->[number]
+export type NoteTask = NonNullable<
+  FunctionReturnType<typeof api.notes.calendar.noteCalendar>
+>['tasks'][number]
+
+const taskKey = (task: NoteTask) => `${task.noteId}:${task.entryId}`
 
 /**
- * Brainstorming tasks in Notes due from one day to another, and moving one
- * to another day or off the calendar. Empty when Notes isn't connected or can't be reached.
+ * Brainstorming tasks in Notes due from one day to another, live: Notes sends
+ * a fresh snapshot after every change. Moves show at once, until the snapshot
+ * that includes them arrives. Empty when Notes isn't connected.
  */
 export function useNoteCalendar(from: string, to: string) {
-  const load = useAction(api.notes.actions.noteCalendar)
+  const connection = useQuery(api.notes.queries.connection)
+  const snapshot = useQuery(
+    api.notes.calendar.noteCalendar,
+    connection ? {} : 'skip',
+  )
+  const fill = useAction(api.notes.actions.syncNoteCalendar)
   const reschedule = useAction(api.notes.actions.rescheduleNoteTask)
-  const range = `${from}/${to}`
-  const [loaded, setLoaded] = useState<{
-    range: string
-    tasks: Array<NoteTask>
-  }>({
-    range: '',
-    tasks: [],
-  })
-  const [version, setVersion] = useState(0)
+  const filled = useRef(false)
+  // Moves made since the snapshot taken at `after`.
+  const [moves, setMoves] = useState<{
+    after: number
+    due: Record<string, string>
+  }>({ after: 0, due: {} })
 
+  // A connection made before snapshots existed fills its first one here.
   useEffect(() => {
-    let current = true
-    load({ from, to })
-      .then((tasks) => current && setLoaded({ range, tasks }))
-      .catch(() => undefined)
-    return () => {
-      current = false
-    }
-  }, [load, from, to, range, version])
+    if (!connection || snapshot !== null || filled.current) return
+    filled.current = true
+    fill().catch(() => undefined)
+  }, [connection, snapshot, fill])
+
+  const syncedAt = snapshot?.syncedAt ?? 0
+  const moved = syncedAt > moves.after ? {} : moves.due
+  const tasks = connection
+    ? (snapshot?.tasks ?? []).flatMap((task) => {
+        const dueDate = moved[taskKey(task)] ?? task.dueDate
+        return dueDate && dueDate >= from && dueDate <= to
+          ? [{ ...task, dueDate }]
+          : []
+      })
+    : []
 
   /** Moves a task to another day, keeping its time; an empty day takes it off. */
   async function moveToDate(task: NoteTask, dueDate: string) {
-    // Shown at once; the reload puts it back if Notes refused.
-    setLoaded((current) => ({
-      ...current,
-      tasks: current.tasks.flatMap((entry) =>
-        entry.noteId !== task.noteId || entry.entryId !== task.entryId
-          ? [entry]
-          : dueDate
-            ? [{ ...entry, dueDate }]
-            : [],
-      ),
-    }))
+    setMoves({ after: syncedAt, due: { ...moved, [taskKey(task)]: dueDate } })
     try {
       await reschedule({
         noteId: task.noteId,
@@ -54,13 +57,19 @@ export function useNoteCalendar(from: string, to: string) {
         dueDate,
         dueTime: dueDate ? task.dueTime : '',
       })
-    } finally {
-      setVersion((value) => value + 1)
+    } catch (error) {
+      setMoves((current) => ({
+        ...current,
+        due: Object.fromEntries(
+          Object.entries(current.due).filter(([key]) => key !== taskKey(task)),
+        ),
+      }))
+      throw error
     }
   }
 
   return {
-    tasks: loaded.range === range ? loaded.tasks : [],
+    tasks,
     moveToDate,
     removeFromDate: (task: NoteTask) => moveToDate(task, ''),
   }

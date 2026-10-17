@@ -469,8 +469,9 @@ function DayAgenda({
 
   return (
     <>
-      <Docket className="h-fit">
-        <div className="relative overflow-hidden bg-surface-sunken p-4">
+      {/* As tall as its tasks, down to whatever room is left: then only the tasks scroll. */}
+      <Docket className="flex min-h-0 flex-col">
+        <div className="relative shrink-0 overflow-hidden bg-surface-sunken p-4">
           <p className="label-meta text-muted-foreground">
             {format(date, 'MMMM yyyy')}
           </p>
@@ -517,7 +518,7 @@ function DayAgenda({
             No tasks are scheduled. Add one here or choose another day.
           </DocketEmpty>
         ) : (
-          <>
+          <div className="min-h-0 flex-1 overflow-y-auto [&>*+*]:border-t [&>*+*]:border-hairline">
             {todos.map((todo) => (
               <CalendarTaskRow
                 key={todo._id}
@@ -536,7 +537,7 @@ function DayAgenda({
                 onMove={onMove}
               />
             ))}
-          </>
+          </div>
         )}
       </Docket>
 
@@ -761,21 +762,24 @@ function CalendarPage() {
         <aside
           aria-label={`Tasks for ${format(selectedDate, 'EEEE d MMMM')}`}
           aria-live="polite"
-          className="hidden min-w-0 lg:block"
+          className="relative hidden min-w-0 lg:block"
         >
-          <DayAgenda
-            date={selectedDate}
-            todos={selectedTodos}
-            noteTasks={selectedNoteTasks}
-            onRemoveNoteTask={notes.removeFromDate}
-            onMoveNoteTask={notes.moveToDate}
-            onMove={startMove}
-          />
+          {/* Out of the flow, so a long day never makes the page taller than the month. */}
+          <div className="absolute inset-0 flex flex-col">
+            <DayAgenda
+              date={selectedDate}
+              todos={selectedTodos}
+              noteTasks={selectedNoteTasks}
+              onRemoveNoteTask={notes.removeFromDate}
+              onMoveNoteTask={notes.moveToDate}
+              onMove={startMove}
+            />
+          </div>
         </aside>
       </div>
 
       <Dialog open={mobileAgendaOpen} onOpenChange={setMobileAgendaOpen}>
-        <DialogContent className="max-h-[88vh] overflow-y-auto p-0 lg:hidden">
+        <DialogContent className="flex max-h-[88vh] flex-col overflow-hidden p-0 lg:hidden">
           <DialogTitle className="sr-only">
             Tasks for {format(selectedDate, 'EEEE d MMMM')}
           </DialogTitle>

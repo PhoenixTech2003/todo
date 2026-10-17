@@ -6,6 +6,7 @@ import { bumpHead, deletedAncestor, find } from '../sync/model'
 import { isPastDue } from '../todos/due'
 import { scheduleTodo } from '../todos/schedule'
 import { insertNoteTask, taskEntryValidator, transferredValidator } from './model'
+import { queueCalendarPush } from './calendar'
 import type { Doc, Id } from '../_generated/dataModel'
 
 const CODE_LIFETIME = 10 * 60_000
@@ -59,6 +60,8 @@ export const redeemCode = internalMutation({
       notesToken: args.notesToken,
       connectedAt: Date.now(),
     })
+    // Notes' calendar starts out with what is already due here.
+    await queueCalendarPush(ctx, link.createdBy)
     return true
   },
 })
@@ -72,6 +75,11 @@ export const forget = internalMutation({
       .withIndex('by_createdBy', (q) => q.eq('createdBy', owner))
       .unique()
     if (link) await ctx.db.delete(link._id)
+    const calendar = await ctx.db
+      .query('noteCalendars')
+      .withIndex('by_createdBy', (q) => q.eq('createdBy', owner))
+      .unique()
+    if (calendar) await ctx.db.delete(calendar._id)
     return null
   },
 })

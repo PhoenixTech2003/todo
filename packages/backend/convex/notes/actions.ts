@@ -4,6 +4,7 @@ import { action, internalAction } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
 import { notesApiUrl, notesAppUrl, secret, sha256, transferredValidator } from './model'
+import { calendarStart } from './calendar'
 import type { ActionCtx } from '../_generated/server'
 
 /**
@@ -177,3 +178,61 @@ export const rescheduleNoteTask = action({
     return null
   },
 })
+
+/** Sends Notes a snapshot of the todos due from last month on, for its calendar. */
+export const pushCalendar = internalAction({
+  args: { owner: v.string(), attempt: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { owner, attempt }) => {
+    // Read at each attempt, so a retry never sends a stale snapshot.
+    const takenAt = Date.now()
+    const todos = await ctx.runQuery(internal.notes.queries.dueTodosFor, {
+      owner,
+      from: calendarStart(),
+      to: '9999-12-31',
+    })
+    try {
+      await callNotes(ctx, owner, '/todo/calendar-mirror', { todos, takenAt })
+    } catch (error) {
+      if (attempt + 1 >= MAX_ATTEMPTS) throw error
+      await ctx.scheduler.runAfter(retryDelay(attempt), internal.notes.actions.pushCalendar, {
+        owner,
+        attempt: attempt + 1,
+      })
+    }
+    return null
+  },
+})
+
+/** Fetches Notes' calendar once, for a calendar that has no snapshot yet. */
+export const syncNoteCalendar = action({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const user = await authComponent.getAuthUser(ctx)
+    const takenAt = Date.now()
+    const body = (await callNotes(ctx, user._id, '/todo/calendar', {
+      from: calendarStart(),
+      to: '9999-12-31',
+    })) as { tasks?: Array<Partial<Infer<typeof noteTaskValidator>>> } | null
+    if (!body?.tasks) return null
+    await ctx.runMutation(internal.notes.calendar.storeNoteCalendar, {
+      owner: user._id,
+      tasks: noteCalendarTasks(body.tasks),
+      takenAt,
+    })
+    return null
+  },
+})
+
+/** Notes' tasks field by field, so a Notes deployment older or newer than this one still fits. */
+export function noteCalendarTasks(tasks: Array<Partial<Infer<typeof noteTaskValidator>>>) {
+  return tasks.slice(0, 500).map((task) => ({
+    noteId: String(task.noteId ?? ''),
+    noteTitle: String(task.noteTitle ?? ''),
+    entryId: String(task.entryId ?? ''),
+    title: String(task.title ?? ''),
+    dueDate: String(task.dueDate ?? ''),
+    dueTime: String(task.dueTime ?? ''),
+  }))
+}

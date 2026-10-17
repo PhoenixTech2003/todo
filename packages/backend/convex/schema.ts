@@ -6,6 +6,7 @@ import {
   habitOptionValidator,
   planStatusValidator,
 } from './planner/validators'
+import { noteCalendarTaskValidator } from './notes/validators'
 
 const syncFields = {
   clientId: v.optional(v.string()),
@@ -201,10 +202,21 @@ export default defineSchema({
     /** The token To-do sends to Notes. */
     notesToken: v.optional(v.string()),
     connectedAt: v.optional(v.number()),
+    /** The pending job that sends Notes a fresh calendar snapshot. */
+    calendarPushId: v.optional(v.id('_scheduled_functions')),
   })
     .index('by_createdBy', ['createdBy'])
     .index('by_codeHash', ['codeHash'])
     .index('by_tokenHash', ['tokenHash']),
+  /**
+   * Notes' open brainstorming tasks for the calendar, as Notes last sent them.
+   * Notes replaces the whole snapshot (at most 500 tasks) after each change.
+   */
+  noteCalendars: defineTable({
+    createdBy: v.string(),
+    tasks: v.array(noteCalendarTaskValidator),
+    syncedAt: v.number(),
+  }).index('by_createdBy', ['createdBy']),
   /** Which brainstorming entry in Notes a todo or subtask came from. */
   noteEntries: defineTable({
     createdBy: v.string(),
