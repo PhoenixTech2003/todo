@@ -1,3 +1,4 @@
+import { ConvexError } from 'convex/values'
 import { httpAction } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { secret, sha256 } from './model'
@@ -81,6 +82,45 @@ export const transfer = httpAction(async (ctx, request) => {
     // Argument validation rejects malformed tasks before anything is written.
     return fail(error instanceof Error ? error.message : 'Unable to transfer these tasks')
   }
+})
+
+/** Open todos due from one day to another, for Notes' due-date calendar. */
+export const calendar = httpAction(async (ctx, request) => {
+  const owner = await ownerOf(ctx, request)
+  if (!owner) return fail('Not connected', 401)
+  const body = await readBody(request)
+  if (typeof body?.from !== 'string' || typeof body.to !== 'string')
+    return fail('Send the first and last day to look at')
+  return json({
+    todos: await ctx.runQuery(internal.notes.queries.dueTodosFor, {
+      owner,
+      from: body.from,
+      to: body.to,
+    }),
+  })
+})
+
+export const reschedule = httpAction(async (ctx, request) => {
+  const owner = await ownerOf(ctx, request)
+  if (!owner) return fail('Not connected', 401)
+  const body = await readBody(request)
+  if (
+    typeof body?.todoId !== 'string' ||
+    typeof body.dueDate !== 'string' ||
+    typeof body.dueTime !== 'string'
+  )
+    return fail('Send a todo ID, its new day and its time')
+  try {
+    await ctx.runMutation(internal.notes.mutations.reschedule, {
+      owner,
+      todoId: body.todoId,
+      dueDate: body.dueDate,
+      dueTime: body.dueTime,
+    })
+  } catch (error) {
+    return fail(error instanceof ConvexError ? String(error.data) : 'Unable to move this todo')
+  }
+  return json({ ok: true })
 })
 
 export const disconnect = httpAction(async (ctx, request) => {

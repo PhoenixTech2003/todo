@@ -1,8 +1,12 @@
 import { ConvexError, v } from 'convex/values'
+import { fromZonedTime } from 'date-fns-tz'
 import { internalMutation } from '../_generated/server'
-import { deletedAncestor, find } from '../sync/model'
+import { reminderFields, remindersOf } from '../notifications/reminderTimes'
+import { bumpHead, deletedAncestor, find } from '../sync/model'
+import { isPastDue } from '../todos/due'
+import { scheduleTodo } from '../todos/schedule'
 import { insertNoteTask, taskEntryValidator, transferredValidator } from './model'
-import type { Id } from '../_generated/dataModel'
+import type { Doc, Id } from '../_generated/dataModel'
 
 const CODE_LIFETIME = 10 * 60_000
 
@@ -99,5 +103,55 @@ export const transfer = internalMutation({
       )
     }
     return result
+  },
+})
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const TIME = /^\d{2}:\d{2}$/
+
+/**
+ * Moves an open todo to another day from Notes' calendar, or takes it off
+ * the calendar. Its reminders move with it.
+ */
+export const reschedule = internalMutation({
+  args: {
+    owner: v.string(),
+    todoId: v.string(),
+    dueDate: v.string(),
+    dueTime: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { owner, todoId, dueDate, dueTime }) => {
+    if ((dueDate && !DATE.test(dueDate)) || (dueTime && !TIME.test(dueTime)))
+      throw new ConvexError('Send the day as YYYY-MM-DD and the time as HH:mm')
+    const todo = (await find(ctx, 'todos', owner, todoId)) as Doc<'todos'> | null
+    if (
+      !todo ||
+      todo.status === 'completed' ||
+      (await deletedAncestor(ctx, 'todos', todo))
+    )
+      throw new ConvexError('That todo is no longer open in To-do')
+    const zone = todo.timeZone ?? 'UTC'
+    const at = (date: string, time?: string) =>
+      fromZonedTime(`${date}T${time || '00:00'}`, zone).getTime()
+    const shift =
+      todo.dueDate && dueDate ? at(dueDate, dueTime) - at(todo.dueDate, todo.dueTime) : 0
+    const due = {
+      dueDate: dueDate || undefined,
+      dueTime: (dueDate && dueTime) || undefined,
+    }
+    const reminders = reminderFields(remindersOf(todo).map((time) => time + shift))
+    await ctx.db.patch(todo._id, {
+      ...due,
+      // Without a due date there is nothing to repeat from.
+      ...(dueDate ? {} : { recurrence: undefined, recurrenceIndex: undefined }),
+      status: isPastDue({ ...due, timeZone: todo.timeZone }) ? 'overdue' : 'pending',
+      reminders: reminders.reminders,
+      reminderAt: reminders.reminderAt ?? undefined,
+      updatedAt: Date.now(),
+    })
+    await scheduleTodo(ctx, todo._id)
+    await bumpHead(ctx, owner)
+    return null
   },
 })

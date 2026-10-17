@@ -11,5 +11,7 @@ http.route({ path: '/notes/exchange', method: 'POST', handler: notes.exchange })
 http.route({ path: '/notes/lists', method: 'POST', handler: notes.lists })
 http.route({ path: '/notes/transfer', method: 'POST', handler: notes.transfer })
 http.route({ path: '/notes/disconnect', method: 'POST', handler: notes.disconnect })
+http.route({ path: '/notes/calendar', method: 'POST', handler: notes.calendar })
+http.route({ path: '/notes/reschedule', method: 'POST', handler: notes.reschedule })
 
 export default http

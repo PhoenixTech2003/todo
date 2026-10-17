@@ -2,7 +2,9 @@ import { v } from 'convex/values'
 import { internalQuery, query } from '../_generated/server'
 import { authComponent } from '../auth'
 import { allLive } from '../planner/model'
+import { deletedAncestor } from '../sync/model'
 import { linkFor } from './model'
+import type { Id } from '../_generated/dataModel'
 
 /** Whether this account is connected to Notes, for the plan and connect pages. */
 export const connection = query({
@@ -56,5 +58,49 @@ export const listsFor = internalQuery({
           .map((list) => ({ id: list.clientId ?? list._id, title: list.title })),
       }))
       .sort((a, b) => a.title.localeCompare(b.title))
+  },
+})
+
+/** Open todos due from one day to another, for Notes' due-date calendar. */
+export const dueTodosFor = internalQuery({
+  args: { owner: v.string(), from: v.string(), to: v.string() },
+  returns: v.array(
+    v.object({
+      id: v.string(),
+      title: v.string(),
+      dueDate: v.string(),
+      dueTime: v.string(),
+      listTitle: v.string(),
+      recurring: v.boolean(),
+    }),
+  ),
+  handler: async (ctx, { owner, from, to }) => {
+    const todos = await ctx.db
+      .query('todos')
+      .withIndex('by_createdBy_dueDate', (q) =>
+        q.eq('createdBy', owner).gte('dueDate', from).lte('dueDate', to),
+      )
+      .take(500)
+    const listTitles = new Map<Id<'lists'>, string>()
+    const result = []
+    for (const todo of todos) {
+      if (
+        !todo.dueDate ||
+        todo.status === 'completed' ||
+        (await deletedAncestor(ctx, 'todos', todo))
+      )
+        continue
+      if (todo.listId && !listTitles.has(todo.listId))
+        listTitles.set(todo.listId, (await ctx.db.get(todo.listId))?.title ?? '')
+      result.push({
+        id: todo.clientId ?? todo._id,
+        title: todo.title,
+        dueDate: todo.dueDate,
+        dueTime: todo.dueTime ?? '',
+        listTitle: (todo.listId && listTitles.get(todo.listId)) || '',
+        recurring: !!todo.recurrence,
+      })
+    }
+    return result
   },
 })
