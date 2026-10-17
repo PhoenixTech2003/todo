@@ -8,7 +8,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react-native'
-import { Alert, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
 import {
@@ -34,7 +34,7 @@ import { cn } from '@/lib/cn'
 import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
-import { showToast } from '@/state/ui'
+import { showDialog, showToast } from '@/state/ui'
 import type { SubTask } from '@/types/global'
 
 function Particular({
@@ -300,7 +300,7 @@ export default function TodoDetail() {
         icon={Trash2}
         variant="destructive"
         onPress={() =>
-          Alert.alert(
+          showDialog(
             `Delete “${todo.title}”?`,
             'Its subtasks are deleted too.',
             [

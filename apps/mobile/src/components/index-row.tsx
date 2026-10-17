@@ -1,4 +1,5 @@
 import { Text } from '@/components/typography'
+import { showDialog } from '@/state/ui'
 import { router } from 'expo-router'
 import {
   ChevronRight,
@@ -6,7 +7,7 @@ import {
   Layers,
   MoreHorizontal,
 } from 'lucide-react-native'
-import { Alert, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import Animated, {
   FadeIn,
   FadeOut,
@@ -40,13 +41,13 @@ export function IndexRow({
   const theme = useTheme()
   const opened = openedAgo(createdAt)
   const menu = () =>
-    Alert.alert(title, undefined, [
+    showDialog(title, undefined, [
       { text: 'Rename', onPress: onRename },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: () =>
-          Alert.alert(
+          showDialog(
             `Delete ${title}?`,
             kind === 'workspace'
               ? 'Its lists and todos are deleted too. This cannot be undone.'

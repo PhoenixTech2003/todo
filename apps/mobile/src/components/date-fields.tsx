@@ -1,15 +1,16 @@
 import { Text } from '@/components/typography'
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from '@react-native-community/datetimepicker'
-import { addDays, format, parse } from 'date-fns'
+import { addDays, format, parse, parseISO } from 'date-fns'
 import { CalendarDays, Clock, X } from 'lucide-react-native'
-import { Platform, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
+import { useState } from 'react'
 import { useValue } from '@legendapp/state/react'
 import type { Observable } from '@legendapp/state'
 import type { ReactNode } from 'react'
 import { Caption, Choice } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
+import { dateKey } from '@/lib/calendar-month'
+import { CalendarDialog } from '@/components/calendar/calendar-dialog'
+import { TimeDialog } from '@/components/calendar/time-dialog'
 
 /** Date and time as the replica stores them: `yyyy-MM-dd` and `HH:mm`, or ''. */
 export type Due = { date: string; time: string }
@@ -34,7 +35,11 @@ function asDate({ date, time }: Due) {
   return base
 }
 
-/** A native date or time picker: inline on iOS, a dialog on Android. */
+/**
+ * A date or time button that opens the app's own picker in the middle of the
+ * screen: the month calendar for a date, hour and minute grids for a time.
+ * `onPick` gets `value` with only the picked part changed.
+ */
 export function Picker({
   mode,
   value,
@@ -46,35 +51,48 @@ export function Picker({
   onPick: (date: Date) => void
   children: ReactNode
 }) {
-  const theme = useTheme()
-  if (Platform.OS === 'ios')
-    return (
-      <DateTimePicker
-        mode={mode}
-        display="compact"
-        value={value}
-        accentColor={theme.primary}
-        onChange={(_, date) => date && onPick(date)}
-      />
-    )
+  const [open, setOpen] = useState(false)
   return (
-    <Pressable
-      onPress={() =>
-        DateTimePickerAndroid.open({
-          mode,
-          value,
-          is24Hour: true,
-          onChange: (event, date) => {
-            if (event.type === 'set' && date) onPick(date)
-          },
-        })
-      }
-      className="min-h-12 flex-row items-center gap-2 rounded-xl border border-control-border bg-card px-3"
-    >
-      {children}
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setOpen(true)}
+        className="min-h-12 flex-row items-center gap-2 rounded-xl border border-control-border bg-card px-3 active:opacity-70"
+      >
+        {children}
+      </Pressable>
+      {mode === 'date' ? (
+        <CalendarDialog
+          open={open}
+          title="Pick a date"
+          value={dateKey(value)}
+          today={dateKey(new Date())}
+          marked={NONE}
+          onPick={(key) => {
+            setOpen(false)
+            const picked = parseISO(key)
+            picked.setHours(value.getHours(), value.getMinutes(), 0, 0)
+            onPick(picked)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : (
+        <TimeDialog
+          open={open}
+          value={value}
+          onPick={(hours, minutes) => {
+            setOpen(false)
+            const picked = new Date(value)
+            picked.setHours(hours, minutes, 0, 0)
+            onPick(picked)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   )
 }
+const NONE: ReadonlySet<string> = new Set()
 
 /** Due date and optional time, bound to a Legend observable. */
 export function DueFields({

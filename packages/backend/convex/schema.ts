@@ -7,6 +7,7 @@ import {
   planStatusValidator,
 } from './planner/validators'
 import { noteCalendarTaskValidator } from './notes/validators'
+import { releaseFields } from './releases/validators'
 
 const syncFields = {
   clientId: v.optional(v.string()),
@@ -217,6 +218,12 @@ export default defineSchema({
     tasks: v.array(noteCalendarTaskValidator),
     syncedAt: v.number(),
   }).index('by_createdBy', ['createdBy']),
+  /** The Android app the website offers, copied from its EAS build; only the newest is kept. */
+  androidReleases: defineTable({
+    ...releaseFields,
+    storageId: v.id('_storage'),
+    size: v.number(),
+  }).index('by_builtAt', ['builtAt']),
   /** Which brainstorming entry in Notes a todo or subtask came from. */
   noteEntries: defineTable({
     createdBy: v.string(),

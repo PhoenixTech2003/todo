@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher'
 import { BetaBadge } from '@/components/ui/beta-badge'
+import { DownloadApk } from '@/components/app/download-apk'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/')({
@@ -261,9 +262,7 @@ function Spec() {
       >
         <div className="edge-lit overflow-hidden rounded-lg border border-hairline bg-card shadow-[var(--elev-2)] [&>*+*]:border-t [&>*+*]:border-hairline">
           <div className="bg-surface-sunken px-4 py-2">
-            <h2 className="label-meta text-muted-foreground">
-              What you get
-            </h2>
+            <h2 className="label-meta text-muted-foreground">What you get</h2>
           </div>
           {SPEC.map(([name, what]) => (
             <div
@@ -337,9 +336,9 @@ function LandingPage() {
               variants={fadeUp}
               className="mb-8 max-w-md text-lg leading-relaxed text-muted-foreground"
             >
-              Todo prints every task on one sheet with a column of time down
-              the side. Everything sits in ink. Only what's overdue takes
-              colour — so there is exactly one thing to look for.
+              Todo prints every task on one sheet with a column of time down the
+              side. Everything sits in ink. Only what's overdue takes colour —
+              so there is exactly one thing to look for.
             </motion.p>
 
             <motion.div
@@ -352,6 +351,7 @@ function LandingPage() {
                   <ArrowRight className="ml-1 h-4 w-4" />
                 </Button>
               </Link>
+              <DownloadApk />
               <span className="label-meta text-muted-foreground/70">
                 Free while in beta
               </span>

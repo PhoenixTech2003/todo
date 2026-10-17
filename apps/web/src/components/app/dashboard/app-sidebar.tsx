@@ -11,6 +11,7 @@ import { motion } from 'motion/react'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -19,6 +20,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
+import { DownloadApk } from '@/components/app/download-apk'
 import { BetaBadge } from '@/components/ui/beta-badge'
 
 const appNavItems = [
@@ -105,6 +107,9 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter className="px-4 pb-6 group-data-[collapsible=icon]:hidden">
+        <DownloadApk size="sm" className="w-full justify-start" />
+      </SidebarFooter>
     </Sidebar>
   )
 }

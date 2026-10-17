@@ -2,7 +2,7 @@ import { Text } from '@/components/typography'
 import { endOfWeek, format, startOfWeek, subDays } from 'date-fns'
 import { router } from 'expo-router'
 import { Bell, BellRing, Flame, Plus, Target } from 'lucide-react-native'
-import { Alert, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated'
 import { useValue } from '@legendapp/state/react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
@@ -31,7 +31,7 @@ import {
 } from '@/components/paging'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
-import { showToast } from '@/state/ui'
+import { showDialog, showToast } from '@/state/ui'
 import type { HabitWithStatus } from '@/types/global'
 
 const WEEKS_SHOWN = 17
@@ -228,7 +228,7 @@ function HabitRow({
     <Animated.View entering={FadeIn} layout={LinearTransition.duration(220)}>
       <Pressable
         onLongPress={() =>
-          Alert.alert(`Remove ${habit.title}?`, 'Its history is deleted too.', [
+          showDialog(`Remove ${habit.title}?`, 'Its history is deleted too.', [
             { text: 'Cancel', style: 'cancel' },
             {
               text: 'Remove',
@@ -267,7 +267,9 @@ function HabitRow({
             hitSlop={8}
             onPress={() =>
               Promise.resolve()
-                .then(() => setFocus({ habitId: habit._id, focus: !habit.focus }))
+                .then(() =>
+                  setFocus({ habitId: habit._id, focus: !habit.focus }),
+                )
                 .catch((error: Error) => showToast(error.message, 'error'))
             }
             accessibilityRole="switch"
