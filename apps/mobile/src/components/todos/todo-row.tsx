@@ -66,9 +66,12 @@ export function TodoCheck({ todo, size }: { todo: Todo; size?: number }) {
 export function TodoRow({
   todo,
   showLocation = true,
+  trailing,
 }: {
   todo: Todo
   showLocation?: boolean
+  /** An action at the card's end, e.g. moving it to another day. */
+  trailing?: ReactNode
 }) {
   const theme = useTheme()
   const done = todo.status === 'completed'
@@ -88,6 +91,7 @@ export function TodoRow({
         router.push({ pathname: '/todo/[id]', params: { id: todo._id } })
       }
       accessibilityHint="Opens the full todo details"
+      trailing={trailing}
       extra={
         todo.recurrence ? (
           <Repeat
@@ -201,6 +205,7 @@ export function TaskCard({
   due,
   extra,
   meta,
+  trailing,
   onPress,
   accessibilityHint,
 }: {
@@ -213,6 +218,8 @@ export function TaskCard({
   extra?: ReactNode
   /** Chips shown before the due time. */
   meta?: ReactNode
+  /** An action at the card's end. */
+  trailing?: ReactNode
   onPress: () => void
   accessibilityHint?: string
 }) {
@@ -296,6 +303,7 @@ export function TaskCard({
             </View>
           )}
         </View>
+        {trailing}
       </Pressable>
     </Animated.View>
   )

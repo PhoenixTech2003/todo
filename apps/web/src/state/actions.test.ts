@@ -28,6 +28,27 @@ function local() {
   return { records, act }
 }
 describe('offline domain actions', () => {
+  it('moves a todo to another day with its time and reminders', () => {
+    const { records, act } = local()
+    const reminder = new Date('2099-03-04T08:30').getTime()
+    act(
+      'createTodo',
+      { title: 'Paint', dueDate: '2099-03-04T09:30', reminders: [reminder] },
+      'task',
+    )
+    act('moveTodoToDate', { todoId: 'task', dueDate: '2099-03-06' })
+    expect(records.task).toMatchObject({
+      dueDate: '2099-03-06',
+      dueTime: '09:30',
+      status: 'pending',
+      reminders: [new Date('2099-03-06T08:30').getTime()],
+    })
+    act('moveTodoToDate', { todoId: 'task', dueDate: '2000-01-01' })
+    expect(records.task!.status).toBe('overdue')
+    expect(() =>
+      act('moveTodoToDate', { todoId: 'task', dueDate: 'tomorrow' }),
+    ).toThrow()
+  })
   it('moves tasks to Inbox and deletes the complete workspace tree locally', () => {
     const { records, act } = local()
     act('createWorkspace', { title: 'Work' }, 'workspace')

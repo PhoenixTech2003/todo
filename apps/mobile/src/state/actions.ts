@@ -31,6 +31,8 @@ export type ActionArgs = {
   }
   moveTodoToList: { todoId: string; listId?: string }
   removeTodoFromDate: { todoId: string }
+  /** Another day, keeping its time and its reminders' distance from it. */
+  moveTodoToDate: { todoId: string; dueDate: string }
   deleteTodo: { todoId: string }
   /** Push reminders for the mobile app; an empty list clears them. */
   setTodoReminders: { todoId: string; reminders: Array<number> }
@@ -244,6 +246,30 @@ export function changesFor<T extends keyof ActionArgs>(
       })
       break
     }
+    case 'moveTodoToDate': {
+      const row = get(a.todoId, 'todos')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.dueDate))
+        throw new Error('Pick a day to move it to')
+      const from = row.dueDate
+      patch(row, {
+        dueDate: a.dueDate,
+        ...(from &&
+          reminderFields(
+            remindersOf(row).map((at) => shiftReminder(at, from, a.dueDate)),
+          )),
+        status:
+          row.status === 'completed'
+            ? 'completed'
+            : isPastDue({
+                  dueDate: a.dueDate,
+                  dueTime: row.dueTime,
+                  timeZone: row.timeZone ?? undefined,
+                })
+              ? 'overdue'
+              : 'pending',
+      })
+      break
+    }
     case 'deleteTodo':
       remove(get(a.todoId, 'todos'))
       break
@@ -306,10 +332,15 @@ export function changesFor<T extends keyof ActionArgs>(
       const habit = get(a.habitId, 'habits')
       const focused = allRecords(records).filter(
         (r) =>
-          r.kind === 'habits' && r.focus && r.id !== habit.id && isLive(records, r),
+          r.kind === 'habits' &&
+          r.focus &&
+          r.id !== habit.id &&
+          isLive(records, r),
       )
       if (a.focus && focused.length >= 3)
-        throw new Error('Three habits are already in focus. Take one out first.')
+        throw new Error(
+          'Three habits are already in focus. Take one out first.',
+        )
       patch(habit, { focus: a.focus })
       break
     }

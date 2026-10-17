@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Inbox,
+  Move,
   NotebookPen,
   Plus,
 } from 'lucide-react'
@@ -57,6 +58,8 @@ const calendarSearchSchema = z.object({
 })
 
 type CalendarTodo = Todo & { location: TodoLocation }
+/** A task waiting for its new day: the next day picked receives it. */
+type Moving = { title: string; move: (dueDate: string) => Promise<unknown> }
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -262,11 +265,14 @@ function TaskLocation({ location }: { location: TodoLocation }) {
 function CalendarTaskRow({
   todo,
   selectedDate,
+  onMove,
 }: {
   todo: CalendarTodo
   selectedDate: Date
+  onMove: (moving: Moving) => void
 }) {
   const removeFromDate = useLocalMutation('removeTodoFromDate')
+  const moveToDate = useLocalMutation('moveTodoToDate')
 
   const spineColor = {
     high: 'var(--destructive)',
@@ -315,34 +321,71 @@ function CalendarTaskRow({
         </div>
       </div>
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleRemove}
-            className="text-muted-foreground opacity-70 hover:text-destructive group-hover:opacity-100"
-            aria-label={`Remove ${todo.title} from ${format(selectedDate, 'd MMMM')}`}
-          >
-            <CalendarMinus className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="left">Remove from this day</TooltipContent>
-      </Tooltip>
+      <div className="flex">
+        {todo.status !== 'completed' && (
+          <MoveButton
+            title={todo.title}
+            onMove={() =>
+              onMove({
+                title: todo.title,
+                move: (dueDate) => moveToDate({ todoId: todo._id, dueDate }),
+              })
+            }
+          />
+        )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={handleRemove}
+              className="text-muted-foreground opacity-70 hover:text-destructive group-hover:opacity-100"
+              aria-label={`Remove ${todo.title} from ${format(selectedDate, 'd MMMM')}`}
+            >
+              <CalendarMinus className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left">Remove from this day</TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   )
 }
 
-/** A brainstorming task still in its note, which can be taken off the day. */
+function MoveButton({ title, onMove }: { title: string; onMove: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onMove}
+          className="text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
+          aria-label={`Move ${title} to another day`}
+        >
+          <Move className="size-4" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="left">Move to another day</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** A brainstorming task still in its note, which can be moved or taken off the day. */
 function NoteTaskRow({
   task,
   selectedDate,
   onRemove,
+  onMoveTo,
+  onMove,
 }: {
   task: NoteTask
   selectedDate: Date
   onRemove: (task: NoteTask) => Promise<void>
+  onMoveTo: (task: NoteTask, dueDate: string) => Promise<void>
+  onMove: (moving: Moving) => void
 }) {
   const handleRemove = () => {
     toast.promise(onRemove(task), {
@@ -375,21 +418,32 @@ function NoteTaskRow({
         </div>
       </div>
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleRemove}
-            className="text-muted-foreground opacity-70 hover:text-destructive group-hover:opacity-100"
-            aria-label={`Remove ${task.title} from ${format(selectedDate, 'd MMMM')}`}
-          >
-            <CalendarMinus className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="left">Remove from this day</TooltipContent>
-      </Tooltip>
+      <div className="flex">
+        <MoveButton
+          title={task.title}
+          onMove={() =>
+            onMove({
+              title: task.title,
+              move: (dueDate) => onMoveTo(task, dueDate),
+            })
+          }
+        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={handleRemove}
+              className="text-muted-foreground opacity-70 hover:text-destructive group-hover:opacity-100"
+              aria-label={`Remove ${task.title} from ${format(selectedDate, 'd MMMM')}`}
+            >
+              <CalendarMinus className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left">Remove from this day</TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   )
 }
@@ -399,11 +453,15 @@ function DayAgenda({
   todos,
   noteTasks,
   onRemoveNoteTask,
+  onMoveNoteTask,
+  onMove,
 }: {
   date: Date
   todos: Array<CalendarTodo>
   noteTasks: Array<NoteTask>
   onRemoveNoteTask: (task: NoteTask) => Promise<void>
+  onMoveNoteTask: (task: NoteTask, dueDate: string) => Promise<void>
+  onMove: (moving: Moving) => void
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   const counts = getStatusCounts(todos)
@@ -461,7 +519,12 @@ function DayAgenda({
         ) : (
           <>
             {todos.map((todo) => (
-              <CalendarTaskRow key={todo._id} todo={todo} selectedDate={date} />
+              <CalendarTaskRow
+                key={todo._id}
+                todo={todo}
+                selectedDate={date}
+                onMove={onMove}
+              />
             ))}
             {noteTasks.map((task) => (
               <NoteTaskRow
@@ -469,6 +532,8 @@ function DayAgenda({
                 task={task}
                 selectedDate={date}
                 onRemove={onRemoveNoteTask}
+                onMoveTo={onMoveNoteTask}
+                onMove={onMove}
               />
             ))}
           </>
@@ -500,6 +565,7 @@ function CalendarPage() {
         ? today
         : monthStart
   const [mobileAgendaOpen, setMobileAgendaOpen] = useState(false)
+  const [moving, setMoving] = useState<Moving | null>(null)
 
   const data = useLocalQuery('getTodosForDateRange', {
     startDate: dateKey(monthStart),
@@ -525,7 +591,25 @@ function CalendarPage() {
   const selectedNoteTasks = notesByDate.get(dateKey(selectedDate)) ?? []
   const monthCounts = getStatusCounts(todos)
 
+  const startMove = (next: Moving) => {
+    setMoving(next)
+    // The month grid is where the new day is picked.
+    setMobileAgendaOpen(false)
+  }
+
   const selectDate = (date: Date) => {
+    if (moving) {
+      if (dateKey(date) < dateKey(today)) {
+        toast.error('Pick today or a later day.')
+        return
+      }
+      toast.promise(moving.move(dateKey(date)), {
+        loading: 'Moving task…',
+        success: `"${moving.title}" moved to ${format(date, 'd MMMM')}`,
+        error: 'Task could not be moved.',
+      })
+      setMoving(null)
+    }
     navigate({
       search: {
         month: monthKey(date),
@@ -615,6 +699,20 @@ function CalendarPage() {
         </div>
       </header>
 
+      {moving && (
+        <div
+          role="status"
+          className="mb-4 flex shrink-0 items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/[0.06] py-2 pr-2 pl-4 text-sm"
+        >
+          <span className="min-w-0 truncate">
+            Pick a new day for <strong>{moving.title}</strong>
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setMoving(null)}>
+            Cancel
+          </Button>
+        </div>
+      )}
+
       <div className="grid shrink-0 grow gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <section
           aria-label={`${format(month, 'MMMM yyyy')} calendar`}
@@ -670,6 +768,8 @@ function CalendarPage() {
             todos={selectedTodos}
             noteTasks={selectedNoteTasks}
             onRemoveNoteTask={notes.removeFromDate}
+            onMoveNoteTask={notes.moveToDate}
+            onMove={startMove}
           />
         </aside>
       </div>
@@ -684,6 +784,8 @@ function CalendarPage() {
             todos={selectedTodos}
             noteTasks={selectedNoteTasks}
             onRemoveNoteTask={notes.removeFromDate}
+            onMoveNoteTask={notes.moveToDate}
+            onMove={startMove}
           />
         </DialogContent>
       </Dialog>

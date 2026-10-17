@@ -6,9 +6,11 @@ import {
   CalendarMinus,
   ChevronLeft,
   ChevronRight,
+  Move,
   NotebookPen,
   Plus,
 } from 'lucide-react-native'
+import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { TodoRow } from '@/components/todos/todo-row'
@@ -35,7 +37,7 @@ import {
   useFirstSync,
   usePaged,
 } from '@/components/paging'
-import { useLocalQuery } from '@/state/hooks'
+import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
 import type { Todo } from '@/types/global'
 import { useNoteCalendar } from '@/components/calendar/use-note-calendar'
@@ -44,6 +46,9 @@ import { errorText } from '@/components/plan/use-plan'
 import { showToast } from '@/state/ui'
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+
+/** A task waiting for its new day: the next day tapped receives it. */
+type Moving = { title: string; move: (dueDate: string) => Promise<unknown> }
 
 export default function Calendar() {
   const theme = useTheme()
@@ -79,6 +84,25 @@ export default function Calendar() {
       task,
     ])
   const dayNotes = notesByDay.get(selected) ?? []
+  const moveTodo = useLocalMutation('moveTodoToDate')
+  const [moving, setMoving] = useState<Moving | null>(null)
+  const startMove = (next: Moving) => {
+    void Haptics.selectionAsync()
+    setMoving(next)
+  }
+  const moveTo = (key: string) => {
+    if (!moving) return
+    if (key < today) return showToast('Pick today or a later day.', 'error')
+    setMoving(null)
+    moving
+      .move(key)
+      .then(() =>
+        showToast(
+          `“${moving.title}” moved to ${format(new Date(`${key}T12:00`), 'd MMMM')}`,
+        ),
+      )
+      .catch((error: unknown) => showToast(errorText(error), 'error'))
+  }
   const loading = useFirstSync()
   const page = usePaged(dayTodos, selected)
   const shift = (amount: number) => {
@@ -94,6 +118,22 @@ export default function Calendar() {
       subtitle={`${format(month, 'yyyy')} · Make space for what’s ahead`}
     >
       <Docket>
+        {moving && (
+          <View
+            accessibilityLiveRegion="polite"
+            className="flex-row items-center gap-3 border-b border-hairline bg-primary/10 py-2 pl-4 pr-2"
+          >
+            <Text numberOfLines={2} className="min-w-0 flex-1 text-[14px]">
+              Tap a new day for “{moving.title}”
+            </Text>
+            <Button
+              label="Cancel"
+              variant="ghost"
+              size="sm"
+              onPress={() => setMoving(null)}
+            />
+          </View>
+        )}
         <View className="flex-row items-center justify-between gap-2 border-b border-hairline px-4 py-3">
           <IconButton
             icon={ChevronLeft}
@@ -137,6 +177,7 @@ export default function Calendar() {
                   key={key}
                   onPress={() => {
                     void Haptics.selectionAsync()
+                    moveTo(key)
                     state$.selected.set(key)
                     if (!isSameMonth(day, month))
                       state$.month.set(monthKey(day))
@@ -218,13 +259,38 @@ export default function Calendar() {
         ) : dayTodos.length + dayNotes.length === 0 ? (
           <DocketEmpty>Nothing due. Tap + to plan something.</DocketEmpty>
         ) : (
-          page.visible.map((todo) => <TodoRow key={todo._id} todo={todo} />)
+          page.visible.map((todo) => (
+            <TodoRow
+              key={todo._id}
+              todo={todo}
+              trailing={
+                todo.status !== 'completed' && (
+                  <MoveButton
+                    title={todo.title}
+                    onPress={() =>
+                      startMove({
+                        title: todo.title,
+                        move: (dueDate) =>
+                          moveTodo({ todoId: todo._id, dueDate }),
+                      })
+                    }
+                  />
+                )
+              }
+            />
+          ))
         )}
         {!loading &&
           dayNotes.map((task) => (
             <NoteTaskRow
               key={`${task.noteId}:${task.entryId}`}
               task={task}
+              onMove={() =>
+                startMove({
+                  title: task.title,
+                  move: (dueDate) => notes.moveToDate(task, dueDate),
+                })
+              }
               onRemove={() =>
                 notes
                   .removeFromDate(task)
@@ -241,12 +307,35 @@ export default function Calendar() {
   )
 }
 
-/** A brainstorming task still in its note, which can be taken off the day. */
+function MoveButton({
+  title,
+  onPress,
+}: {
+  title: string
+  onPress: () => void
+}) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Move ${title} to another day`}
+      hitSlop={8}
+      onPress={onPress}
+      className="-mr-2 size-9 items-center justify-center rounded-xl active:opacity-70"
+    >
+      <Move size={18} color={theme.mutedForeground} />
+    </Pressable>
+  )
+}
+
+/** A brainstorming task still in its note, which can be moved or taken off the day. */
 function NoteTaskRow({
   task,
+  onMove,
   onRemove,
 }: {
   task: NoteTask
+  onMove: () => void
   onRemove: () => void
 }) {
   const theme = useTheme()
@@ -261,6 +350,7 @@ function NoteTaskRow({
           {task.dueTime || 'Any time'} · Notes / {task.noteTitle || 'Untitled'}
         </Caption>
       </View>
+      <MoveButton title={task.title} onPress={onMove} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Remove ${task.title} from this day`}
