@@ -1,98 +1,173 @@
 import { Text } from '@/components/typography'
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from '@react-native-community/datetimepicker'
-import { useEffect, useRef } from 'react'
-import { Modal, Platform, Pressable, View } from 'react-native'
-import { Button } from '@/components/ui'
-import { useAppColorScheme, useTheme } from '@/lib/theme'
+import { addMonths, format, isSameMonth, parseISO } from 'date-fns'
+import * as Haptics from 'expo-haptics'
+import { ChevronLeft, ChevronRight } from 'lucide-react-native'
+import { useState } from 'react'
+import { Modal, Pressable, View } from 'react-native'
+import { Button, Caption, IconButton } from '@/components/ui'
+import { dateKey, getMonthGrid } from '@/lib/calendar-month'
+import { cn } from '@/lib/cn'
+import { useTheme } from '@/lib/theme'
+
+const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+
+type MonthProps = {
+  title: string
+  /** The day shown as chosen, `yyyy-MM-dd`. */
+  value: string
+  today: string
+  /** Days before this one can't be picked, `yyyy-MM-dd`. */
+  earliest?: string
+  /** Days that have something due, `yyyy-MM-dd`. */
+  marked: ReadonlySet<string>
+  onPick: (date: string) => void
+  onClose: () => void
+}
 
 /**
- * A month calendar in the middle of the screen: the system's date dialog on
- * Android, the inline calendar in a card on iOS. Picking a day closes it.
+ * The month calendar in a card in the middle of the screen, drawn like the
+ * calendar tab's month used to be. Days with something due carry a dot;
+ * picking a day closes it.
  */
 export function CalendarDialog({
   open,
-  title,
-  value,
-  minimumDate,
-  onPick,
-  onClose,
-}: {
-  open: boolean
-  title: string
-  value: Date
-  minimumDate?: Date
-  onPick: (date: Date) => void
-  onClose: () => void
-}) {
-  const theme = useTheme()
-  const scheme = useAppColorScheme()
-  // What the dialog opens with, read when it opens rather than on each render.
-  const latest = useRef({ title, value, minimumDate, onPick, onClose })
-  useEffect(() => {
-    latest.current = { title, value, minimumDate, onPick, onClose }
-  })
-
-  // Android's own dialog is already centred: open it once each time this opens.
-  useEffect(() => {
-    if (!open || Platform.OS !== 'android') return
-    const { title, value, minimumDate, onPick, onClose } = latest.current
-    DateTimePickerAndroid.open({
-      mode: 'date',
-      value,
-      minimumDate,
-      title,
-      onChange: (event, date) => {
-        if (event.type === 'set' && date) onPick(date)
-        else onClose()
-      },
-    })
-  }, [open])
-
-  if (Platform.OS === 'android') return null
+  ...month
+}: MonthProps & { open: boolean }) {
   return (
     <Modal
       visible={open}
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={month.onClose}
     >
       <Pressable
         accessibilityLabel="Close the calendar"
-        onPress={onClose}
+        onPress={month.onClose}
         className="flex-1 items-center justify-center bg-black/50 px-5"
       >
-        {/* Taps inside the card stay inside it. */}
-        <Pressable
-          onPress={() => undefined}
-          className="w-full max-w-[380px] gap-2 rounded-[28px] border border-hairline bg-card p-4"
-        >
-          <Text
-            accessibilityRole="header"
-            className="px-2 pt-1 text-[17px] font-sans-semibold text-foreground"
-          >
-            {title}
-          </Text>
-          <DateTimePicker
-            mode="date"
-            display="inline"
-            value={value}
-            minimumDate={minimumDate}
-            accentColor={theme.primary}
-            themeVariant={scheme}
-            onChange={(_, date) => date && onPick(date)}
-          />
-          <View className="flex-row justify-end">
-            <Button
-              label="Cancel"
-              variant="ghost"
-              size="sm"
-              onPress={onClose}
-            />
-          </View>
-        </Pressable>
+        {/* Keyed so each opening starts on the chosen day's month. */}
+        {open && <Month key={month.value} {...month} />}
       </Pressable>
     </Modal>
+  )
+}
+
+function Month({
+  title,
+  value,
+  today,
+  earliest,
+  marked,
+  onPick,
+  onClose,
+}: MonthProps) {
+  const theme = useTheme()
+  const [month, setMonth] = useState(() => parseISO(value))
+  const { weeks } = getMonthGrid(month)
+  const shift = (amount: number) => {
+    void Haptics.selectionAsync()
+    setMonth(addMonths(month, amount))
+  }
+
+  return (
+    // Taps inside the card stay inside it.
+    <Pressable
+      onPress={() => undefined}
+      className="w-full max-w-[400px] rounded-[28px] border border-hairline bg-card pb-3"
+    >
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        className="px-5 pt-5 text-[13px] text-muted-foreground"
+      >
+        {title}
+      </Text>
+      <View className="flex-row items-center justify-between gap-2 px-4 pb-1 pt-2">
+        <IconButton
+          icon={ChevronLeft}
+          label="Previous month"
+          onPress={() => shift(-1)}
+        />
+        <Text className="text-[17px] font-sans-semibold text-foreground">
+          {format(month, 'MMMM yyyy')}
+        </Text>
+        <IconButton
+          icon={ChevronRight}
+          label="Next month"
+          onPress={() => shift(1)}
+        />
+      </View>
+      <View className="flex-row px-3 pb-2 pt-3">
+        {WEEKDAYS.map((day, i) => (
+          <Caption key={i} className="flex-1 text-center font-sans-semibold">
+            {day}
+          </Caption>
+        ))}
+      </View>
+      {weeks.map((week) => (
+        <View key={dateKey(week[0])} className="flex-row px-3">
+          {week.map((day) => {
+            const key = dateKey(day)
+            const chosen = key === value
+            const blocked = !!earliest && key < earliest
+            return (
+              <Pressable
+                key={key}
+                disabled={blocked}
+                onPress={() => {
+                  void Haptics.selectionAsync()
+                  onPick(key)
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: chosen, disabled: blocked }}
+                accessibilityLabel={`${format(day, 'EEEE d MMMM')}${marked.has(key) ? ', has tasks' : ''}`}
+                className={cn(
+                  'min-h-14 flex-1 items-center gap-1 py-1.5',
+                  blocked && 'opacity-30',
+                )}
+              >
+                <View
+                  className={cn(
+                    'size-9 items-center justify-center rounded-2xl',
+                    chosen && 'bg-primary',
+                    !chosen && key === today && 'border border-primary',
+                  )}
+                >
+                  <Text
+                    className={cn(
+                      'text-[15px] font-sans-medium',
+                      chosen
+                        ? 'text-primary-foreground'
+                        : isSameMonth(day, month)
+                          ? 'text-foreground'
+                          : 'text-muted-foreground',
+                    )}
+                  >
+                    {format(day, 'd')}
+                  </Text>
+                </View>
+                <View
+                  className="size-1.5 rounded-full"
+                  style={{
+                    backgroundColor: marked.has(key)
+                      ? theme.primary
+                      : 'transparent',
+                  }}
+                />
+              </Pressable>
+            )
+          })}
+        </View>
+      ))}
+      <View className="flex-row items-center justify-between px-3 pt-1">
+        <Button
+          label="Today"
+          variant="ghost"
+          size="sm"
+          onPress={() => onPick(today)}
+        />
+        <Button label="Cancel" variant="ghost" size="sm" onPress={onClose} />
+      </View>
+    </Pressable>
   )
 }

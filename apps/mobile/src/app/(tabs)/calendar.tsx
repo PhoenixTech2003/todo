@@ -10,11 +10,12 @@ import {
   Plus,
 } from 'lucide-react-native'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Pressable, SectionList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { TodoRow } from '@/components/todos/todo-row'
-import { Button, Caption, PILL_CLEARANCE, Screen } from '@/components/ui'
+import { Caption } from '@/components/ui'
 import { dateKey } from '@/lib/calendar-month'
 import { useTheme } from '@/lib/theme'
 import { RowsSkeleton, useFirstSync } from '@/components/paging'
@@ -29,6 +30,8 @@ import { showToast } from '@/state/ui'
 
 /** How far ahead of the chosen day the timeline reaches. */
 const HORIZON_DAYS = 365
+/** The floating tab bar: its tabs, padding and outline, above the safe area. */
+const DOCK_HEIGHT = 82
 
 /** A task waiting for its new day, picked in the calendar dialog. */
 type Moving = { title: string; move: (dueDate: string) => Promise<unknown> }
@@ -57,9 +60,10 @@ function rowsFor(todos: Array<Todo>, notes: Array<NoteTask>): Array<Row> {
 }
 
 /**
- * The days ahead as one timeline: each date heads its tasks and, scrolled up,
- * stays pinned under the header until the next date takes its place. The
- * calendar button jumps the timeline to any day.
+ * The days ahead as one timeline: a rail runs down the left with a bubble at
+ * each date, and each date heading pins to the top while its tasks scroll by
+ * until the next date takes its place. The calendar button jumps the
+ * timeline to any day.
  */
 export default function Calendar() {
   const theme = useTheme()
@@ -69,17 +73,22 @@ export default function Calendar() {
   // The first day on the timeline: today, or the day picked in the calendar.
   const [from, setFrom] = useState(today)
   const to = dateKey(addDays(parseISO(from), HORIZON_DAYS))
+  // Every dated task, so the calendar can mark days in any month.
   const { todos } = useLocalQuery('getTodosForDateRange', {
-    startDate: from,
-    endDate: to,
+    startDate: '0000-01-01',
+    endDate: '9999-12-31',
   })
-  const notes = useNoteCalendar(from, to)
+  const notes = useNoteCalendar('0000-01-01', '9999-12-31')
   const moveTodo = useLocalMutation('moveTodoToDate')
   const loading = useFirstSync()
   const [dialog, setDialog] = useState<
     { kind: 'jump' } | { kind: 'move'; moving: Moving } | null
   >(null)
 
+  const marked = new Set([
+    ...todos.flatMap((todo) => (todo.dueDate ? [todo.dueDate] : [])),
+    ...notes.tasks.map((task) => task.dueDate),
+  ])
   const byDay = new Map<string, { todos: Array<Todo>; notes: Array<NoteTask> }>(
     [[from, { todos: [], notes: [] }]],
   )
@@ -88,9 +97,11 @@ export default function Calendar() {
     byDay.set(date, day)
     return day
   }
+  const shown = (date?: string | null) => !!date && date >= from && date <= to
   for (const todo of todos)
-    if (todo.dueDate) dayOf(todo.dueDate).todos.push(todo)
-  for (const task of notes.tasks) dayOf(task.dueDate).notes.push(task)
+    if (shown(todo.dueDate)) dayOf(todo.dueDate!).todos.push(todo)
+  for (const task of notes.tasks)
+    if (shown(task.dueDate)) dayOf(task.dueDate).notes.push(task)
   const days: Array<Day> = [...byDay]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, day]) => ({
@@ -103,46 +114,29 @@ export default function Calendar() {
     void Haptics.selectionAsync()
     setDialog({ kind: 'move', moving })
   }
-  const pick = (date: Date) => {
-    const key = dateKey(date)
+  const pick = (key: string) => {
     const current = dialog
     setDialog(null)
     if (current?.kind === 'jump') return setFrom(key)
     if (current?.kind !== 'move') return
-    if (key < today) return showToast('Pick today or a later day.', 'error')
     current.moving
       .move(key)
       .then(() =>
         showToast(
-          `“${current.moving.title}” moved to ${format(date, 'd MMMM')}`,
+          `“${current.moving.title}” moved to ${format(parseISO(key), 'd MMMM')}`,
         ),
       )
       .catch((error: unknown) => showToast(errorText(error), 'error'))
   }
+  // Above the floating tab bar, with a little air between them.
+  const floating = Math.max(insets.bottom, 12) + DOCK_HEIGHT + 16
 
   return (
-    <Screen
-      title="Calendar"
-      subtitle="Make space for what’s ahead"
-      scroll={false}
-      toolbar={
-        from !== today && (
-          <View className="flex-row items-center justify-between gap-3">
-            <Caption className="text-[13px]">
-              From {format(parseISO(from), 'EEEE d MMMM')}
-            </Caption>
-            <Button
-              label="Back to today"
-              variant="ghost"
-              size="sm"
-              onPress={() => setFrom(today)}
-            />
-          </View>
-        )
-      }
-    >
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {loading ? (
-        <RowsSkeleton rows={4} />
+        <View className="pt-4">
+          <RowsSkeleton rows={5} />
+        </View>
       ) : (
         <SectionList
           // A new first day starts the timeline from its top.
@@ -156,94 +150,105 @@ export default function Calendar() {
                 : `${row.kind}-${index}`
           }
           stickySectionHeadersEnabled
-          style={{ marginHorizontal: -20 }}
           contentContainerStyle={{
             paddingHorizontal: 8,
-            paddingBottom: insets.bottom + PILL_CLEARANCE,
+            paddingBottom: floating + 72,
           }}
           renderSectionHeader={({ section }) => (
             <DayHeading
               date={section.date}
               today={today}
               count={section.count}
+              first={section.date === days[0]?.date}
             />
           )}
-          renderItem={({ item }) => {
-            if (item.kind === 'label')
-              return <SectionLabel label={item.label} count={item.count} />
-            if (item.kind === 'empty')
-              return (
-                <Caption className="px-3 pb-4 text-[13px]">
+          renderItem={({ item }) => (
+            <Railed>
+              {item.kind === 'label' ? (
+                <SectionLabel label={item.label} count={item.count} />
+              ) : item.kind === 'empty' ? (
+                <Caption className="px-3 pb-5 text-[13px]">
                   Nothing due. Tap + to plan something.
                 </Caption>
-              )
-            if (item.kind === 'todo') {
-              const { todo } = item
-              return (
+              ) : item.kind === 'todo' ? (
                 <TodoRow
-                  todo={todo}
+                  todo={item.todo}
                   trailing={
-                    todo.status !== 'completed' && (
+                    item.todo.status !== 'completed' && (
                       <MoveButton
-                        title={todo.title}
+                        title={item.todo.title}
                         onPress={() =>
                           startMove({
-                            title: todo.title,
+                            title: item.todo.title,
                             move: (dueDate) =>
-                              moveTodo({ todoId: todo._id, dueDate }),
+                              moveTodo({ todoId: item.todo._id, dueDate }),
                           })
                         }
                       />
                     )
                   }
                 />
-              )
-            }
-            const { task } = item
-            return (
-              <NoteTaskRow
-                task={task}
-                onMove={() =>
-                  startMove({
-                    title: task.title,
-                    move: (dueDate) => notes.moveToDate(task, dueDate),
-                  })
-                }
-                onRemove={() =>
-                  notes
-                    .removeFromDate(task)
-                    .then(() =>
-                      showToast(`“${task.title}” removed from the day`),
-                    )
-                    .catch((error: unknown) =>
-                      showToast(errorText(error), 'error'),
-                    )
-                }
-              />
-            )
-          }}
+              ) : (
+                <NoteTaskRow
+                  task={item.task}
+                  onMove={() =>
+                    startMove({
+                      title: item.task.title,
+                      move: (dueDate) => notes.moveToDate(item.task, dueDate),
+                    })
+                  }
+                  onRemove={() =>
+                    notes
+                      .removeFromDate(item.task)
+                      .then(() =>
+                        showToast(`“${item.task.title}” removed from the day`),
+                      )
+                      .catch((error: unknown) =>
+                        showToast(errorText(error), 'error'),
+                      )
+                  }
+                />
+              )}
+            </Railed>
+          )}
         />
       )}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Go to a date"
-        onPress={() => {
-          void Haptics.selectionAsync()
-          setDialog({ kind: 'jump' })
-        }}
-        className="absolute right-5 size-14 items-center justify-center rounded-full bg-primary active:opacity-80"
-        style={{
-          bottom: Math.max(insets.bottom, 12) + 76,
-          shadowColor: '#000',
-          shadowOpacity: 0.25,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 6,
-        }}
+      <View
+        pointerEvents="box-none"
+        className="absolute right-5 flex-row items-center gap-3"
+        style={{ bottom: floating }}
       >
-        <CalendarDays size={22} color={theme.primaryForeground} />
-      </Pressable>
+        {from !== today && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setFrom(today)}
+            className="h-11 items-center justify-center rounded-full border border-control-border bg-card px-4 active:opacity-80"
+          >
+            <Text className="text-[13px] font-sans-semibold text-foreground">
+              Back to today
+            </Text>
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go to a date"
+          onPress={() => {
+            void Haptics.selectionAsync()
+            setDialog({ kind: 'jump' })
+          }}
+          className="size-14 items-center justify-center rounded-full bg-primary active:opacity-80"
+          style={{
+            shadowColor: '#000',
+            shadowOpacity: 0.25,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 6,
+          }}
+        >
+          <CalendarDays size={22} color={theme.primaryForeground} />
+        </Pressable>
+      </View>
 
       <CalendarDialog
         open={dialog !== null}
@@ -252,58 +257,104 @@ export default function Calendar() {
             ? `Move “${dialog.moving.title}” to…`
             : 'Go to a date'
         }
-        value={parseISO(from)}
-        minimumDate={dialog?.kind === 'move' ? parseISO(today) : undefined}
+        value={from}
+        today={today}
+        earliest={dialog?.kind === 'move' ? today : undefined}
+        marked={marked}
         onPick={pick}
         onClose={() => setDialog(null)}
       />
-    </Screen>
+    </View>
   )
 }
 
-/** A date heading the timeline; it pins under the header while its tasks scroll by. */
+/** The rail's column: the line that joins one day to the next. */
+const RAIL = 'w-7 items-center'
+
+/** A row of the timeline, with the rail running past it on the left. */
+function Railed({ children }: { children: ReactNode }) {
+  const theme = useTheme()
+  return (
+    <View className="flex-row">
+      <View className={RAIL}>
+        <View
+          className="w-0.5 flex-1"
+          style={{ backgroundColor: theme.border }}
+        />
+      </View>
+      <View className="min-w-0 flex-1">{children}</View>
+    </View>
+  )
+}
+
+/**
+ * A date on the timeline: its bubble sits on the rail, and the heading pins to
+ * the top while the day's tasks scroll by.
+ */
 function DayHeading({
   date,
   today,
   count,
+  first,
 }: {
   date: string
   today: string
   count: number
+  /** The rail starts at the first day's bubble. */
+  first: boolean
 }) {
   const theme = useTheme()
   const day = parseISO(date)
-  const relative =
-    date === today
-      ? 'Today'
-      : date === dateKey(addDays(parseISO(today), 1))
-        ? 'Tomorrow'
-        : null
+  const isToday = date === today
+  const relative = isToday
+    ? 'Today'
+    : date === dateKey(addDays(parseISO(today), 1))
+      ? 'Tomorrow'
+      : null
   return (
     <View
       accessibilityRole="header"
-      className="flex-row items-center gap-3 px-3 pb-3 pt-4"
+      className="flex-row items-stretch"
       style={{ backgroundColor: theme.background }}
     >
-      <View className="min-w-0 flex-1">
-        <Text className="text-[17px] font-sans-semibold text-foreground">
-          {relative ?? format(day, 'EEEE d MMMM')}
-        </Text>
-        <Caption className="text-[12px]">
-          {relative ? format(day, 'EEEE d MMMM') : format(day, 'yyyy')}
-          {count > 0 ? ` · ${count} ${count === 1 ? 'task' : 'tasks'}` : ''}
-        </Caption>
+      <View className={RAIL}>
+        <View
+          className="h-[26px] w-0.5"
+          style={{ backgroundColor: first ? 'transparent' : theme.border }}
+        />
+        <View
+          className="size-3.5 rounded-full border-2"
+          style={{
+            borderColor: date < today ? theme.mutedForeground : theme.primary,
+            backgroundColor: isToday ? theme.primary : theme.background,
+          }}
+        />
+        <View
+          className="w-0.5 flex-1"
+          style={{ backgroundColor: theme.border }}
+        />
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Add a todo on ${format(day, 'EEEE d MMMM')}`}
-        onPress={() =>
-          router.push({ pathname: '/todo/edit', params: { date } })
-        }
-        className="size-11 items-center justify-center rounded-2xl bg-primary/10 active:opacity-70"
-      >
-        <Plus size={18} color={theme.primary} />
-      </Pressable>
+      <View className="min-w-0 flex-1 flex-row items-center gap-3 pb-3 pl-1 pr-3 pt-4">
+        <View className="min-w-0 flex-1">
+          <Text className="text-[17px] font-sans-semibold text-foreground">
+            {relative ?? format(day, 'EEEE d MMMM')}
+          </Text>
+          <Caption className="text-[12px]">
+            {relative ? format(day, 'EEEE d MMMM') : format(day, 'yyyy')}
+            {count > 0 ? ` · ${count} ${count === 1 ? 'task' : 'tasks'}` : ''}
+          </Caption>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Add a todo on ${format(day, 'EEEE d MMMM')}`}
+          onPress={() =>
+            router.push({ pathname: '/todo/edit', params: { date } })
+          }
+          className="size-11 items-center justify-center rounded-2xl bg-primary/10 active:opacity-70"
+        >
+          <Plus size={18} color={theme.primary} />
+        </Pressable>
+      </View>
     </View>
   )
 }
