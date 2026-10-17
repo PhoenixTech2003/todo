@@ -642,10 +642,11 @@ function CalendarPage() {
     })
   }
 
-  // shrink-0 matters: this is a flex item in a scrolling pane, so without it
-  // min-h-full lets the pane squash the sheet instead of scrolling it.
+  // The page is exactly as tall as its pane, so the pane never scrolls: the
+  // weeks share the height left under the header, and only the day's task
+  // list scrolls.
   return (
-    <div className="flex min-h-full shrink-0 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <header className="mb-5 flex shrink-0 flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 items-start gap-4">
           <BackButton />
@@ -714,18 +715,18 @@ function CalendarPage() {
         </div>
       )}
 
-      <div className="grid shrink-0 grow gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <section
           aria-label={`${format(month, 'MMMM yyyy')} calendar`}
-          className="edge-lit min-w-0 overflow-hidden rounded-lg border border-hairline bg-card shadow-elev-2"
+          className="edge-lit min-h-0 min-w-0 overflow-hidden rounded-lg border border-hairline bg-card shadow-elev-2"
         >
           {/* One sheet: a week-number margin, then seven ruled columns. Rows
-              share whatever height the pane has left, down to a floor — so the
-              month fills the page, and the page scrolls once it can't. */}
+              share whatever height the pane has left, so the month always
+              fits; each day clips the previews it has no room for. */}
           <div
             className="grid h-full grid-cols-7 border-l border-t border-hairline sm:grid-cols-[2.25rem_repeat(7,minmax(0,1fr))]"
             style={{
-              gridTemplateRows: `auto repeat(${weeks.length}, minmax(4.75rem, 1fr))`,
+              gridTemplateRows: `auto repeat(${weeks.length}, minmax(2.75rem, 1fr))`,
             }}
           >
             <div className="label-meta hidden border-r border-b border-hairline bg-surface-sunken py-2 text-center text-muted-foreground/50 sm:block">
