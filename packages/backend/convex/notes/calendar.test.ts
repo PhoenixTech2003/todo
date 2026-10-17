@@ -29,17 +29,38 @@ async function setup() {
       createdAt: Date.now(),
     })
   await write('workspace', 'workspace-one', { title: 'Workspace' })
-  await write('lists', 'list-one', { title: 'Errands', workspaceId: 'workspace-one' })
+  await write('lists', 'list-one', {
+    title: 'Errands',
+    workspaceId: 'workspace-one',
+  })
   return { t, write }
 }
 
 describe("Notes' due-date calendar", () => {
   it('lists open todos due in the range with their list', async () => {
     const { t, write } = await setup()
-    const todo = { listId: 'list-one', status: 'pending', priority: 'none' } as const
-    await write('todos', 'in-range', { ...todo, title: 'Buy paint', dueDate: '2099-03-04', dueTime: '09:30' })
-    await write('todos', 'done-todo', { ...todo, title: 'Done', dueDate: '2099-03-05', status: 'completed' })
-    await write('todos', 'later-todo', { ...todo, title: 'Later', dueDate: '2099-05-01' })
+    const todo = {
+      listId: 'list-one',
+      status: 'pending',
+      priority: 'none',
+    } as const
+    await write('todos', 'in-range', {
+      ...todo,
+      title: 'Buy paint',
+      dueDate: '2099-03-04',
+      dueTime: '09:30',
+    })
+    await write('todos', 'done-todo', {
+      ...todo,
+      title: 'Done',
+      dueDate: '2099-03-05',
+      status: 'completed',
+    })
+    await write('todos', 'later-todo', {
+      ...todo,
+      title: 'Later',
+      dueDate: '2099-05-01',
+    })
     await write('todos', 'undated-todo', { ...todo, title: 'Someday' })
 
     const todos = await t.query(internal.notes.queries.dueTodosFor, {
@@ -76,7 +97,9 @@ describe("Notes' due-date calendar", () => {
       t.run(async (ctx) =>
         ctx.db
           .query('todos')
-          .withIndex('sync_client', (q) => q.eq('createdBy', 'owner').eq('clientId', 'paint-todo'))
+          .withIndex('sync_client', (q) =>
+            q.eq('createdBy', 'owner').eq('clientId', 'paint-todo'),
+          )
           .unique(),
       )
 
@@ -87,7 +110,11 @@ describe("Notes' due-date calendar", () => {
       dueTime: '09:30',
     })
     let saved = await read()
-    expect(saved).toMatchObject({ dueDate: '2099-03-06', dueTime: '09:30', status: 'pending' })
+    expect(saved).toMatchObject({
+      dueDate: '2099-03-06',
+      dueTime: '09:30',
+      status: 'pending',
+    })
     expect(saved?.reminders).toEqual([reminder + 2 * 86_400_000])
 
     await t.mutation(internal.notes.mutations.reschedule, {

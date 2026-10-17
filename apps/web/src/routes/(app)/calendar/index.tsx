@@ -14,12 +14,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Inbox,
+  NotebookPen,
   Plus,
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import type { Todo, TodoLocation } from '@/types/global'
+import type { NoteTask } from '@/hooks/use-note-calendar'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { CreateCalendarTaskDialog } from '@/components/app/calendar/create-calendar-task-dialog'
 import { BackButton } from '@/components/app/back-button'
@@ -33,6 +35,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useNoteCalendar } from '@/hooks/use-note-calendar'
 import {
   dateKey,
   getMonthGrid,
@@ -127,26 +130,29 @@ function CalendarDay({
   month,
   selectedDate,
   todos,
+  noteTasks,
   onSelect,
 }: {
   day: Date
   month: Date
   selectedDate: Date
   todos: Array<CalendarTodo>
+  noteTasks: Array<NoteTask>
   onSelect: (day: Date) => void
 }) {
   const selected = isSameDay(day, selectedDate)
   const outside = !isSameMonth(day, month)
   const today = isToday(day)
   const counts = getStatusCounts(todos)
-  const open = counts.pending + counts.overdue
+  const open = counts.pending + counts.overdue + noteTasks.length
+  const total = todos.length + noteTasks.length
 
   return (
     <button
       type="button"
       onClick={() => onSelect(day)}
       aria-pressed={selected}
-      aria-label={`${format(day, 'EEEE d MMMM')}, ${todos.length} task${todos.length === 1 ? '' : 's'}`}
+      aria-label={`${format(day, 'EEEE d MMMM')}, ${total} task${total === 1 ? '' : 's'}`}
       className={cn(
         'group relative flex min-w-0 flex-col overflow-hidden border-r border-b border-hairline bg-card p-2 pl-3 text-left',
         'transition-[background-color,box-shadow] duration-[var(--dur-2)] ease-[var(--ease-standard)]',
@@ -169,7 +175,7 @@ function CalendarDay({
         >
           {format(day, 'd')}
         </span>
-        {todos.length > 0 && (
+        {total > 0 && (
           <span
             data-numeric
             className={cn(
@@ -181,12 +187,12 @@ function CalendarDay({
                   : 'text-muted-foreground/45',
             )}
           >
-            {todos.length}
+            {total}
           </span>
         )}
       </span>
 
-      {todos.length > 0 && (
+      {total > 0 && (
         <span className="mt-1.5 hidden min-h-0 min-w-0 flex-1 flex-col gap-[3px] xl:flex">
           {todos.slice(0, 3).map((todo) => (
             <span
@@ -201,9 +207,17 @@ function CalendarDay({
               {todo.title}
             </span>
           ))}
-          {todos.length > 3 && (
+          {noteTasks.slice(0, Math.max(0, 3 - todos.length)).map((task) => (
+            <span
+              key={`${task.noteId}:${task.entryId}`}
+              className="block truncate text-[10px] leading-[1.4] italic text-foreground/60"
+            >
+              {task.title}
+            </span>
+          ))}
+          {total > 3 && (
             <span className="label-meta block text-muted-foreground/55">
-              +{todos.length - 3}
+              +{total - 3}
             </span>
           )}
         </span>
@@ -320,15 +334,80 @@ function CalendarTaskRow({
   )
 }
 
+/** A brainstorming task still in its note, which can be taken off the day. */
+function NoteTaskRow({
+  task,
+  selectedDate,
+  onRemove,
+}: {
+  task: NoteTask
+  selectedDate: Date
+  onRemove: (task: NoteTask) => Promise<void>
+}) {
+  const handleRemove = () => {
+    toast.promise(onRemove(task), {
+      loading: 'Removing task from the day…',
+      success: `"${task.title}" removed from ${format(selectedDate, 'd MMMM')}`,
+      error: 'Task could not be removed from the day.',
+    })
+  }
+
+  return (
+    <div className="spine group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4 [--spine:var(--border)]">
+      <NotebookPen
+        className="mt-0.5 size-4 text-muted-foreground"
+        aria-hidden
+      />
+
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium">{task.title}</p>
+        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-[10px] text-muted-foreground">
+          <time dateTime={`${task.dueDate}T${task.dueTime || '00:00'}`}>
+            {task.dueTime || 'Any time'}
+          </time>
+          <span className="text-muted-foreground/30">/</span>
+          <span
+            className="truncate"
+            title={`Notes / ${task.noteTitle || 'Untitled'}`}
+          >
+            Notes / {task.noteTitle || 'Untitled'}
+          </span>
+        </div>
+      </div>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={handleRemove}
+            className="text-muted-foreground opacity-70 hover:text-destructive group-hover:opacity-100"
+            aria-label={`Remove ${task.title} from ${format(selectedDate, 'd MMMM')}`}
+          >
+            <CalendarMinus className="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="left">Remove from this day</TooltipContent>
+      </Tooltip>
+    </div>
+  )
+}
+
 function DayAgenda({
   date,
   todos,
+  noteTasks,
+  onRemoveNoteTask,
 }: {
   date: Date
   todos: Array<CalendarTodo>
+  noteTasks: Array<NoteTask>
+  onRemoveNoteTask: (task: NoteTask) => Promise<void>
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   const counts = getStatusCounts(todos)
+  const total = todos.length + noteTasks.length
 
   return (
     <>
@@ -348,7 +427,7 @@ function DayAgenda({
               <div>
                 <h2 className="text-lg font-bold">{format(date, 'EEEE')}</h2>
                 <p className="font-mono text-[10px] text-muted-foreground">
-                  {todos.length} task{todos.length === 1 ? '' : 's'}
+                  {total} task{total === 1 ? '' : 's'}
                 </p>
               </div>
             </div>
@@ -358,9 +437,11 @@ function DayAgenda({
             </Button>
           </div>
 
-          {todos.length > 0 && (
+          {total > 0 && (
             <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground">
-              <span data-numeric>{counts.pending} pending</span>
+              <span data-numeric>
+                {counts.pending + noteTasks.length} pending
+              </span>
               <span data-numeric className="text-chart-3">
                 {counts.completed} done
               </span>
@@ -373,14 +454,24 @@ function DayAgenda({
           )}
         </div>
 
-        {todos.length === 0 ? (
+        {total === 0 ? (
           <DocketEmpty>
             No tasks are scheduled. Add one here or choose another day.
           </DocketEmpty>
         ) : (
-          todos.map((todo) => (
-            <CalendarTaskRow key={todo._id} todo={todo} selectedDate={date} />
-          ))
+          <>
+            {todos.map((todo) => (
+              <CalendarTaskRow key={todo._id} todo={todo} selectedDate={date} />
+            ))}
+            {noteTasks.map((task) => (
+              <NoteTaskRow
+                key={`${task.noteId}:${task.entryId}`}
+                task={task}
+                selectedDate={date}
+                onRemove={onRemoveNoteTask}
+              />
+            ))}
+          </>
         )}
       </Docket>
 
@@ -424,6 +515,14 @@ function CalendarPage() {
   }
 
   const selectedTodos = todosByDate.get(dateKey(selectedDate)) ?? []
+  const notes = useNoteCalendar(dateKey(monthStart), dateKey(monthEnd))
+  const notesByDate = new Map<string, Array<NoteTask>>()
+  for (const task of notes.tasks)
+    notesByDate.set(task.dueDate, [
+      ...(notesByDate.get(task.dueDate) ?? []),
+      task,
+    ])
+  const selectedNoteTasks = notesByDate.get(dateKey(selectedDate)) ?? []
   const monthCounts = getStatusCounts(todos)
 
   const selectDate = (date: Date) => {
@@ -552,6 +651,7 @@ function CalendarPage() {
                     month={month}
                     selectedDate={selectedDate}
                     todos={todosByDate.get(dateKey(day)) ?? []}
+                    noteTasks={notesByDate.get(dateKey(day)) ?? []}
                     onSelect={selectDate}
                   />
                 ))}
@@ -565,7 +665,12 @@ function CalendarPage() {
           aria-live="polite"
           className="hidden min-w-0 lg:block"
         >
-          <DayAgenda date={selectedDate} todos={selectedTodos} />
+          <DayAgenda
+            date={selectedDate}
+            todos={selectedTodos}
+            noteTasks={selectedNoteTasks}
+            onRemoveNoteTask={notes.removeFromDate}
+          />
         </aside>
       </div>
 
@@ -574,7 +679,12 @@ function CalendarPage() {
           <DialogTitle className="sr-only">
             Tasks for {format(selectedDate, 'EEEE d MMMM')}
           </DialogTitle>
-          <DayAgenda date={selectedDate} todos={selectedTodos} />
+          <DayAgenda
+            date={selectedDate}
+            todos={selectedTodos}
+            noteTasks={selectedNoteTasks}
+            onRemoveNoteTask={notes.removeFromDate}
+          />
         </DialogContent>
       </Dialog>
     </div>

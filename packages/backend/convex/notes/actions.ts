@@ -1,4 +1,5 @@
 import { ConvexError, v } from 'convex/values'
+import type { Infer } from 'convex/values'
 import { action, internalAction } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
@@ -127,6 +128,51 @@ export const pushTransferred = internalAction({
         internal.notes.actions.pushTransferred,
         { ...args, attempt: attempt + 1 },
       )
+    }
+    return null
+  },
+})
+
+const noteTaskValidator = v.object({
+  noteId: v.string(),
+  noteTitle: v.string(),
+  entryId: v.string(),
+  title: v.string(),
+  dueDate: v.string(),
+  dueTime: v.string(),
+})
+
+/** Brainstorming tasks in Notes due from one day to another; none when not connected. */
+export const noteCalendar = action({
+  args: { from: v.string(), to: v.string() },
+  returns: v.array(noteTaskValidator),
+  handler: async (ctx, args) => {
+    const user = await authComponent.getAuthUser(ctx)
+    const body = (await callNotes(ctx, user._id, '/todo/calendar', args)) as {
+      tasks?: Array<Infer<typeof noteTaskValidator>>
+    } | null
+    return body?.tasks ?? []
+  },
+})
+
+/** Moves a brainstorming task to another day, or off the calendar with an empty day. */
+export const rescheduleNoteTask = action({
+  args: {
+    noteId: v.string(),
+    entryId: v.string(),
+    dueDate: v.string(),
+    dueTime: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await authComponent.getAuthUser(ctx)
+    try {
+      const body = await callNotes(ctx, user._id, '/todo/reschedule', args)
+      if (!body) throw new ConvexError('Connect Notes first')
+    } catch (error) {
+      if (error instanceof ConvexError) throw error
+      console.error('Unable to move a Notes task', error)
+      throw new ConvexError('Notes could not move this task. Try again.')
     }
     return null
   },

@@ -2,7 +2,13 @@ import { Text } from '@/components/typography'
 import { addMonths, format, isSameMonth, isToday } from 'date-fns'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native'
+import {
+  CalendarMinus,
+  ChevronLeft,
+  ChevronRight,
+  NotebookPen,
+  Plus,
+} from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { TodoRow } from '@/components/todos/todo-row'
@@ -32,6 +38,10 @@ import {
 import { useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
 import type { Todo } from '@/types/global'
+import { useNoteCalendar } from '@/components/calendar/use-note-calendar'
+import type { NoteTask } from '@/components/calendar/use-note-calendar'
+import { errorText } from '@/components/plan/use-plan'
+import { showToast } from '@/state/ui'
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -58,6 +68,17 @@ export default function Calendar() {
     byDay.set(todo.dueDate!, list)
   }
   const dayTodos = byDay.get(selected) ?? []
+  const notes = useNoteCalendar(
+    dateKey(days[0]),
+    dateKey(days[days.length - 1]),
+  )
+  const notesByDay = new Map<string, Array<NoteTask>>()
+  for (const task of notes.tasks)
+    notesByDay.set(task.dueDate, [
+      ...(notesByDay.get(task.dueDate) ?? []),
+      task,
+    ])
+  const dayNotes = notesByDay.get(selected) ?? []
   const loading = useFirstSync()
   const page = usePaged(dayTodos, selected)
   const shift = (amount: number) => {
@@ -110,6 +131,7 @@ export default function Calendar() {
               const late = items.filter((t) => t.status === 'overdue').length
               const open = items.filter((t) => t.status === 'pending').length
               const done = items.filter((t) => t.status === 'completed').length
+              const noted = notesByDay.get(key)?.length ?? 0
               return (
                 <Pressable
                   key={key}
@@ -121,7 +143,7 @@ export default function Calendar() {
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  accessibilityLabel={`${format(day, 'EEEE d MMMM')}, ${items.length} todos`}
+                  accessibilityLabel={`${format(day, 'EEEE d MMMM')}, ${items.length + noted} todos`}
                   className="min-h-16 flex-1 items-center gap-1.5 py-2"
                 >
                   <View
@@ -149,6 +171,7 @@ export default function Calendar() {
                     {late > 0 && <Dot color={theme.destructive} />}
                     {open > 0 && <Dot color={theme.foreground} />}
                     {done > 0 && <Dot color={theme.success} />}
+                    {noted > 0 && <Dot color={theme.primary} />}
                   </View>
                 </Pressable>
               )
@@ -160,6 +183,7 @@ export default function Calendar() {
             { label: 'Overdue', color: theme.destructive },
             { label: 'To do', color: theme.foreground },
             { label: 'Done', color: theme.success },
+            { label: 'Notes', color: theme.primary },
           ].map(({ label, color }) => (
             <View key={label} className="flex-row items-center gap-1.5">
               <Dot color={color} />
@@ -172,7 +196,7 @@ export default function Calendar() {
       <Docket>
         <DocketHeader
           label={format(new Date(`${selected}T12:00`), 'EEEE d MMMM')}
-          count={dayTodos.length}
+          count={dayTodos.length + dayNotes.length}
           action={
             <Pressable
               accessibilityRole="button"
@@ -191,14 +215,62 @@ export default function Calendar() {
         />
         {loading ? (
           <RowsSkeleton rows={3} />
-        ) : dayTodos.length === 0 ? (
+        ) : dayTodos.length + dayNotes.length === 0 ? (
           <DocketEmpty>Nothing due. Tap + to plan something.</DocketEmpty>
         ) : (
           page.visible.map((todo) => <TodoRow key={todo._id} todo={todo} />)
         )}
+        {!loading &&
+          dayNotes.map((task) => (
+            <NoteTaskRow
+              key={`${task.noteId}:${task.entryId}`}
+              task={task}
+              onRemove={() =>
+                notes
+                  .removeFromDate(task)
+                  .then(() => showToast(`“${task.title}” removed from the day`))
+                  .catch((error: unknown) =>
+                    showToast(errorText(error), 'error'),
+                  )
+              }
+            />
+          ))}
         <LoadMore remaining={page.remaining} onPress={page.more} />
       </Docket>
     </Screen>
+  )
+}
+
+/** A brainstorming task still in its note, which can be taken off the day. */
+function NoteTaskRow({
+  task,
+  onRemove,
+}: {
+  task: NoteTask
+  onRemove: () => void
+}) {
+  const theme = useTheme()
+  return (
+    <View className="flex-row items-center gap-3 border-t border-hairline px-4 py-3">
+      <NotebookPen size={18} color={theme.mutedForeground} />
+      <View className="min-w-0 flex-1">
+        <Text numberOfLines={1} className="text-[15px] font-sans-medium">
+          {task.title}
+        </Text>
+        <Caption numberOfLines={1}>
+          {task.dueTime || 'Any time'} · Notes / {task.noteTitle || 'Untitled'}
+        </Caption>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${task.title} from this day`}
+        hitSlop={8}
+        onPress={onRemove}
+        className="size-11 items-center justify-center rounded-2xl active:opacity-70"
+      >
+        <CalendarMinus size={18} color={theme.mutedForeground} />
+      </Pressable>
+    </View>
   )
 }
 
