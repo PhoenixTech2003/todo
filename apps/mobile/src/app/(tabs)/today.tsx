@@ -122,6 +122,7 @@ export default function Today() {
 function PlanLink() {
   const { overview } = usePlan()
   const theme = useTheme()
+  const accepted = overview?.today?.status === 'accepted'
   const draft = overview?.tomorrow?.status === 'draft'
   return (
     <Pressable
@@ -132,11 +133,15 @@ function PlanLink() {
       <LayoutList size={18} color={draft ? theme.primary : theme.mutedForeground} />
       <View className="min-w-0 flex-1">
         <Text className="text-[15px] font-sans-semibold text-foreground">
-          {draft ? 'Tomorrow’s plan is ready to review' : '3-3-3 plan'}
+          {draft
+            ? 'Tomorrow’s plan is ready to review'
+            : accepted
+              ? 'Today’s 3-3-3 plan'
+              : 'Plan today'}
         </Text>
         <Text className="text-[12px] text-muted-foreground">
-          {overview?.today
-            ? 'See how today’s 3-3-3 plan is going'
+          {accepted
+            ? 'See how today’s plan is going'
             : 'First 3 hours, 3 urgent tasks, 3 maintenance tasks'}
         </Text>
       </View>

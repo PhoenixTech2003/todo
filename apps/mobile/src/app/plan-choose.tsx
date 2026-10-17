@@ -11,13 +11,13 @@ import { Caption, SheetBody, SheetTitle } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { showToast } from '@/state/ui'
 
-/** Every task or habit a slot of tomorrow's draft can take, best first. */
+/** Every task or habit a slot of a draft can take, best first. */
 export default function PlanChoose() {
-  const params = useLocalSearchParams<{ slot: Slot; index: string }>()
-  const { overview } = usePlan()
+  const params = useLocalSearchParams<{ date: string; slot: Slot; index: string }>()
+  const { overview, today } = usePlan()
   const updateSlots = useMutation(api.planner.mutations.updateSlots)
   const theme = useTheme()
-  const plan = overview?.tomorrow
+  const plan = params.date === today ? overview?.today : overview?.tomorrow
   const rest = params.slot === 'rest'
   if (!plan || plan.status !== 'draft') return <SheetBody>{null}</SheetBody>
   const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
@@ -34,7 +34,7 @@ export default function PlanChoose() {
   return (
     <SheetBody>
       <SheetTitle
-        eyebrow="Tomorrow"
+        eyebrow={params.date === today ? 'Today' : 'Tomorrow'}
         title={rest ? 'Choose a habit' : 'Choose a task'}
         subtitle="In the order the plan ranks them."
       />

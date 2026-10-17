@@ -223,4 +223,27 @@ describe('3-3-3 drafts', () => {
     expect(later?.nextRunAt).toBe(new Date('2026-10-17T17:00:00Z').getTime())
     vi.useRealTimers()
   })
+
+  it('drafts a plan for today with the same ranking', async () => {
+    const { user, write } = setup()
+    await seedList(write)
+    await write('todos', 'todo-today', {
+      title: 'Fix the login bug',
+      priority: 'high',
+      status: 'pending',
+      listId: 'list-0001',
+    })
+    await user.action(api.planner.actions.planTomorrow, { date: '2026-10-17' })
+    const overview = await user.query(api.planner.queries.overview, {
+      today: '2026-10-17',
+      tomorrow: '2026-10-18',
+    })
+    expect(overview?.today).toMatchObject({
+      status: 'draft',
+      date: '2026-10-17',
+      deep: ['todo:todo-today'],
+    })
+    expect(overview?.tomorrow).toBeNull()
+  })
 })
+

@@ -22,7 +22,7 @@ const message = (error: unknown) =>
     ? ((error as Error & { data?: unknown }).data?.toString() ?? error.message)
     : 'Please try again.'
 
-/** Tomorrow's 3-3-3 draft to review, and today's plan as the day goes. */
+/** Today's and tomorrow's 3-3-3 plans: draft, change and accept them, then follow the day. */
 export function PlanPage() {
   const store = useReplica()
   // The replica's clock ticks every 30s, so the page rolls over at midnight.
@@ -31,7 +31,9 @@ export function PlanPage() {
   const tomorrow = format(addDays(now, 1), 'yyyy-MM-dd')
   const overview = useQuery(api.planner.queries.overview, { today, tomorrow })
   const [view, setView] = useState<'today' | 'tomorrow' | null>(null)
-  const showing = view ?? (overview?.today ? 'today' : 'tomorrow')
+  // Open on today once it has an accepted plan; until then, on tomorrow.
+  const showing =
+    view ?? (overview?.today?.status === 'accepted' ? 'today' : 'tomorrow')
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col p-4 sm:p-6">
@@ -40,7 +42,7 @@ export function PlanPage() {
           <BackButton />
           <h2 className="text-sm font-semibold text-muted-foreground">3-3-3 plan</h2>
         </div>
-        {overview?.today && (
+        {overview && (
           <div role="tablist" className="flex rounded-lg bg-surface-sunken p-1 text-sm">
             {(['today', 'tomorrow'] as const).map((day) => (
               <button
@@ -71,10 +73,14 @@ export function PlanPage() {
         </div>
       ) : overview === null ? null : (
         <>
-          {showing === 'today' && overview.today ? (
-            <Today plan={overview.today} />
+          {showing === 'today' ? (
+            overview.today?.status === 'accepted' ? (
+              <Today plan={overview.today} />
+            ) : (
+              <Draft key="today" label="Today" date={today} plan={overview.today} />
+            )
           ) : (
-            <Tomorrow date={tomorrow} plan={overview.tomorrow} />
+            <Draft key="tomorrow" label="Tomorrow" date={tomorrow} plan={overview.tomorrow} />
           )}
           <footer className="mt-12 flex flex-col gap-2 border-t border-hairline pt-5 text-sm text-muted-foreground">
             <PlanTime settings={overview.settings} />
@@ -126,7 +132,17 @@ function DayTitle({
   )
 }
 
-function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
+/** A day without an accepted plan: draft it, change it, then accept it. */
+function Draft({
+  label,
+  date,
+  plan,
+}: {
+  label: 'Today' | 'Tomorrow'
+  date: string
+  plan: Plan | null
+}) {
+  const day = label.toLowerCase()
   const planTomorrow = useAction(api.planner.actions.planTomorrow)
   const updateSlots = useMutation(api.planner.mutations.updateSlots)
   const discard = useMutation(api.planner.mutations.discard)
@@ -153,7 +169,7 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
       await accept({ planId: plan._id, timeZone: timeZone(), lists })
       setAsking(false)
       toast.success('Plan accepted', {
-        description: 'Tomorrow’s tasks are now due tomorrow.',
+        description: `${label}’s tasks are now due ${day}.`,
       })
     } catch (error) {
       toast.error(message(error))
@@ -165,11 +181,7 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
   if (!plan || plan.status === 'denied')
     return (
       <section>
-        <DayTitle
-          label="Tomorrow"
-          date={date}
-          chip={plan ? 'Discarded' : 'Not planned'}
-        />
+        <DayTitle label={label} date={date} chip={plan ? 'Discarded' : 'Not planned'} />
         <div className="rounded-2xl border border-hairline bg-card p-6 shadow-elev-2 sm:p-8">
           <div className="mb-6 flex gap-2" aria-hidden="true">
             {BLOCKS.map((block) => (
@@ -186,8 +198,10 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
           </div>
           <p className="max-w-md text-lg leading-snug font-semibold">
             {plan
-              ? 'You discarded tonight’s draft.'
-              : 'Your draft for tomorrow arrives this evening.'}
+              ? 'You discarded this draft.'
+              : label === 'Today'
+                ? 'Plan today from what’s open right now.'
+                : 'Your draft for tomorrow arrives this evening.'}
           </p>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
             One task for your first 3 hours, 3 important but urgent tasks, and
@@ -196,7 +210,7 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
           </p>
           <Button className="mt-6" disabled={drafting} onClick={() => void draft()}>
             <Sparkles />
-            {drafting ? 'Drafting…' : 'Draft tomorrow now'}
+            {drafting ? 'Drafting…' : `Draft ${day} now`}
           </Button>
         </div>
       </section>
@@ -207,7 +221,7 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
   return (
     <section>
       <DayTitle
-        label="Tomorrow"
+        label={label}
         date={date}
         chip={isDraft ? 'Draft' : 'Accepted'}
         tone={isDraft ? 'draft' : 'done'}

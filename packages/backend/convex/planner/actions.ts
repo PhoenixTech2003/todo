@@ -43,7 +43,10 @@ export const generate = internalAction({
   },
 })
 
-/** Drafts tomorrow's plan now, replacing a draft or discarded plan. */
+/**
+ * Drafts the plan for `date` now, today or tomorrow, replacing a draft or a
+ * discarded plan. An accepted plan stays as it is.
+ */
 export const planTomorrow = action({
   args: { date: v.string() },
   returns: v.null(),

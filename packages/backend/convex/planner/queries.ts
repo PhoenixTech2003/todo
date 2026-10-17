@@ -35,13 +35,12 @@ export const overview = query({
       .query('planSettings')
       .withIndex('by_createdBy', (q) => q.eq('createdBy', user._id))
       .unique()
-    const todayPlan = await planFor(ctx, user._id, today)
     return {
       settings: settings
         ? { time: settings.time, timeZone: settings.timeZone }
         : null,
       connected: !!(await linkFor(ctx, user._id)),
-      today: todayPlan?.status === 'accepted' ? todayPlan : null,
+      today: await planFor(ctx, user._id, today),
       tomorrow: await planFor(ctx, user._id, tomorrow),
     }
   },

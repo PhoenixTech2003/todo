@@ -1,5 +1,5 @@
 import { Text } from '@/components/typography'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 import { format, parseISO } from 'date-fns'
@@ -20,37 +20,47 @@ import { showToast } from '@/state/ui'
 const EVENING = ['18:00', '19:00', '20:00', '21:00', '22:00']
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-/** Tomorrow's 3-3-3 draft to review, and today's plan as the day goes. */
+/** Today's and tomorrow's 3-3-3 plans: draft, change and accept them, then follow the day. */
 export default function PlanScreen() {
-  const { overview, tomorrow } = usePlan()
+  const { overview, today, tomorrow } = usePlan()
   const saveSettings = useMutation(api.planner.mutations.saveSettings)
-  const view$ = useObservable<'today' | 'tomorrow'>('today')
+  const view$ = useObservable<'today' | 'tomorrow'>('tomorrow')
   const view = useValue(view$)
-  const showToday = view === 'today' && !!overview?.today
+  const opened = useRef(false)
+  const accepted = overview?.today?.status === 'accepted'
+
+  // Open on today once it has an accepted plan; until then, on tomorrow.
+  useEffect(() => {
+    if (!overview || opened.current) return
+    opened.current = true
+    if (overview.today?.status === 'accepted') view$.set('today')
+  }, [overview, view$])
 
   return (
     <Screen
       back
-      title={showToday ? 'Today' : 'Tomorrow'}
+      title={view === 'today' ? 'Today' : 'Tomorrow'}
       subtitle="3-3-3 plan"
       toolbar={
-        overview?.today ? (
-          <Segmented
-            value$={view$}
-            options={[
-              { value: 'today', label: 'Today' },
-              { value: 'tomorrow', label: 'Tomorrow' },
-            ]}
-          />
-        ) : undefined
+        <Segmented
+          value$={view$}
+          options={[
+            { value: 'today', label: 'Today' },
+            { value: 'tomorrow', label: 'Tomorrow' },
+          ]}
+        />
       }
     >
       {overview ? (
         <View className="gap-10">
-          {showToday && overview.today ? (
-            <Today plan={overview.today} />
+          {view === 'today' ? (
+            accepted && overview.today ? (
+              <Today plan={overview.today} />
+            ) : (
+              <Draft key="today" label="Today" date={today} plan={overview.today} />
+            )
           ) : (
-            <Tomorrow date={tomorrow} plan={overview.tomorrow} />
+            <Draft key="tomorrow" label="Tomorrow" date={tomorrow} plan={overview.tomorrow} />
           )}
           <View className="gap-3 border-t border-hairline pt-6">
             <Text className="text-[15px] font-sans-semibold text-foreground">
@@ -123,7 +133,16 @@ function Status({
   )
 }
 
-function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
+/** A day without an accepted plan: draft it, change it, then accept it. */
+function Draft({
+  label,
+  date,
+  plan,
+}: {
+  label: 'Today' | 'Tomorrow'
+  date: string
+  plan: Plan | null
+}) {
   const theme = useTheme()
   const planTomorrow = useAction(api.planner.actions.planTomorrow)
   const updateSlots = useMutation(api.planner.mutations.updateSlots)
@@ -165,8 +184,10 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
           </View>
           <Text className="text-[19px] font-sans-semibold leading-6 text-foreground">
             {plan
-              ? 'You discarded tonight’s draft.'
-              : 'Your draft for tomorrow arrives this evening.'}
+              ? 'You discarded this draft.'
+              : label === 'Today'
+                ? 'Plan today from what’s open right now.'
+                : 'Your draft for tomorrow arrives this evening.'}
           </Text>
           <Text className="text-sm leading-5 text-muted-foreground">
             One task for your first 3 hours, 3 important but urgent tasks, and
@@ -175,7 +196,7 @@ function Tomorrow({ date, plan }: { date: string; plan: Plan | null }) {
           </Text>
           <Button
             icon={Sparkles}
-            label={busy === 'drafting' ? 'Drafting…' : 'Draft tomorrow now'}
+            label={busy === 'drafting' ? 'Drafting…' : `Draft ${label.toLowerCase()} now`}
             disabled={!!busy}
             onPress={() => void run('drafting', () => planTomorrow({ date }))}
           />
