@@ -123,7 +123,10 @@ export default function Calendar() {
             accessibilityLiveRegion="polite"
             className="flex-row items-center gap-3 border-b border-hairline bg-primary/10 py-2 pl-4 pr-2"
           >
-            <Text numberOfLines={2} className="min-w-0 flex-1 text-[14px]">
+            <Text
+              numberOfLines={2}
+              className="min-w-0 flex-1 text-[14px] text-foreground"
+            >
               Tap a new day for “{moving.title}”
             </Text>
             <Button
@@ -259,51 +262,74 @@ export default function Calendar() {
         ) : dayTodos.length + dayNotes.length === 0 ? (
           <DocketEmpty>Nothing due. Tap + to plan something.</DocketEmpty>
         ) : (
-          page.visible.map((todo) => (
-            <TodoRow
-              key={todo._id}
-              todo={todo}
-              trailing={
-                todo.status !== 'completed' && (
-                  <MoveButton
-                    title={todo.title}
-                    onPress={() =>
-                      startMove({
-                        title: todo.title,
-                        move: (dueDate) =>
-                          moveTodo({ todoId: todo._id, dueDate }),
-                      })
-                    }
-                  />
-                )
-              }
-            />
-          ))
-        )}
-        {!loading &&
-          dayNotes.map((task) => (
-            <NoteTaskRow
-              key={`${task.noteId}:${task.entryId}`}
-              task={task}
-              onMove={() =>
-                startMove({
-                  title: task.title,
-                  move: (dueDate) => notes.moveToDate(task, dueDate),
-                })
-              }
-              onRemove={() =>
-                notes
-                  .removeFromDate(task)
-                  .then(() => showToast(`“${task.title}” removed from the day`))
-                  .catch((error: unknown) =>
-                    showToast(errorText(error), 'error'),
+          <>
+            {/* Where each task lives, once the day has tasks from both apps. */}
+            {dayNotes.length > 0 && dayTodos.length > 0 && (
+              <SectionLabel label="To-do" count={dayTodos.length} />
+            )}
+            {page.visible.map((todo) => (
+              <TodoRow
+                key={todo._id}
+                todo={todo}
+                trailing={
+                  todo.status !== 'completed' && (
+                    <MoveButton
+                      title={todo.title}
+                      onPress={() =>
+                        startMove({
+                          title: todo.title,
+                          move: (dueDate) =>
+                            moveTodo({ todoId: todo._id, dueDate }),
+                        })
+                      }
+                    />
                   )
-              }
-            />
-          ))}
-        <LoadMore remaining={page.remaining} onPress={page.more} />
+                }
+              />
+            ))}
+            <LoadMore remaining={page.remaining} onPress={page.more} />
+            {dayNotes.length > 0 && (
+              <SectionLabel label="From Notes" count={dayNotes.length} />
+            )}
+            {dayNotes.map((task) => (
+              <NoteTaskRow
+                key={`${task.noteId}:${task.entryId}`}
+                task={task}
+                onMove={() =>
+                  startMove({
+                    title: task.title,
+                    move: (dueDate) => notes.moveToDate(task, dueDate),
+                  })
+                }
+                onRemove={() =>
+                  notes
+                    .removeFromDate(task)
+                    .then(() =>
+                      showToast(`“${task.title}” removed from the day`),
+                    )
+                    .catch((error: unknown) =>
+                      showToast(errorText(error), 'error'),
+                    )
+                }
+              />
+            ))}
+          </>
+        )}
       </Docket>
     </Screen>
+  )
+}
+
+/** A heading inside the day's list: which app these tasks live in. */
+function SectionLabel({ label, count }: { label: string; count: number }) {
+  return (
+    <View
+      accessibilityRole="header"
+      className="flex-row items-center justify-between border-t border-hairline px-4 pb-1.5 pt-3"
+    >
+      <Caption className="uppercase tracking-[1.5px]">{label}</Caption>
+      <Caption>{count}</Caption>
+    </View>
   )
 }
 
@@ -343,7 +369,10 @@ function NoteTaskRow({
     <View className="flex-row items-center gap-3 border-t border-hairline px-4 py-3">
       <NotebookPen size={18} color={theme.mutedForeground} />
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-[15px] font-sans-medium">
+        <Text
+          numberOfLines={1}
+          className="text-[15px] font-sans-medium text-foreground"
+        >
           {task.title}
         </Text>
         <Caption numberOfLines={1}>
