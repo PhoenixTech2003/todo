@@ -14,6 +14,7 @@ import { Button, Caption, Choice, Screen, Segmented } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/cn'
 import { useLocalQuery } from '@/state/hooks'
+import { Skeleton } from '@/components/paging'
 import { planLists$ } from '@/state/plan'
 import { showToast } from '@/state/ui'
 
@@ -39,16 +40,19 @@ export default function PlanScreen() {
   return (
     <Screen
       back
-      title={view === 'today' ? 'Today' : 'Tomorrow'}
+      // Until the plan loads it is not yet known which day opens.
+      title={!overview ? 'Plan' : view === 'today' ? 'Today' : 'Tomorrow'}
       subtitle="3-3-3 plan"
       toolbar={
-        <Segmented
-          value$={view$}
-          options={[
-            { value: 'today', label: 'Today' },
-            { value: 'tomorrow', label: 'Tomorrow' },
-          ]}
-        />
+        overview && (
+          <Segmented
+            value$={view$}
+            options={[
+              { value: 'today', label: 'Today' },
+              { value: 'tomorrow', label: 'Tomorrow' },
+            ]}
+          />
+        )
       }
     >
       {overview ? (
@@ -57,10 +61,20 @@ export default function PlanScreen() {
             accepted && overview.today ? (
               <Today plan={overview.today} />
             ) : (
-              <Draft key="today" label="Today" date={today} plan={overview.today} />
+              <Draft
+                key="today"
+                label="Today"
+                date={today}
+                plan={overview.today}
+              />
             )
           ) : (
-            <Draft key="tomorrow" label="Tomorrow" date={tomorrow} plan={overview.tomorrow} />
+            <Draft
+              key="tomorrow"
+              label="Tomorrow"
+              date={tomorrow}
+              plan={overview.tomorrow}
+            />
           )}
           <View className="gap-3 border-t border-hairline pt-6">
             <Text className="text-[15px] font-sans-semibold text-foreground">
@@ -91,8 +105,33 @@ export default function PlanScreen() {
             )}
           </View>
         </View>
-      ) : null}
+      ) : (
+        <PlanSkeleton />
+      )}
     </Screen>
+  )
+}
+
+/** The plan's outline while it loads: a status line and the three blocks. */
+function PlanSkeleton() {
+  return (
+    <View
+      accessibilityLabel="Loading your plan"
+      accessibilityRole="progressbar"
+      className="gap-6"
+    >
+      <Skeleton width="60%" height={14} />
+      {[0, 1, 2].map((block) => (
+        <View
+          key={block}
+          className="gap-3 rounded-[24px] border border-hairline bg-card p-5"
+        >
+          <Skeleton width="40%" height={14} />
+          <Skeleton width="85%" height={12} />
+          <Skeleton width="70%" height={12} />
+        </View>
+      ))}
+    </View>
   )
 }
 
@@ -151,7 +190,10 @@ function Draft({
   const chosen = useValue(planLists$)
   const [busy, setBusy] = useState<'drafting' | 'accepting' | null>(null)
 
-  const run = async (kind: 'drafting' | 'accepting', task: () => Promise<unknown>) => {
+  const run = async (
+    kind: 'drafting' | 'accepting',
+    task: () => Promise<unknown>,
+  ) => {
     setBusy(kind)
     try {
       await task()
@@ -190,13 +232,17 @@ function Draft({
                 : 'Your draft for tomorrow arrives this evening.'}
           </Text>
           <Text className="text-sm leading-5 text-muted-foreground">
-            One task for your first 3 hours, 3 important but urgent tasks, and
-            3 maintenance tasks. Picked by priority, then due date, then
-            whatever has waited longest.
+            One task for your first 3 hours, 3 important but urgent tasks, and 3
+            maintenance tasks. Picked by priority, then due date, then whatever
+            has waited longest.
           </Text>
           <Button
             icon={Sparkles}
-            label={busy === 'drafting' ? 'Drafting…' : `Draft ${label.toLowerCase()} now`}
+            label={
+              busy === 'drafting'
+                ? 'Drafting…'
+                : `Draft ${label.toLowerCase()} now`
+            }
             disabled={!!busy}
             onPress={() => void run('drafting', () => planTomorrow({ date }))}
           />
@@ -209,7 +255,13 @@ function Draft({
   const unlinked = [
     ...new Map(
       plan.candidates
-        .filter((c) => picked.has(c.key) && c.key.startsWith('note:') && c.note && !c.note.listId)
+        .filter(
+          (c) =>
+            picked.has(c.key) &&
+            c.key.startsWith('note:') &&
+            c.note &&
+            !c.note.listId,
+        )
         .map((c) => [c.note!.noteId, c.note!.noteTitle]),
     ),
   ]
@@ -233,8 +285,8 @@ function Draft({
         plan={plan}
         editable={draft}
         onChange={(slots) =>
-          void updateSlots({ planId: plan._id, ...slots }).catch((error: unknown) =>
-            showToast(errorText(error), 'error'),
+          void updateSlots({ planId: plan._id, ...slots }).catch(
+            (error: unknown) => showToast(errorText(error), 'error'),
           )
         }
       />
@@ -251,7 +303,10 @@ function Draft({
               icon={chosen[noteId] ? Check : ChevronRight}
               label={`${title || 'Untitled'}: ${chosen[noteId] ? 'list chosen' : 'choose a list'}`}
               onPress={() =>
-                router.push({ pathname: '/plan-list', params: { noteId, title } })
+                router.push({
+                  pathname: '/plan-list',
+                  params: { noteId, title },
+                })
               }
             />
           ))}
@@ -268,7 +323,10 @@ function Draft({
                 accept({
                   planId: plan._id,
                   timeZone: timeZone(),
-                  lists: unlinked.map(([noteId]) => ({ noteId, listId: chosen[noteId] })),
+                  lists: unlinked.map(([noteId]) => ({
+                    noteId,
+                    listId: chosen[noteId],
+                  })),
                 }),
               ).then((ok) => {
                 if (!ok) return

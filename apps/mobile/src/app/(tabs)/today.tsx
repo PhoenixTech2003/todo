@@ -16,6 +16,7 @@ import { IconButton, Screen } from '@/components/ui'
 import { useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
 import { usePlan } from '@/components/plan/use-plan'
+import { Skeleton } from '@/components/paging'
 import { useTheme } from '@/lib/theme'
 
 export default function Today() {
@@ -124,13 +125,31 @@ function PlanLink() {
   const theme = useTheme()
   const accepted = overview?.today?.status === 'accepted'
   const draft = overview?.tomorrow?.status === 'draft'
+  // The same card in outline until the plan loads, so its wording never flips.
+  if (overview === undefined)
+    return (
+      <View
+        accessibilityLabel="Loading your plan"
+        accessibilityRole="progressbar"
+        className="min-h-16 flex-row items-center gap-3 rounded-[24px] border border-hairline bg-card px-5 py-4"
+      >
+        <Skeleton width={18} height={18} radius={5} />
+        <View className="min-w-0 flex-1 gap-2">
+          <Skeleton width="55%" height={14} />
+          <Skeleton width="80%" height={10} />
+        </View>
+      </View>
+    )
   return (
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push('/plan')}
       className="min-h-16 flex-row items-center gap-3 rounded-[24px] border border-hairline bg-card px-5 py-4 active:bg-muted"
     >
-      <LayoutList size={18} color={draft ? theme.primary : theme.mutedForeground} />
+      <LayoutList
+        size={18}
+        color={draft ? theme.primary : theme.mutedForeground}
+      />
       <View className="min-w-0 flex-1">
         <Text className="text-[15px] font-sans-semibold text-foreground">
           {draft
