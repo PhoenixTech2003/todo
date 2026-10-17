@@ -74,6 +74,8 @@ describe("Notes' due-date calendar", () => {
         title: 'Buy paint',
         dueDate: '2099-03-04',
         dueTime: '09:30',
+        priority: 'none',
+        workspaceTitle: 'Workspace',
         listTitle: 'Errands',
         recurring: false,
       },

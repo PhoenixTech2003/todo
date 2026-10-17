@@ -3,6 +3,7 @@ import { internalQuery, query } from '../_generated/server'
 import { authComponent } from '../auth'
 import { allLive } from '../planner/model'
 import { deletedAncestor } from '../sync/model'
+import { priorityValidator } from '../planner/validators'
 import { linkFor } from './model'
 import type { Id } from '../_generated/dataModel'
 
@@ -55,7 +56,10 @@ export const listsFor = internalQuery({
         title: workspace.title,
         lists: lists
           .filter((list) => list.workspaceId === workspace._id)
-          .map((list) => ({ id: list.clientId ?? list._id, title: list.title })),
+          .map((list) => ({
+            id: list.clientId ?? list._id,
+            title: list.title,
+          })),
       }))
       .sort((a, b) => a.title.localeCompare(b.title))
   },
@@ -70,6 +74,8 @@ export const dueTodosFor = internalQuery({
       title: v.string(),
       dueDate: v.string(),
       dueTime: v.string(),
+      priority: priorityValidator,
+      workspaceTitle: v.string(),
       listTitle: v.string(),
       recurring: v.boolean(),
     }),
@@ -81,7 +87,11 @@ export const dueTodosFor = internalQuery({
         q.eq('createdBy', owner).gte('dueDate', from).lte('dueDate', to),
       )
       .take(500)
-    const listTitles = new Map<Id<'lists'>, string>()
+    // Each list's title and its workspace's, read once however many todos share it.
+    const places = new Map<
+      Id<'lists'>,
+      { listTitle: string; workspaceTitle: string }
+    >()
     const result = []
     for (const todo of todos) {
       if (
@@ -90,14 +100,23 @@ export const dueTodosFor = internalQuery({
         (await deletedAncestor(ctx, 'todos', todo))
       )
         continue
-      if (todo.listId && !listTitles.has(todo.listId))
-        listTitles.set(todo.listId, (await ctx.db.get(todo.listId))?.title ?? '')
+      if (todo.listId && !places.has(todo.listId)) {
+        const list = await ctx.db.get(todo.listId)
+        const workspace = list ? await ctx.db.get(list.workspaceId) : null
+        places.set(todo.listId, {
+          listTitle: list?.title ?? '',
+          workspaceTitle: workspace?.title ?? '',
+        })
+      }
+      const place = todo.listId ? places.get(todo.listId) : undefined
       result.push({
         id: todo.clientId ?? todo._id,
         title: todo.title,
         dueDate: todo.dueDate,
         dueTime: todo.dueTime ?? '',
-        listTitle: (todo.listId && listTitles.get(todo.listId)) || '',
+        priority: todo.priority,
+        workspaceTitle: place?.workspaceTitle ?? '',
+        listTitle: place?.listTitle ?? '',
         recurring: !!todo.recurrence,
       })
     }
