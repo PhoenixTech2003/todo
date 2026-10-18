@@ -22,12 +22,14 @@ export function useNoteCalendar(from: string, to: string) {
   )
   const fill = useAction(api.notes.actions.syncNoteCalendar)
   const reschedule = useAction(api.notes.actions.rescheduleNoteTask)
+  const transferTask = useAction(api.notes.actions.transferNoteTask)
   const filled = useRef(false)
   // Moves made since the snapshot taken at `after`.
   const [moves, setMoves] = useState<{
     after: number
     due: Record<string, string>
   }>({ after: 0, due: {} })
+  const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
 
   // A connection made before snapshots existed fills its first one here.
   useEffect(() => {
@@ -40,6 +42,7 @@ export function useNoteCalendar(from: string, to: string) {
   const moved = syncedAt > moves.after ? {} : moves.due
   const tasks = connection
     ? (snapshot?.tasks ?? []).flatMap((task) => {
+        if (sending.has(taskKey(task))) return []
         const dueDate = moved[taskKey(task)] ?? task.dueDate
         return dueDate && dueDate >= from && dueDate <= to
           ? [{ ...task, dueDate }]
@@ -68,8 +71,29 @@ export function useNoteCalendar(from: string, to: string) {
     }
   }
 
+  /** Makes the task a todo in its note's list; Notes then marks it transferred. */
+  async function transfer(task: NoteTask) {
+    const key = taskKey(task)
+    setSending((current) => new Set(current).add(key))
+    try {
+      await transferTask({
+        noteId: task.noteId,
+        entryId: task.entryId,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      })
+    } finally {
+      // The calendar query leaves it out from now on, as a todo shows instead.
+      setSending((current) => {
+        const next = new Set(current)
+        next.delete(key)
+        return next
+      })
+    }
+  }
+
   return {
     tasks,
+    transfer,
     moveToDate,
     removeFromDate: (task: NoteTask) => moveToDate(task, ''),
   }

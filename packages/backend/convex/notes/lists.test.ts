@@ -100,6 +100,41 @@ describe("a list's tasks from Notes", () => {
     expect(await user.query(api.notes.lists.fromNotes, {})).toEqual([item.todoId])
   })
 
+  it("gives calendar tasks their note's list and drops them once transferred", async () => {
+    const { t, user } = await setup()
+    const due = (entryId: string) => ({
+      noteId: 'note-1',
+      noteTitle: 'Garden',
+      entryId,
+      title: `Task ${entryId}`,
+      dueDate: '2099-03-04',
+      dueTime: '',
+    })
+    await t.mutation(internal.notes.calendar.storeNoteCalendar, {
+      owner: 'owner',
+      tasks: [due('t1'), due('t2')],
+      listTasks: [task('t1')],
+      takenAt: 1,
+    })
+    const calendar = async () =>
+      (await user.query(api.notes.calendar.noteCalendar, {}))?.tasks.map((t) => [
+        t.entryId,
+        t.listId,
+      ])
+    expect(await calendar()).toEqual([
+      ['t1', 'list-one'],
+      ['t2', ''],
+    ])
+    await t.mutation(internal.notes.mutations.transfer, {
+      owner: 'owner',
+      noteId: 'note-1',
+      listId: 'list-one',
+      timeZone: 'UTC',
+      tasks: [entry('t1')],
+    })
+    expect(await calendar()).toEqual([['t2', '']])
+  })
+
   it('fills what an older Notes leaves out', () => {
     expect(noteListTasks([{ entryId: 'a', listId: 'l', priority: 'urgent' }])).toEqual([
       { ...task('a', 'l'), noteId: '', noteTitle: '', title: '' },

@@ -167,7 +167,10 @@ describe('the mirrored Notes calendar', () => {
     const snapshot = await t
       .withIdentity({ subject: 'owner' })
       .query(api.notes.calendar.noteCalendar, {})
-    expect(snapshot).toEqual({ tasks: [task('newer')], syncedAt: 2 })
+    expect(snapshot).toEqual({
+      tasks: [{ ...task('newer'), listId: '' }],
+      syncedAt: 2,
+    })
   })
 
   it('queues one push to Notes for writes in a row, only when connected', async () => {

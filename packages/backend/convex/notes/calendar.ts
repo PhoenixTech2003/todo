@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { internal } from '../_generated/api'
 import { internalMutation, query } from '../_generated/server'
 import { authComponent } from '../auth'
+import { entryRow } from './model'
 import { noteCalendarTaskValidator, noteListTaskValidator } from './validators'
 import type { MutationCtx } from '../_generated/server'
 
@@ -61,12 +62,18 @@ export const storeNoteCalendar = internalMutation({
   },
 })
 
-/** Notes' open brainstorming tasks, live; null until the first snapshot arrives. */
+/**
+ * Notes' open brainstorming tasks, live; null until the first snapshot
+ * arrives. Each carries the list its note sends to, empty when it names none.
+ */
 export const noteCalendar = query({
   args: {},
   returns: v.union(
     v.null(),
-    v.object({ tasks: v.array(noteCalendarTaskValidator), syncedAt: v.number() }),
+    v.object({
+      tasks: v.array(v.object({ ...noteCalendarTaskValidator.fields, listId: v.string() })),
+      syncedAt: v.number(),
+    }),
   ),
   handler: async (ctx) => {
     const user = await authComponent.safeGetAuthUser(ctx)
@@ -75,6 +82,18 @@ export const noteCalendar = query({
       .query('noteCalendars')
       .withIndex('by_createdBy', (q) => q.eq('createdBy', user._id))
       .unique()
-    return snapshot ? { tasks: snapshot.tasks, syncedAt: snapshot.syncedAt } : null
+    if (!snapshot) return null
+    const lists = new Map(
+      (snapshot.listTasks ?? []).map((task) => [`${task.noteId}:${task.entryId}`, task.listId]),
+    )
+    const tasks = []
+    for (const task of snapshot.tasks) {
+      const listId = lists.get(`${task.noteId}:${task.entryId}`) ?? ''
+      // Transferred here already, before Notes' next snapshot says so.
+      const row = listId ? await entryRow(ctx, user._id, task.entryId) : null
+      const todo = row?.todoId ? await ctx.db.get(row.todoId) : null
+      if (!todo || todo.deleted) tasks.push({ ...task, listId })
+    }
+    return { tasks, syncedAt: snapshot.syncedAt }
   },
 })

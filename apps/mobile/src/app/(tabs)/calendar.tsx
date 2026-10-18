@@ -8,6 +8,7 @@ import {
   Move,
   NotebookPen,
   Plus,
+  SendHorizontal,
 } from 'lucide-react-native'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -196,6 +197,16 @@ export default function Calendar() {
                       title: item.task.title,
                       move: (dueDate) => notes.moveToDate(item.task, dueDate),
                     })
+                  }
+                  onTransfer={() =>
+                    notes
+                      .transfer(item.task)
+                      .then(() =>
+                        showToast(`“${item.task.title}” transferred to To-do`),
+                      )
+                      .catch((error: unknown) =>
+                        showToast(errorText(error), 'error'),
+                      )
                   }
                   onRemove={() =>
                     notes
@@ -395,10 +406,12 @@ function NoteTaskRow({
   task,
   onMove,
   onRemove,
+  onTransfer,
 }: {
   task: NoteTask
   onMove: () => void
   onRemove: () => void
+  onTransfer: () => void
 }) {
   const theme = useTheme()
   return (
@@ -421,6 +434,17 @@ function NoteTaskRow({
           {task.dueTime || 'Any time'} · Notes / {task.noteTitle || 'Untitled'}
         </Caption>
       </View>
+      {task.listId ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Transfer ${task.title} to To-do`}
+          hitSlop={8}
+          onPress={onTransfer}
+          className="-mr-2 size-9 items-center justify-center rounded-xl active:opacity-70"
+        >
+          <SendHorizontal size={18} color={theme.mutedForeground} />
+        </Pressable>
+      ) : null}
       <MoveButton title={task.title} onPress={onMove} />
       <Pressable
         accessibilityRole="button"

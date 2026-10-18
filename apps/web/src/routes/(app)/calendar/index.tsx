@@ -17,6 +17,7 @@ import {
   Move,
   NotebookPen,
   Plus,
+  SendHorizontal,
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
@@ -379,12 +380,14 @@ function NoteTaskRow({
   selectedDate,
   onRemove,
   onMoveTo,
+  onTransfer,
   onMove,
 }: {
   task: NoteTask
   selectedDate: Date
   onRemove: (task: NoteTask) => Promise<void>
   onMoveTo: (task: NoteTask, dueDate: string) => Promise<void>
+  onTransfer: (task: NoteTask) => Promise<void>
   onMove: (moving: Moving) => void
 }) {
   const handleRemove = () => {
@@ -392,6 +395,18 @@ function NoteTaskRow({
       loading: 'Removing task from the day…',
       success: `"${task.title}" removed from ${format(selectedDate, 'd MMMM')}`,
       error: 'Task could not be removed from the day.',
+    })
+  }
+  const handleTransfer = () => {
+    toast.promise(onTransfer(task), {
+      loading: 'Transferring from Notes…',
+      success: `"${task.title}" transferred to To-do`,
+      error: (error: unknown) =>
+        error instanceof Error &&
+        'data' in error &&
+        typeof error.data === 'string'
+          ? error.data
+          : 'This task could not be transferred.',
     })
   }
 
@@ -419,6 +434,25 @@ function NoteTaskRow({
       </div>
 
       <div className="flex">
+        {task.listId && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleTransfer}
+                className="text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
+                aria-label={`Transfer ${task.title} to To-do`}
+              >
+                <SendHorizontal className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="left">
+              Transfer to its To-do list
+            </TooltipContent>
+          </Tooltip>
+        )}
         <MoveButton
           title={task.title}
           onMove={() =>
@@ -454,6 +488,7 @@ function DayAgenda({
   noteTasks,
   onRemoveNoteTask,
   onMoveNoteTask,
+  onTransferNoteTask,
   onMove,
 }: {
   date: Date
@@ -461,6 +496,7 @@ function DayAgenda({
   noteTasks: Array<NoteTask>
   onRemoveNoteTask: (task: NoteTask) => Promise<void>
   onMoveNoteTask: (task: NoteTask, dueDate: string) => Promise<void>
+  onTransferNoteTask: (task: NoteTask) => Promise<void>
   onMove: (moving: Moving) => void
 }) {
   const [createOpen, setCreateOpen] = useState(false)
@@ -534,6 +570,7 @@ function DayAgenda({
                 selectedDate={date}
                 onRemove={onRemoveNoteTask}
                 onMoveTo={onMoveNoteTask}
+                onTransfer={onTransferNoteTask}
                 onMove={onMove}
               />
             ))}
@@ -773,6 +810,7 @@ function CalendarPage() {
               noteTasks={selectedNoteTasks}
               onRemoveNoteTask={notes.removeFromDate}
               onMoveNoteTask={notes.moveToDate}
+              onTransferNoteTask={notes.transfer}
               onMove={startMove}
             />
           </div>
@@ -790,6 +828,7 @@ function CalendarPage() {
             noteTasks={selectedNoteTasks}
             onRemoveNoteTask={notes.removeFromDate}
             onMoveNoteTask={notes.moveToDate}
+            onTransferNoteTask={notes.transfer}
             onMove={startMove}
           />
         </DialogContent>
