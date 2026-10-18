@@ -165,7 +165,7 @@ export async function insertNoteTask(
   return mapping(ctx, owner, task, (await ctx.db.get(todoId))!)
 }
 
-async function entryRow(ctx: QueryCtx, owner: string, entryId: string) {
+export async function entryRow(ctx: QueryCtx, owner: string, entryId: string) {
   return ctx.db
     .query('noteEntries')
     .withIndex('by_createdBy_and_entryId', (q) =>

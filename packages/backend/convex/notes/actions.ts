@@ -6,6 +6,8 @@ import { authComponent } from '../auth'
 import { notesApiUrl, notesAppUrl, secret, sha256, transferredValidator } from './model'
 import { calendarStart } from './calendar'
 import type { ActionCtx } from '../_generated/server'
+import type { NoteTasks } from '../planner/model'
+import type { Priority } from '../planner/validators'
 
 /**
  * Approves Notes' request to connect: To-do issues a one-time code and sends
@@ -214,11 +216,15 @@ export const syncNoteCalendar = action({
     const body = (await callNotes(ctx, user._id, '/todo/calendar', {
       from: calendarStart(),
       to: '9999-12-31',
-    })) as { tasks?: Array<Partial<Infer<typeof noteTaskValidator>>> } | null
+    })) as {
+      tasks?: Array<Partial<Infer<typeof noteTaskValidator>>>
+      listTasks?: Array<Record<string, unknown>>
+    } | null
     if (!body?.tasks) return null
     await ctx.runMutation(internal.notes.calendar.storeNoteCalendar, {
       owner: user._id,
       tasks: noteCalendarTasks(body.tasks),
+      ...(body.listTasks ? { listTasks: noteListTasks(body.listTasks) } : {}),
       takenAt,
     })
     return null
@@ -236,3 +242,82 @@ export function noteCalendarTasks(tasks: Array<Partial<Infer<typeof noteTaskVali
     dueTime: String(task.dueTime ?? ''),
   }))
 }
+
+const PRIORITIES: Array<Priority> = ['none', 'low', 'medium', 'high']
+
+/** Notes' list tasks field by field, for the same reason. */
+export function noteListTasks(tasks: Array<Record<string, unknown>>) {
+  return tasks.slice(0, 500).map((task) => ({
+    noteId: String(task.noteId ?? ''),
+    noteTitle: String(task.noteTitle ?? ''),
+    listId: String(task.listId ?? ''),
+    entryId: String(task.entryId ?? ''),
+    title: String(task.title ?? ''),
+    dueDate: String(task.dueDate ?? ''),
+    dueTime: String(task.dueTime ?? ''),
+    priority: PRIORITIES.find((p) => p === task.priority) ?? 'none',
+    completed: task.completed === true,
+    subtasks: typeof task.subtasks === 'number' ? task.subtasks : 0,
+  }))
+}
+
+/**
+ * Sends a brainstorming task to the list its note names, from that list's
+ * page, then marks it transferred in its note.
+ */
+export const transferNoteTask = action({
+  args: { noteId: v.string(), entryId: v.string(), timeZone: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { noteId, entryId, timeZone }) => {
+    const user = await authComponent.getAuthUser(ctx)
+    // Read now, so the todo gets the task as it is, subtasks and all.
+    let notes: Array<NoteTasks> = []
+    try {
+      const body = (await callNotes(ctx, user._id, '/todo/tasks', {})) as {
+        notes?: Array<NoteTasks>
+      } | null
+      if (!body) throw new ConvexError('Connect Notes first')
+      notes = body.notes ?? []
+    } catch (error) {
+      if (error instanceof ConvexError) throw error
+      console.error('Unable to read tasks from Notes', error)
+      throw new ConvexError('Notes could not be reached. Try again.')
+    }
+    const note = notes.find((n) => n.noteId === noteId)
+    const task = note?.tasks.find((t) => t.entryId === entryId)
+    if (!note || !task) throw new ConvexError('That task is no longer open in Notes')
+    if (!note.link) throw new ConvexError('This note no longer sends its tasks to a list')
+    const items = await ctx.runMutation(internal.notes.mutations.transfer, {
+      owner: user._id,
+      noteId,
+      listId: note.link.listId,
+      timeZone,
+      tasks: [task],
+    })
+    await ctx.scheduler.runAfter(0, internal.notes.actions.pushTransferred, {
+      owner: user._id,
+      noteId,
+      items,
+      attempt: 0,
+    })
+    return null
+  },
+})
+
+/** Ticks a brainstorming task off in its note, or reopens it. */
+export const completeNoteTask = action({
+  args: { noteId: v.string(), entryId: v.string(), completed: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await authComponent.getAuthUser(ctx)
+    try {
+      const body = await callNotes(ctx, user._id, '/todo/completed', args)
+      if (!body) throw new ConvexError('Connect Notes first')
+    } catch (error) {
+      if (error instanceof ConvexError) throw error
+      console.error('Unable to complete a Notes task', error)
+      throw new ConvexError('Notes could not update this task. Try again.')
+    }
+    return null
+  },
+})

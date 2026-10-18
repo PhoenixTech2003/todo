@@ -2,7 +2,7 @@ import { ConvexError } from 'convex/values'
 import { httpAction } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { secret, sha256 } from './model'
-import { noteCalendarTasks } from './actions'
+import { noteCalendarTasks, noteListTasks } from './actions'
 import type { ActionCtx } from '../_generated/server'
 
 /**
@@ -124,7 +124,7 @@ export const reschedule = httpAction(async (ctx, request) => {
   return json({ ok: true })
 })
 
-/** Notes' snapshot of its open brainstorming tasks, sent after each change. */
+/** Notes' snapshot of its open brainstorming tasks and its lists' tasks, sent after each change. */
 export const calendarMirror = httpAction(async (ctx, request) => {
   const owner = await ownerOf(ctx, request)
   if (!owner) return fail('Not connected', 401)
@@ -134,6 +134,9 @@ export const calendarMirror = httpAction(async (ctx, request) => {
   await ctx.runMutation(internal.notes.calendar.storeNoteCalendar, {
     owner,
     tasks: noteCalendarTasks(body.tasks as Array<Record<string, string>>),
+    ...(Array.isArray(body.listTasks)
+      ? { listTasks: noteListTasks(body.listTasks as Array<Record<string, unknown>>) }
+      : {}),
     takenAt: body.takenAt,
   })
   return json({ ok: true })

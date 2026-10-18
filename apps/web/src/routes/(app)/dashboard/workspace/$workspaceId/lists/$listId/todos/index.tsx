@@ -13,6 +13,7 @@ import { BackButton } from '@/components/app/back-button'
 import { PendingTodosSection } from '@/components/app/todos/pending-todos-section'
 import { OverdueTodosSection } from '@/components/app/todos/overdue-todos-section'
 import { CompletedTodosSection } from '@/components/app/todos/completed-todos-section'
+import { NoteTasksSection } from '@/components/app/todos/note-tasks-section'
 import { KanbanBoard } from '@/components/app/kanban-board'
 import { ViewModeTrigger } from '@/components/app/todos/view-mode'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -165,6 +166,12 @@ function RouteComponent() {
 
         {view === 'list' && (
           <div className="space-y-2">
+            <NoteTasksSection
+              listId={listId}
+              searchTerm={searchTerm}
+              priority={priority}
+              status={status}
+            />
             {(!status || status === 'all' || status === 'pending') && (
               <PendingTodosSection
                 listId={listId as Id<'lists'>}

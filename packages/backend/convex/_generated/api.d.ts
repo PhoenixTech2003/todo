@@ -15,6 +15,7 @@ import type * as http from "../http.js";
 import type * as notes_actions from "../notes/actions.js";
 import type * as notes_calendar from "../notes/calendar.js";
 import type * as notes_http from "../notes/http.js";
+import type * as notes_lists from "../notes/lists.js";
 import type * as notes_model from "../notes/model.js";
 import type * as notes_mutations from "../notes/mutations.js";
 import type * as notes_queries from "../notes/queries.js";
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   "notes/actions": typeof notes_actions;
   "notes/calendar": typeof notes_calendar;
   "notes/http": typeof notes_http;
+  "notes/lists": typeof notes_lists;
   "notes/model": typeof notes_model;
   "notes/mutations": typeof notes_mutations;
   "notes/queries": typeof notes_queries;

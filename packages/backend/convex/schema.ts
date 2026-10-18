@@ -6,7 +6,7 @@ import {
   habitOptionValidator,
   planStatusValidator,
 } from './planner/validators'
-import { noteCalendarTaskValidator } from './notes/validators'
+import { noteCalendarTaskValidator, noteListTaskValidator } from './notes/validators'
 import { releaseFields } from './releases/validators'
 
 const syncFields = {
@@ -216,6 +216,8 @@ export default defineSchema({
   noteCalendars: defineTable({
     createdBy: v.string(),
     tasks: v.array(noteCalendarTaskValidator),
+    /** Missing until a Notes deployment that sends them pushes a snapshot. */
+    listTasks: v.optional(v.array(noteListTaskValidator)),
     syncedAt: v.number(),
   }).index('by_createdBy', ['createdBy']),
   /** The Android app the website offers, copied from its EAS build; only the newest is kept. */

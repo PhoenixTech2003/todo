@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Inbox,
   ListChecks,
+  NotebookPen,
   Pencil,
   Repeat,
   Trash2,
@@ -27,6 +28,7 @@ import { cn, truncateText } from '@/lib/utils'
 import { GUTTER } from '@/components/app/docket'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useFromNotes } from '@/hooks/use-note-list-tasks'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -112,6 +114,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
     const [deleteTodoDialogOpen, setDeleteTodoDialogOpen] = useState(false)
     const [moveToListOpen, setMoveToListOpen] = useState(false)
     const isMobile = useIsMobile()
+    const fromNotes = useFromNotes()(todo)
     const availableLists = useLocalQuery('GetUserListsForMove', {
       searchTerm: undefined,
     })
@@ -336,9 +339,19 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                       done={todo.subTasks.done}
                     />
                   )}
-                  {todo.location && (
+                  {(todo.location || fromNotes) && (
                     <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                      <TodoLocationChip location={todo.location} />
+                      {todo.location && (
+                        <TodoLocationChip location={todo.location} />
+                      )}
+                      {fromNotes && (
+                        <span className={chipClasses}>
+                          <NotebookPen className="size-3 shrink-0" />
+                          <span className="truncate">
+                            From Notes · Transferred
+                          </span>
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

@@ -1,7 +1,7 @@
 import { Text } from '@/components/typography'
 import { isAfter, parse } from 'date-fns'
 import { router } from 'expo-router'
-import { ListChecks, Repeat } from 'lucide-react-native'
+import { ListChecks, NotebookPen, Repeat } from 'lucide-react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
@@ -19,6 +19,7 @@ import { priorityColor, useTheme } from '@/lib/theme'
 import type { Palette } from '@/lib/theme'
 import { cn } from '@/lib/cn'
 import { showToast } from '@/state/ui'
+import { useFromNotes } from './use-note-list-tasks'
 
 /** Unticking puts a todo back where its due date says it belongs. */
 export function nextStatus(todo: Todo): Todo['status'] {
@@ -78,8 +79,12 @@ export function TodoRow({
   const location = showLocation ? todo.location : undefined
   const priority = todo.priority ?? 'none'
   const accent = done ? theme.mutedForeground : priorityColor(theme, priority)
+  const fromNotes = useFromNotes()(todo)
   const hasMeta =
-    priority !== 'none' || !!location?.listId || todo.subTasks.total > 0
+    priority !== 'none' ||
+    !!location?.listId ||
+    todo.subTasks.total > 0 ||
+    fromNotes
   return (
     <TaskCard
       check={<TodoCheck todo={todo} />}
@@ -134,6 +139,14 @@ export function TodoRow({
               <TaskChip
                 label={location.listTitle ?? ''}
                 accessibilityLabel={`List: ${location.listTitle}`}
+                maxWidth={120}
+              />
+            )}
+            {fromNotes && (
+              <TaskChip
+                icon={NotebookPen}
+                label="Transferred"
+                accessibilityLabel="Transferred from Notes"
                 maxWidth={120}
               />
             )}
@@ -220,7 +233,7 @@ export function TaskCard({
   meta?: ReactNode
   /** An action at the card's end. */
   trailing?: ReactNode
-  onPress: () => void
+  onPress?: () => void
   accessibilityHint?: string
 }) {
   const theme = useTheme()

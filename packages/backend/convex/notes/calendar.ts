@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { internal } from '../_generated/api'
 import { internalMutation, query } from '../_generated/server'
 import { authComponent } from '../auth'
-import { noteCalendarTaskValidator } from './validators'
+import { noteCalendarTaskValidator, noteListTaskValidator } from './validators'
 import type { MutationCtx } from '../_generated/server'
 
 /**
@@ -44,18 +44,19 @@ export const storeNoteCalendar = internalMutation({
   args: {
     owner: v.string(),
     tasks: v.array(noteCalendarTaskValidator),
+    listTasks: v.optional(v.array(noteListTaskValidator)),
     takenAt: v.number(),
   },
   returns: v.null(),
-  handler: async (ctx, { owner, tasks, takenAt }) => {
+  handler: async (ctx, { owner, tasks, listTasks, takenAt }) => {
     const current = await ctx.db
       .query('noteCalendars')
       .withIndex('by_createdBy', (q) => q.eq('createdBy', owner))
       .unique()
     if (!current)
-      await ctx.db.insert('noteCalendars', { createdBy: owner, tasks, syncedAt: takenAt })
+      await ctx.db.insert('noteCalendars', { createdBy: owner, tasks, listTasks, syncedAt: takenAt })
     else if (current.syncedAt <= takenAt)
-      await ctx.db.patch(current._id, { tasks, syncedAt: takenAt })
+      await ctx.db.patch(current._id, { tasks, listTasks, syncedAt: takenAt })
     return null
   },
 })

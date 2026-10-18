@@ -6,6 +6,7 @@ import {
   useTodoFilters,
 } from '@/components/todos/filters'
 import { TodoSections } from '@/components/todos/todo-sections'
+import { NoteTasksSection } from '@/components/todos/note-tasks-section'
 import { EmptyState, IconButton, Screen } from '@/components/ui'
 import { useLocalQuery } from '@/state/hooks'
 
@@ -51,6 +52,7 @@ export default function ListTodos() {
         />
       }
     >
+      <NoteTasksSection listId={listId} {...args} status={status} />
       <TodoSections
         resetKey={args}
         overdue={overdue}

@@ -1,0 +1,177 @@
+import { CheckIcon, ListChecks, NotebookPen, SendHorizontal } from 'lucide-react'
+import { toast } from 'sonner'
+import { Docket, DocketHeader, DocketRow, GUTTER } from '../docket'
+import { PRIORITY_SPINE } from './entry-fields'
+import type { NoteListTask } from '@/hooks/use-note-list-tasks'
+import { useNoteListTasks } from '@/hooks/use-note-list-tasks'
+import { cn } from '@/lib/utils'
+import { gutterInk, gutterTime } from '@/lib/todo-time'
+import { Button } from '@/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+
+interface NoteTasksSectionProps {
+  listId: string
+  searchTerm?: string
+  priority?: string
+  status?: string
+}
+
+const errorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error && 'data' in error && typeof error.data === 'string'
+    ? error.data
+    : fallback
+
+/**
+ * Brainstorming tasks whose note sends them to this list, still in Notes.
+ * Each can be ticked off in its note or transferred here as a todo.
+ */
+export function NoteTasksSection({
+  listId,
+  searchTerm,
+  priority,
+  status,
+}: NoteTasksSectionProps) {
+  const { tasks, toggle, transfer } = useNoteListTasks(listId)
+  const term = searchTerm?.trim().toLowerCase()
+  const shown = tasks
+    .filter(
+      (task) =>
+        (!term || task.title.toLowerCase().includes(term)) &&
+        (!priority || priority === 'all' || task.priority === priority) &&
+        (status === 'pending'
+          ? !task.completed
+          : status === 'completed'
+            ? task.completed
+            : status !== 'overdue'),
+    )
+    // Open tasks first, the way the sections below run.
+    .sort((a, b) => Number(a.completed) - Number(b.completed))
+
+  if (!shown.length) return null
+
+  const handleToggle = (task: NoteListTask) =>
+    toggle(task).catch((error: unknown) =>
+      toast.error(errorMessage(error, 'Notes could not update this task.')),
+    )
+  const handleTransfer = (task: NoteListTask) =>
+    toast.promise(transfer(task), {
+      loading: 'Transferring from Notes…',
+      success: `"${task.title}" transferred to this list`,
+      error: (error: unknown) =>
+        errorMessage(error, 'This task could not be transferred.'),
+    })
+
+  return (
+    <Docket className="mb-4">
+      <DocketHeader label="From Notes" count={shown.length} />
+      {shown.map((task) => (
+        <NoteTaskRow
+          key={`${task.noteId}:${task.entryId}`}
+          task={task}
+          onToggle={handleToggle}
+          onTransfer={handleTransfer}
+        />
+      ))}
+    </Docket>
+  )
+}
+
+function NoteTaskRow({
+  task,
+  onToggle,
+  onTransfer,
+}: {
+  task: NoteListTask
+  onToggle: (task: NoteListTask) => void
+  onTransfer: (task: NoteListTask) => void
+}) {
+  const due = gutterTime(task.dueDate, task.dueTime)
+  return (
+    <DocketRow
+      style={{ '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties}
+      className={cn('spine bg-card', task.completed && 'spine-drained')}
+    >
+      <button
+        type="button"
+        onClick={() => onToggle(task)}
+        className={cn(
+          'mt-px relative flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border',
+          'transition-[background-color,border-color] duration-[var(--dur-2)] ease-[var(--ease-out)] active:scale-95',
+          task.completed
+            ? 'border-primary bg-primary'
+            : 'border-hairline-strong bg-surface-sunken shadow-inset-well hover:border-primary/70 hover:bg-primary/5',
+        )}
+        aria-pressed={task.completed}
+        aria-label={`Mark ${task.title} ${task.completed ? 'not done' : 'done'} in Notes`}
+      >
+        {task.completed && (
+          <CheckIcon className="h-3 w-3 text-primary-foreground stroke-[3.5px]" />
+        )}
+      </button>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h3
+          className={cn(
+            'text-sm leading-snug font-medium',
+            task.completed &&
+              'text-muted-foreground line-through decoration-muted-foreground/50',
+          )}
+        >
+          {task.title}
+        </h3>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[10px] text-muted-foreground">
+          <span className="flex items-center gap-1.5 rounded-sm border border-hairline bg-surface-sunken px-1.5 py-0.5">
+            <NotebookPen className="size-3 shrink-0" aria-hidden />
+            Not transferred
+          </span>
+          <span
+            className="min-w-0 truncate"
+            title={`Notes / ${task.noteTitle || 'Untitled'}`}
+          >
+            Notes / {task.noteTitle || 'Untitled'}
+          </span>
+          {task.subtasks > 0 && (
+            <span className="flex items-center gap-1">
+              <ListChecks className="size-3" aria-hidden />
+              {task.subtasks}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {!task.completed && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onTransfer(task)}
+              className="-my-1 text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
+              aria-label={`Transfer ${task.title} to this list`}
+            >
+              <SendHorizontal className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left">Transfer to this list</TooltipContent>
+        </Tooltip>
+      )}
+
+      <span
+        data-numeric
+        title={due.long}
+        className={cn(
+          'mt-0.5 font-mono text-[11px] leading-5 font-semibold',
+          GUTTER,
+          task.completed ? 'text-muted-foreground/40' : gutterInk[due.tone],
+        )}
+      >
+        {due.short}
+      </span>
+    </DocketRow>
+  )
+}
