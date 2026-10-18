@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import type { Plan } from './plan-blocks'
 import { useLocalQuery } from '@/state/hooks'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,19 +19,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
-/** Brainstorming notes in the plan that have no To-do list yet. */
-export function unlinkedNotes(plan: Plan) {
-  const picked = new Set([...plan.deep, ...plan.important])
-  const notes = new Map<string, string>()
-  for (const c of plan.candidates)
-    if (picked.has(c.key) && c.key.startsWith('note:') && c.note && !c.note.listId)
-      notes.set(c.note.noteId, c.note.noteTitle)
-  return [...notes].map(([noteId, title]) => ({ noteId, title }))
-}
 
 /**
- * Asks where each unlinked note's tasks should go before accepting. The
- * choice is saved on the note, so it is asked once per note.
+ * Asks where each unlinked note's tasks should go before accepting, or
+ * before adding them to an accepted plan. The choice is saved on the note,
+ * so it is asked once per note.
  */
 export function AcceptDialog({
   open,
@@ -40,12 +31,16 @@ export function AcceptDialog({
   notes,
   accepting,
   onAccept,
+  confirm = 'Accept plan',
+  confirming = 'Accepting…',
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   notes: Array<{ noteId: string; title: string }>
   accepting: boolean
   onAccept: (lists: Array<{ noteId: string; listId: string }>) => void
+  confirm?: string
+  confirming?: string
 }) {
   const lists = useLocalQuery('GetUserListsForMove', { searchTerm: undefined })
   const [chosen, setChosen] = useState<Record<string, string>>({})
@@ -114,7 +109,7 @@ export function AcceptDialog({
               )
             }
           >
-            {accepting ? 'Accepting…' : 'Accept plan'}
+            {accepting ? confirming : confirm}
           </Button>
         </DialogFooter>
       </DialogContent>

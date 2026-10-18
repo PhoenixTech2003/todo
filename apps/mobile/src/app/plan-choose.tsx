@@ -1,15 +1,23 @@
 import { Text } from '@/components/typography'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Pressable, View } from 'react-native'
-import { useMutation } from 'convex/react'
+import { useEffect, useRef, useState } from 'react'
+import { useAction, useMutation } from 'convex/react'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { NotebookPen } from 'lucide-react-native'
 import { api } from '@todo/backend/convex/_generated/api'
-import { options, reason, replaceAt } from '@todo/backend/convex/planner/edit'
+import {
+  fromNotes,
+  options,
+  reason,
+  replaceAt,
+  unlinkedNotes,
+} from '@todo/backend/convex/planner/edit'
 import type { Slot } from '@todo/backend/convex/planner/rank'
 import { errorText, usePlan } from '@/components/plan/use-plan'
 import { Caption, SearchBar, SheetBody, SheetTitle } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
+import { planLists$ } from '@/state/plan'
 import { showToast } from '@/state/ui'
 
 /** The best pick for a slot of a plan, then every other task or habit it can take. */
@@ -21,11 +29,54 @@ export default function PlanChoose() {
   }>()
   const { overview, today } = usePlan()
   const updateSlots = useMutation(api.planner.mutations.updateSlots)
+  const updateAccepted = useAction(api.planner.actions.updateAccepted)
   const theme = useTheme()
   const search$ = useObservable('')
   const search = useValue(search$).trim().toLowerCase()
+  const [busy, setBusy] = useState(false)
+  /** Stops waiting for a note's list to be chosen in the list picker. */
+  const waiting = useRef<() => void>(undefined)
+  useEffect(() => () => waiting.current?.(), [])
   const plan = params.date === today ? overview?.today : overview?.tomorrow
   const rest = params.slot === 'rest'
+
+  // Notes' tasks picked for an accepted plan move into To-do as they join it.
+  function pick(key: string) {
+    if (!plan || plan.status === 'denied' || busy) return
+    const slots = replaceAt(plan, params.slot, Number(params.index), key)
+    const lists = planLists$.peek()
+    const unlinked = unlinkedNotes(plan, [key])
+    const missing = unlinked.find((note) => !lists[note.noteId])
+    if (plan.status === 'accepted' && fromNotes(key) && missing) {
+      // Carry on with the pick once the picker has a list for the note.
+      waiting.current?.()
+      waiting.current = planLists$[missing.noteId].onChange(({ value }) => {
+        if (!value) return
+        waiting.current?.()
+        pick(key)
+      })
+      router.push({ pathname: '/plan-list', params: missing })
+      return
+    }
+    setBusy(true)
+    void (
+      plan.status === 'accepted' && fromNotes(key)
+        ? updateAccepted({
+            planId: plan._id,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            ...slots,
+            lists: unlinked.map((note) => ({
+              noteId: note.noteId,
+              listId: lists[note.noteId],
+            })),
+          })
+        : updateSlots({ planId: plan._id, ...slots })
+    )
+      .then(() => router.back())
+      .catch((error: unknown) => showToast(errorText(error), 'error'))
+      .finally(() => setBusy(false))
+  }
+
   if (!plan || plan.status === 'denied') return <SheetBody>{null}</SheetBody>
   const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
   const habits = new Map(plan.habits.map((h) => [h.id, h]))
@@ -37,14 +88,6 @@ export default function PlanChoose() {
   const [best, ...ranked] = options(plan, params.slot)
   const others = ranked.filter(matches)
 
-  const pick = (key: string) =>
-    updateSlots({
-      planId: plan._id,
-      ...replaceAt(plan, params.slot, Number(params.index), key),
-    })
-      .then(() => router.back())
-      .catch((error: unknown) => showToast(errorText(error), 'error'))
-
   const item = (key: string) => {
     const candidate = byKey.get(key)
     const habit = habits.get(key)
@@ -52,7 +95,8 @@ export default function PlanChoose() {
       <Pressable
         key={key}
         accessibilityRole="button"
-        onPress={() => void pick(key)}
+        disabled={busy}
+        onPress={() => pick(key)}
         className="min-h-16 gap-1 rounded-2xl border border-hairline bg-card px-5 py-4 active:bg-muted"
       >
         <Text className="text-[15px] font-sans-semibold text-foreground">
@@ -76,16 +120,19 @@ export default function PlanChoose() {
   }
 
   return (
-    <SheetBody>
+    // The search stays in view while the list scrolls under it.
+    <SheetBody stickyHeaderIndices={[1]}>
       <SheetTitle
         eyebrow={params.date === today ? 'Today' : 'Tomorrow'}
         title={rest ? 'Choose a habit' : 'Choose a task'}
         subtitle="The best pick first, then everything else in ranked order."
       />
-      <SearchBar
-        value$={search$}
-        placeholder={rest ? 'Find a habit' : 'Find a task'}
-      />
+      <View className="-mx-6 bg-card px-6 py-2">
+        <SearchBar
+          value$={search$}
+          placeholder={rest ? 'Find a habit' : 'Find a task'}
+        />
+      </View>
       {best && matches(best) && (
         <View className="gap-2">
           <Caption className="uppercase tracking-widest">Best pick</Caption>

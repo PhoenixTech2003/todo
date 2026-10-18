@@ -228,6 +228,72 @@ describe('3-3-3 drafts', () => {
     expect(todos.find((r) => `todo:${r.clientId}` === spare)?.dueDate).toBe('2026-10-17')
   })
 
+  it('lets an accepted plan take a task from Notes into To-do', async () => {
+    const { t, user, write } = setup()
+    await seedList(write)
+    await write('todos', 'todo-aaa', {
+      title: 'Ship the release',
+      priority: 'high',
+      status: 'pending',
+      listId: 'list-0001',
+    })
+    const task = entry('t1', { title: 'Call the bank', priority: 'low' })
+    const otherTask = entry('t2', { title: 'Book a flight', priority: 'low' })
+    await t.mutation(internal.planner.mutations.saveDraft, {
+      owner: 'owner',
+      date: '2026-10-17',
+      notify: false,
+      notes: [{ noteId: 'note-1', noteTitle: 'Ideas', createdAt: 1, tasks: [task, otherTask] }],
+    })
+    const overview = () =>
+      user.query(api.planner.queries.overview, {
+        today: '2026-10-17',
+        tomorrow: '2026-10-18',
+      })
+    const draft = (await overview())!.today!
+    await t.mutation(internal.planner.mutations.commitAccept, {
+      owner: 'owner',
+      planId: draft._id,
+      timeZone: 'Africa/Blantyre',
+      notes: [],
+    })
+    // An accepted plan's own slot update still takes To-do's tasks only.
+    await expect(
+      user.mutation(api.planner.mutations.updateSlots, {
+        planId: draft._id,
+        deep: ['todo:todo-aaa'],
+        important: ['note:note-1:t1'],
+        rest: [],
+      }),
+    ).rejects.toThrow()
+    await t.mutation(internal.planner.mutations.commitAccept, {
+      owner: 'owner',
+      planId: draft._id,
+      timeZone: 'Africa/Blantyre',
+      slots: { deep: ['todo:todo-aaa'], important: ['note:note-1:t1'], rest: [] },
+      notes: [{ noteId: 'note-1', listId: 'list-0001', chosen: true, tasks: [task] }],
+    })
+    const plan = (await overview())!.today!
+    expect(plan).toMatchObject({ status: 'accepted', important: ['todo:notes:t1'] })
+    // The note's other task knows its list now.
+    expect(plan.candidates.find((c) => c.key === 'note:note-1:t2')?.note?.listId).toBe(
+      'list-0001',
+    )
+    const todos = await t.run((ctx) => ctx.db.query('todos').collect())
+    expect(todos.find((r) => r.clientId === 'notes:t1')?.dueDate).toBe('2026-10-17')
+
+    // A task that has left Notes since can't join.
+    await expect(
+      t.mutation(internal.planner.mutations.commitAccept, {
+        owner: 'owner',
+        planId: draft._id,
+        timeZone: 'Africa/Blantyre',
+        slots: { deep: ['todo:todo-aaa'], important: ['note:note-1:t2'], rest: [] },
+        notes: [],
+      }),
+    ).rejects.toThrow('no longer in Notes')
+  })
+
   it('keeps at most three focus habits', async () => {
     const { t, write } = setup()
     for (const id of ['habit-a1', 'habit-b2', 'habit-c3', 'habit-d4'])

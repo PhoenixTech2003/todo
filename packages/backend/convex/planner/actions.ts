@@ -3,6 +3,7 @@ import { action, internalAction } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
 import { callNotes } from '../notes/actions'
+import type { FunctionArgs } from 'convex/server'
 import type { ActionCtx } from '../_generated/server'
 import type { NoteTasks } from './model'
 
@@ -58,12 +59,51 @@ export const planTomorrow = action({
   },
 })
 
+/**
+ * The brainstorming tasks among `keys`, read again from Notes so edits made
+ * since the draft go across, with the list each one goes to.
+ */
+async function noteTransfers(
+  ctx: ActionCtx,
+  owner: string,
+  keys: Array<string>,
+  lists: Array<{ noteId: string; listId: string }>,
+): Promise<CommitArgs['notes']> {
+  const picked = new Set(keys.filter((key) => key.startsWith('note:')))
+  const chosen = new Map(lists.map((l) => [l.noteId, l.listId]))
+  const notes: CommitArgs['notes'] = []
+  if (!picked.size) return notes
+  for (const note of await noteTasks(ctx, owner)) {
+    const tasks = note.tasks.filter((t) => picked.has(`note:${note.noteId}:${t.entryId}`))
+    if (!tasks.length) continue
+    const listId = note.link?.listId ?? chosen.get(note.noteId)
+    if (!listId)
+      throw new ConvexError(`Choose a To-do list for “${note.noteTitle || 'Untitled'}”`)
+    notes.push({ noteId: note.noteId, listId, chosen: !note.link, tasks })
+  }
+  return notes
+}
+
+type CommitArgs = FunctionArgs<typeof internal.planner.mutations.commitAccept>
+
+async function commit(ctx: ActionCtx, args: CommitArgs) {
+  const results = await ctx.runMutation(internal.planner.mutations.commitAccept, args)
+  for (const result of results)
+    await ctx.scheduler.runAfter(0, internal.notes.actions.pushTransferred, {
+      owner: args.owner,
+      ...result,
+      attempt: 0,
+    })
+}
+
+const listsValidator = v.array(v.object({ noteId: v.string(), listId: v.string() }))
+
 export const accept = action({
   args: {
     planId: v.id('plans'),
     timeZone: v.string(),
     /** Lists chosen for brainstorming notes that had none. */
-    lists: v.array(v.object({ noteId: v.string(), listId: v.string() })),
+    lists: listsValidator,
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -73,38 +113,49 @@ export const accept = action({
       planId: args.planId,
     })
     if (!plan) throw new ConvexError('Plan not found')
-    const picked = new Set(
-      [...plan.deep, ...plan.important].filter((key) => key.startsWith('note:')),
-    )
-    const chosen = new Map(args.lists.map((l) => [l.noteId, l.listId]))
-    const notes = []
-    if (picked.size) {
-      // Read the tasks again so edits made since the draft go across.
-      for (const note of await noteTasks(ctx, user._id)) {
-        const tasks = note.tasks.filter((t) =>
-          picked.has(`note:${note.noteId}:${t.entryId}`),
-        )
-        if (!tasks.length) continue
-        const listId = note.link?.listId ?? chosen.get(note.noteId)
-        if (!listId)
-          throw new ConvexError(
-            `Choose a To-do list for “${note.noteTitle || 'Untitled'}”`,
-          )
-        notes.push({ noteId: note.noteId, listId, chosen: !note.link, tasks })
-      }
-    }
-    const results = await ctx.runMutation(internal.planner.mutations.commitAccept, {
+    await commit(ctx, {
       owner: user._id,
       planId: args.planId,
       timeZone: args.timeZone,
-      notes,
+      notes: await noteTransfers(
+        ctx,
+        user._id,
+        [...plan.deep, ...plan.important],
+        args.lists,
+      ),
     })
-    for (const result of results)
-      await ctx.scheduler.runAfter(0, internal.notes.actions.pushTransferred, {
-        owner: user._id,
-        ...result,
-        attempt: 0,
-      })
+    return null
+  },
+})
+
+/**
+ * Saves new slots for an accepted plan that take tasks from Notes: they move
+ * into To-do now, as accepting would have moved them.
+ */
+export const updateAccepted = action({
+  args: {
+    planId: v.id('plans'),
+    timeZone: v.string(),
+    deep: v.array(v.string()),
+    important: v.array(v.string()),
+    rest: v.array(v.string()),
+    lists: listsValidator,
+  },
+  returns: v.null(),
+  handler: async (ctx, { planId, timeZone, lists, ...slots }) => {
+    const user = await authComponent.getAuthUser(ctx)
+    await commit(ctx, {
+      owner: user._id,
+      planId,
+      timeZone,
+      slots,
+      notes: await noteTransfers(
+        ctx,
+        user._id,
+        [...slots.deep, ...slots.important],
+        lists,
+      ),
+    })
     return null
   },
 })

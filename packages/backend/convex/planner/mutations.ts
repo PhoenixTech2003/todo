@@ -198,40 +198,48 @@ async function dueOnPlanDay(
   }
 }
 
+const slotsArgs = {
+  deep: v.array(v.string()),
+  important: v.array(v.string()),
+  rest: v.array(v.string()),
+}
+type Slots = { deep: Array<string>; important: Array<string>; rest: Array<string> }
+
+/** Throws unless the slots fit the blocks with the plan's own tasks and habits. */
+function checkSlots(plan: Doc<'plans'>, slots: Slots, todosOnly: boolean) {
+  const keys = new Set(
+    plan.candidates
+      .filter((c) => !todosOnly || c.key.startsWith('todo:'))
+      .map((c) => c.key),
+  )
+  const habits = new Set(plan.habits.map((h) => h.id))
+  const tasks = [...slots.deep, ...slots.important]
+  if (
+    slots.deep.length > SLOT_SIZE.deep ||
+    slots.important.length > SLOT_SIZE.important ||
+    slots.rest.length > SLOT_SIZE.rest ||
+    new Set(tasks).size !== tasks.length ||
+    new Set(slots.rest).size !== slots.rest.length ||
+    !tasks.every((key) => keys.has(key)) ||
+    !slots.rest.every((id) => habits.has(id))
+  )
+    throw new ConvexError('That plan does not fit the 3-3-3 blocks')
+}
+
 /**
  * Swaps, picks, removals and reordering all save the slots whole. An
- * accepted plan stays editable, but only with tasks already in To-do.
+ * accepted plan stays editable here with tasks already in To-do; Notes'
+ * tasks join it through `planner.actions.updateAccepted`.
  */
 export const updateSlots = mutation({
-  args: {
-    planId: v.id('plans'),
-    deep: v.array(v.string()),
-    important: v.array(v.string()),
-    rest: v.array(v.string()),
-  },
+  args: { planId: v.id('plans'), ...slotsArgs },
   returns: v.null(),
   handler: async (ctx, { planId, ...slots }) => {
     const plan = await ownedPlan(ctx, planId)
     if (plan.status === 'denied')
       throw new ConvexError('A discarded plan can’t be changed')
     const accepted = plan.status === 'accepted'
-    const keys = new Set(
-      plan.candidates
-        .filter((c) => !accepted || c.key.startsWith('todo:'))
-        .map((c) => c.key),
-    )
-    const habits = new Set(plan.habits.map((h) => h.id))
-    const tasks = [...slots.deep, ...slots.important]
-    if (
-      slots.deep.length > SLOT_SIZE.deep ||
-      slots.important.length > SLOT_SIZE.important ||
-      slots.rest.length > SLOT_SIZE.rest ||
-      new Set(tasks).size !== tasks.length ||
-      new Set(slots.rest).size !== slots.rest.length ||
-      !tasks.every((key) => keys.has(key)) ||
-      !slots.rest.every((id) => habits.has(id))
-    )
-      throw new ConvexError('That plan does not fit the 3-3-3 blocks')
+    checkSlots(plan, slots, accepted)
     await ctx.db.patch(plan._id, slots)
     if (accepted) {
       const before = new Set([...plan.deep, ...plan.important])
@@ -239,7 +247,7 @@ export const updateSlots = mutation({
       await dueOnPlanDay(
         ctx,
         plan.createdBy,
-        tasks.filter((key) => !before.has(key)),
+        [...slots.deep, ...slots.important].filter((key) => !before.has(key)),
         plan.date,
         settings?.timeZone,
       )
@@ -270,7 +278,8 @@ const noteTransferValidator = v.object({
 /**
  * Accepts a draft: brainstorming tasks become todos in their note's list,
  * picked tasks without a due date fall due on the planned day, and the
- * plan's note keys turn into the todos they became.
+ * plan's note keys turn into the todos they became. With `slots`, saves new
+ * slots for an accepted plan the same way, so it can take Notes' tasks too.
  */
 export const commitAccept = internalMutation({
   args: {
@@ -278,6 +287,7 @@ export const commitAccept = internalMutation({
     planId: v.id('plans'),
     timeZone: v.string(),
     notes: v.array(noteTransferValidator),
+    slots: v.optional(v.object(slotsArgs)),
   },
   returns: v.array(
     v.object({
@@ -293,10 +303,14 @@ export const commitAccept = internalMutation({
       ),
     }),
   ),
-  handler: async (ctx, { owner, planId, timeZone, notes }) => {
+  handler: async (ctx, { owner, planId, timeZone, notes, slots }) => {
     const plan = await ctx.db.get(planId)
-    if (!plan || plan.createdBy !== owner || plan.status !== 'draft')
-      throw new ConvexError('Only a draft can be accepted')
+    if (!plan || plan.createdBy !== owner || plan.status !== (slots ? 'accepted' : 'draft'))
+      throw new ConvexError(
+        slots ? 'Only an accepted plan can be changed this way' : 'Only a draft can be accepted',
+      )
+    if (slots) checkSlots(plan, slots, false)
+    const next = slots ?? { deep: plan.deep, important: plan.important, rest: plan.rest }
     const renamed = new Map<string, string>()
     /** Where each note's tasks were filed, by the list ID it was sent with. */
     const places = new Map<string, string>()
@@ -334,7 +348,7 @@ export const commitAccept = internalMutation({
       })
     }
 
-    const picked = [...plan.deep, ...plan.important]
+    const picked = [...next.deep, ...next.important]
     // Sent from the note itself since the draft: the plan keeps the todo.
     for (const key of picked) {
       if (!key.startsWith('note:') || renamed.has(key)) continue
@@ -347,7 +361,16 @@ export const commitAccept = internalMutation({
       const todo = entry?.todoId ? await ctx.db.get(entry.todoId) : null
       if (todo && !todo.deleted) renamed.set(key, `todo:${todo.clientId ?? todo._id}`)
     }
-    await dueOnPlanDay(ctx, owner, picked, plan.date, timeZone)
+    if (slots && picked.some((key) => key.startsWith('note:') && !renamed.has(key)))
+      throw new ConvexError('That task is no longer in Notes')
+    const before = new Set(slots ? [...plan.deep, ...plan.important] : [])
+    await dueOnPlanDay(
+      ctx,
+      owner,
+      picked.filter((key) => !before.has(key)),
+      plan.date,
+      timeZone,
+    )
 
     // A note task that left its note since the draft was made drops out.
     const rename = (keys: Array<string>) =>
@@ -356,18 +379,17 @@ export const commitAccept = internalMutation({
       )
     await ctx.db.patch(plan._id, {
       status: 'accepted',
-      deep: rename(plan.deep),
-      important: rename(plan.important),
+      deep: rename(next.deep),
+      important: rename(next.important),
+      rest: next.rest,
       candidates: plan.candidates.map((c) => {
-        const key = renamed.get(c.key)
-        if (!key) return c
         const note = c.note && notes.find((n) => n.noteId === c.note!.noteId)
-        return {
-          ...c,
-          key,
-          todoId: key.slice(5),
-          location: note ? (places.get(note.listId) ?? c.location) : c.location,
-        }
+        if (!note) return c
+        const location = places.get(note.listId) ?? c.location
+        const key = renamed.get(c.key)
+        // The note's other tasks know its list now, so it isn't asked again.
+        if (!key) return { ...c, location, note: { ...c.note!, listId: note.listId } }
+        return { ...c, key, todoId: key.slice(5), location }
       }),
     })
     await bumpHead(ctx, owner)

@@ -23,14 +23,14 @@ export const slotsOf = (plan: Slots): Slots => ({
 
 const used = (plan: Slots) => [...plan.deep, ...plan.important, ...plan.rest]
 
+export const fromNotes = (key: string) => key.startsWith('note:')
+
 /**
- * What may fill a slot, best first; taken items are left out. An accepted
- * plan only takes tasks already in To-do: Notes' tasks move over on accept.
+ * What may fill a slot, best first; taken items are left out. Notes' tasks
+ * picked for an accepted plan go through `planner.actions.updateAccepted`.
  */
 export function options(plan: Draft, slot: Slot): Array<string> {
   const taken = new Set(used(plan))
-  if (plan.status === 'accepted')
-    for (const c of plan.candidates) if (c.key.startsWith('note:')) taken.add(c.key)
   const keys =
     slot === 'rest'
       ? // Focus habits first, then the rest in the order they were made.
@@ -50,10 +50,25 @@ export function replaceAt(plan: Slots, slot: Slot, index: number, key: string): 
   return next
 }
 
-/** Swaps an item for the next best one the plan does not use yet. */
+/**
+ * Swaps an item for the next best one the plan does not use yet. An
+ * accepted plan swaps among To-do's tasks; Notes' are picked by hand.
+ */
 export function swapAt(plan: Draft, slot: Slot, index: number): Slots | null {
-  const [next] = options(plan, slot)
+  const next = options(plan, slot).find(
+    (key) => plan.status !== 'accepted' || !fromNotes(key),
+  )
   return next ? replaceAt(plan, slot, index, next) : null
+}
+
+/** The notes among `keys` that have no To-do list yet, by ID and title. */
+export function unlinkedNotes(plan: Draft, keys: Array<string>) {
+  const wanted = new Set(keys)
+  const notes = new Map<string, string>()
+  for (const c of plan.candidates)
+    if (wanted.has(c.key) && fromNotes(c.key) && c.note && !c.note.listId)
+      notes.set(c.note.noteId, c.note.noteTitle)
+  return [...notes].map(([noteId, title]) => ({ noteId, title }))
 }
 
 export function removeAt(plan: Slots, slot: Slot, index: number): Slots {

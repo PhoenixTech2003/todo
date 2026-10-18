@@ -526,7 +526,14 @@ export function EmptyState({
 }
 
 /** Native sheets share a nested scroller and a separate area for dragging. */
-export function SheetBody({ children }: { children: ReactNode }) {
+export function SheetBody({
+  children,
+  stickyHeaderIndices,
+}: {
+  children: ReactNode
+  /** Children that stay pinned at the top as the sheet scrolls. */
+  stickyHeaderIndices?: Array<number>
+}) {
   const insets = useSafeAreaInsets()
   const theme = useTheme()
   const [viewportHeight, setViewportHeight] = useState(0)
@@ -568,6 +575,7 @@ export function SheetBody({ children }: { children: ReactNode }) {
         className="flex-1"
         style={{ marginTop: android ? 28 : 0, marginBottom: offScreen }}
         nestedScrollEnabled
+        stickyHeaderIndices={stickyHeaderIndices}
         onLayout={
           android
             ? (event) => setViewportHeight(event.nativeEvent.layout.height)

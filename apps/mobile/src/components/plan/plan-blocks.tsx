@@ -154,7 +154,7 @@ export function PlanBlocks({
         <Tool
           icon={Shuffle}
           label="Next best"
-          disabled={!options(plan, slot).length}
+          disabled={!swapAt(plan, slot, index)}
           onPress={() => change(swapAt(plan, slot, index))}
         />
         <Tool

@@ -152,7 +152,7 @@ export function PlanBlocks({
   ): Edit | undefined =>
     editable
       ? {
-          swap: options(plan, slot).length
+          swap: swapAt(plan, slot, index)
             ? () => change(swapAt(plan, slot, index))
             : undefined,
           choose: () => setChoosing({ slot, index }),

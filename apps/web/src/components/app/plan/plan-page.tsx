@@ -5,9 +5,11 @@ import { addDays, format, parseISO } from 'date-fns'
 import { toast } from 'sonner'
 import { Check, RotateCcw, Sparkles } from 'lucide-react'
 import { api } from '@todo/backend/convex/_generated/api'
-import { AcceptDialog, unlinkedNotes } from './accept-dialog'
+import { fromNotes, unlinkedNotes } from '@todo/backend/convex/planner/edit'
+import { AcceptDialog } from './accept-dialog'
 import { BLOCKS, PlanBlocks } from './plan-blocks'
 import { PlanTime } from './plan-time'
+import type { Slots } from '@todo/backend/convex/planner/edit'
 import type { Plan } from './plan-blocks'
 import { BackButton } from '@/components/app/back-button'
 import { Button } from '@/components/ui/button'
@@ -133,6 +135,53 @@ function DayTitle({
 }
 
 /** A day without an accepted plan: draft it, change it, then accept it. */
+/**
+ * Saves a plan's slots. Notes' tasks picked for an accepted plan move into
+ * To-do as they join it, after asking for the list of a note that has none.
+ */
+function useSaveSlots(plan: Plan | null) {
+  const updateSlots = useMutation(api.planner.mutations.updateSlots)
+  const updateAccepted = useAction(api.planner.actions.updateAccepted)
+  const [pending, setPending] = useState<Slots | null>(null)
+  const [saving, setSaving] = useState(false)
+  const fail = (error: unknown) => toast.error(message(error))
+  const tasksOf = (slots: Slots) => [...slots.deep, ...slots.important]
+
+  async function withNotes(slots: Slots, lists: Array<{ noteId: string; listId: string }>) {
+    if (!plan) return
+    setSaving(true)
+    try {
+      await updateAccepted({ planId: plan._id, timeZone: timeZone(), ...slots, lists })
+      setPending(null)
+    } catch (error) {
+      fail(error)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function save(slots: Slots) {
+    if (!plan) return
+    if (plan.status !== 'accepted' || !tasksOf(slots).some(fromNotes))
+      return void updateSlots({ planId: plan._id, ...slots }).catch(fail)
+    if (unlinkedNotes(plan, tasksOf(slots)).length) setPending(slots)
+    else void withNotes(slots, [])
+  }
+
+  const dialog = plan && (
+    <AcceptDialog
+      open={!!pending}
+      onOpenChange={(open) => !open && setPending(null)}
+      notes={pending ? unlinkedNotes(plan, tasksOf(pending)) : []}
+      accepting={saving}
+      onAccept={(lists) => pending && void withNotes(pending, lists)}
+      confirm="Add to plan"
+      confirming="Adding…"
+    />
+  )
+  return { save, dialog }
+}
+
 function Draft({
   label,
   date,
@@ -144,7 +193,7 @@ function Draft({
 }) {
   const day = label.toLowerCase()
   const planTomorrow = useAction(api.planner.actions.planTomorrow)
-  const updateSlots = useMutation(api.planner.mutations.updateSlots)
+  const slots = useSaveSlots(plan)
   const discard = useMutation(api.planner.mutations.discard)
   const accept = useAction(api.planner.actions.accept)
   const [drafting, setDrafting] = useState(false)
@@ -217,7 +266,7 @@ function Draft({
     )
 
   const isDraft = plan.status === 'draft'
-  const unlinked = unlinkedNotes(plan)
+  const unlinked = unlinkedNotes(plan, [...plan.deep, ...plan.important])
   return (
     <section>
       <DayTitle
@@ -235,11 +284,7 @@ function Draft({
       <PlanBlocks
         plan={plan}
         editable
-        onChange={(slots) =>
-          void updateSlots({ planId: plan._id, ...slots }).catch((error: unknown) =>
-            toast.error(message(error)),
-          )
-        }
+        onChange={slots.save}
       />
       {isDraft && (
         <div className="sticky bottom-0 z-10 -mx-4 mt-10 flex items-center justify-between gap-3 border-t border-hairline bg-background/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-4 sm:shadow-elev-3">
@@ -281,12 +326,13 @@ function Draft({
         accepting={accepting}
         onAccept={(lists) => void acceptPlan(lists)}
       />
+      {slots.dialog}
     </section>
   )
 }
 
 function Today({ plan }: { plan: Plan }) {
-  const updateSlots = useMutation(api.planner.mutations.updateSlots)
+  const slots = useSaveSlots(plan)
   const todoIds = plan.candidates
     .filter((c) => c.todoId && [...plan.deep, ...plan.important].includes(c.key))
     .map((c) => c.todoId!)
@@ -309,12 +355,9 @@ function Today({ plan }: { plan: Plan }) {
         plan={plan}
         editable
         done={done}
-        onChange={(slots) =>
-          void updateSlots({ planId: plan._id, ...slots }).catch((error: unknown) =>
-            toast.error(message(error)),
-          )
-        }
+        onChange={slots.save}
       />
+      {slots.dialog}
     </section>
   )
 }
