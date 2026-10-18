@@ -86,8 +86,8 @@ const tint = (hex: string, alpha: number) =>
 /**
  * A 3-3-3 day: a bar of nine segments to read at a glance, then each block
  * on a timeline: the first 3 hours' task, 3 important but urgent tasks and
- * 3 maintenance tasks, all on the same numbered card. Tap an entry in a
- * draft to change it.
+ * 3 maintenance tasks, all on the same numbered card. Tap an entry to
+ * change it, or long-press it on a day under way, where a tap opens the todo.
  */
 export function PlanBlocks({
   plan,
@@ -200,7 +200,7 @@ export function PlanBlocks({
       : undefined
 
   // A day under way: its entries tick off and open like the todos they are.
-  const day = done && !editable ? plan.date : undefined
+  const day = done ? plan.date : undefined
   const deep = items.deep.at(0)
   return (
     <View className="gap-8">
@@ -422,7 +422,7 @@ function EntryCard({
         : null
     write?.catch((error: Error) => showToast(error.message, 'error'))
   }
-  // On a day under way, a todo's card opens its sheet.
+  // On a day under way, a todo's card opens its sheet; a long press changes it.
   const open =
     day && todo
       ? () => router.push({ pathname: '/todo/[id]', params: { id: todo._id } })
@@ -431,10 +431,13 @@ function EntryCard({
     <Pressable
       disabled={!open}
       onPress={open}
+      onLongPress={day && todo ? onPress : undefined}
       accessibilityRole={open ? 'button' : undefined}
       accessibilityHint={
         day && todo
-          ? 'Opens the full todo details'
+          ? onPress
+            ? 'Opens the full todo details. Long-press to change this entry'
+            : 'Opens the full todo details'
           : open
             ? 'Shows ways to change this entry'
             : undefined

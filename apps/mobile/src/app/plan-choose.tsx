@@ -11,7 +11,7 @@ import { Caption, SheetBody, SheetTitle } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { showToast } from '@/state/ui'
 
-/** Every task or habit a slot of a draft can take, best first. */
+/** Every task or habit a slot of a plan can take, best first. */
 export default function PlanChoose() {
   const params = useLocalSearchParams<{ date: string; slot: Slot; index: string }>()
   const { overview, today } = usePlan()
@@ -19,7 +19,7 @@ export default function PlanChoose() {
   const theme = useTheme()
   const plan = params.date === today ? overview?.today : overview?.tomorrow
   const rest = params.slot === 'rest'
-  if (!plan || plan.status !== 'draft') return <SheetBody>{null}</SheetBody>
+  if (!plan || plan.status === 'denied') return <SheetBody>{null}</SheetBody>
   const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
   const habits = new Map(plan.habits.map((h) => [h.id, h]))
 

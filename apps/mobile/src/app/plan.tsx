@@ -283,7 +283,7 @@ function Draft({
       </View>
       <PlanBlocks
         plan={plan}
-        editable={draft}
+        editable
         onChange={(slots) =>
           void updateSlots({ planId: plan._id, ...slots }).catch(
             (error: unknown) => showToast(errorText(error), 'error'),
@@ -365,6 +365,7 @@ function Draft({
 }
 
 function Today({ plan }: { plan: Plan }) {
+  const updateSlots = useMutation(api.planner.mutations.updateSlots)
   const picked = new Set([...plan.deep, ...plan.important])
   const todoIds = plan.candidates
     .filter((c) => c.todoId && picked.has(c.key))
@@ -379,12 +380,26 @@ function Today({ plan }: { plan: Plan }) {
   const all = total > 0 && finished === total
   return (
     <View className="gap-6">
-      <Status
-        date={plan.date}
-        chip={all ? 'All done' : `${finished} of ${total} done`}
-        tone={all ? 'done' : 'muted'}
+      <View className="gap-1.5">
+        <Status
+          date={plan.date}
+          chip={all ? 'All done' : `${finished} of ${total} done`}
+          tone={all ? 'done' : 'muted'}
+        />
+        <Text className="text-[13px] text-muted-foreground">
+          Long-press a task to swap it out.
+        </Text>
+      </View>
+      <PlanBlocks
+        plan={plan}
+        editable
+        done={done}
+        onChange={(slots) =>
+          void updateSlots({ planId: plan._id, ...slots }).catch(
+            (error: unknown) => showToast(errorText(error), 'error'),
+          )
+        }
       />
-      <PlanBlocks plan={plan} editable={false} done={done} />
     </View>
   )
 }

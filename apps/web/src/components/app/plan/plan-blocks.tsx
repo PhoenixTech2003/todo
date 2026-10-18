@@ -173,7 +173,7 @@ export function PlanBlocks({
       : undefined
 
   // A day under way: its entries tick off and open like the todos they are.
-  const day = done && !editable ? plan.date : undefined
+  const day = done ? plan.date : undefined
   const deep = itemsOf('deep')
   const important = itemsOf('important')
   const rest = itemsOf('rest')

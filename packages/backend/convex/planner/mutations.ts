@@ -163,16 +163,45 @@ export const saveDraft = internalMutation({
   },
 })
 
-async function ownedDraft(ctx: MutationCtx, planId: Id<'plans'>) {
+async function ownedPlan(ctx: MutationCtx, planId: Id<'plans'>) {
   const user = await authComponent.getAuthUser(ctx)
   const plan = await ctx.db.get(planId)
   if (!plan || plan.createdBy !== user._id) throw new ConvexError('Plan not found')
+  return plan
+}
+
+async function ownedDraft(ctx: MutationCtx, planId: Id<'plans'>) {
+  const plan = await ownedPlan(ctx, planId)
   if (plan.status !== 'draft')
     throw new ConvexError('Only a draft can be changed')
   return plan
 }
 
-/** Swaps, picks, removals and reordering all save the slots whole. */
+/** Picked todos without a due date fall due on the planned day. */
+async function dueOnPlanDay(
+  ctx: MutationCtx,
+  owner: string,
+  keys: Array<string>,
+  date: string,
+  timeZone: string | undefined,
+) {
+  for (const key of keys) {
+    if (!key.startsWith('todo:')) continue
+    const todo = (await find(ctx, 'todos', owner, key.slice(5))) as Doc<'todos'> | null
+    if (!todo || todo.deleted || todo.dueDate) continue
+    await ctx.db.patch(todo._id, {
+      dueDate: date,
+      timeZone: todo.timeZone ?? timeZone,
+      updatedAt: Date.now(),
+    })
+    await scheduleTodo(ctx, todo._id)
+  }
+}
+
+/**
+ * Swaps, picks, removals and reordering all save the slots whole. An
+ * accepted plan stays editable, but only with tasks already in To-do.
+ */
 export const updateSlots = mutation({
   args: {
     planId: v.id('plans'),
@@ -182,8 +211,15 @@ export const updateSlots = mutation({
   },
   returns: v.null(),
   handler: async (ctx, { planId, ...slots }) => {
-    const plan = await ownedDraft(ctx, planId)
-    const keys = new Set(plan.candidates.map((c) => c.key))
+    const plan = await ownedPlan(ctx, planId)
+    if (plan.status === 'denied')
+      throw new ConvexError('A discarded plan can’t be changed')
+    const accepted = plan.status === 'accepted'
+    const keys = new Set(
+      plan.candidates
+        .filter((c) => !accepted || c.key.startsWith('todo:'))
+        .map((c) => c.key),
+    )
     const habits = new Set(plan.habits.map((h) => h.id))
     const tasks = [...slots.deep, ...slots.important]
     if (
@@ -197,6 +233,18 @@ export const updateSlots = mutation({
     )
       throw new ConvexError('That plan does not fit the 3-3-3 blocks')
     await ctx.db.patch(plan._id, slots)
+    if (accepted) {
+      const before = new Set([...plan.deep, ...plan.important])
+      const settings = await settingsOf(ctx, plan.createdBy)
+      await dueOnPlanDay(
+        ctx,
+        plan.createdBy,
+        tasks.filter((key) => !before.has(key)),
+        plan.date,
+        settings?.timeZone,
+      )
+      await bumpHead(ctx, plan.createdBy)
+    }
     return null
   },
 })
@@ -299,17 +347,7 @@ export const commitAccept = internalMutation({
       const todo = entry?.todoId ? await ctx.db.get(entry.todoId) : null
       if (todo && !todo.deleted) renamed.set(key, `todo:${todo.clientId ?? todo._id}`)
     }
-    for (const key of picked) {
-      if (!key.startsWith('todo:')) continue
-      const todo = (await find(ctx, 'todos', owner, key.slice(5))) as Doc<'todos'> | null
-      if (!todo || todo.deleted || todo.dueDate) continue
-      await ctx.db.patch(todo._id, {
-        dueDate: plan.date,
-        timeZone: todo.timeZone ?? timeZone,
-        updatedAt: Date.now(),
-      })
-      await scheduleTodo(ctx, todo._id)
-    }
+    await dueOnPlanDay(ctx, owner, picked, plan.date, timeZone)
 
     // A note task that left its note since the draft was made drops out.
     const rename = (keys: Array<string>) =>

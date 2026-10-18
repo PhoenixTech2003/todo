@@ -234,7 +234,7 @@ function Draft({
       )}
       <PlanBlocks
         plan={plan}
-        editable={isDraft}
+        editable
         onChange={(slots) =>
           void updateSlots({ planId: plan._id, ...slots }).catch((error: unknown) =>
             toast.error(message(error)),
@@ -286,6 +286,7 @@ function Draft({
 }
 
 function Today({ plan }: { plan: Plan }) {
+  const updateSlots = useMutation(api.planner.mutations.updateSlots)
   const todoIds = plan.candidates
     .filter((c) => c.todoId && [...plan.deep, ...plan.important].includes(c.key))
     .map((c) => c.todoId!)
@@ -304,7 +305,16 @@ function Today({ plan }: { plan: Plan }) {
         chip={finished === total && total > 0 ? 'All done' : `${finished} of ${total} done`}
         tone={finished === total && total > 0 ? 'done' : 'muted'}
       />
-      <PlanBlocks plan={plan} editable={false} done={done} />
+      <PlanBlocks
+        plan={plan}
+        editable
+        done={done}
+        onChange={(slots) =>
+          void updateSlots({ planId: plan._id, ...slots }).catch((error: unknown) =>
+            toast.error(message(error)),
+          )
+        }
+      />
     </section>
   )
 }

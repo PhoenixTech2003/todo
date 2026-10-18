@@ -1,15 +1,19 @@
 import { differenceInCalendarDays, parse } from 'date-fns'
 import { SLOT_SIZE, eligible } from './rank'
 import type { Slot } from './rank'
-import type { Candidate, HabitOption } from './validators'
+import type { Candidate, HabitOption, PlanStatus } from './validators'
 
 /**
- * Edits to a draft, shared by the web and mobile plan screens. Each returns
+ * Edits to a plan, shared by the web and mobile plan screens. Each returns
  * the whole set of slots, which `planner.mutations.updateSlots` saves.
  */
 
 export type Slots = Record<Slot, Array<string>>
-type Draft = Slots & { candidates: Array<Candidate>; habits: Array<HabitOption> }
+type Draft = Slots & {
+  status?: PlanStatus
+  candidates: Array<Candidate>
+  habits: Array<HabitOption>
+}
 
 export const slotsOf = (plan: Slots): Slots => ({
   deep: plan.deep,
@@ -19,9 +23,14 @@ export const slotsOf = (plan: Slots): Slots => ({
 
 const used = (plan: Slots) => [...plan.deep, ...plan.important, ...plan.rest]
 
-/** What may fill a slot, best first; taken items are left out. */
+/**
+ * What may fill a slot, best first; taken items are left out. An accepted
+ * plan only takes tasks already in To-do: Notes' tasks move over on accept.
+ */
 export function options(plan: Draft, slot: Slot): Array<string> {
   const taken = new Set(used(plan))
+  if (plan.status === 'accepted')
+    for (const c of plan.candidates) if (c.key.startsWith('note:')) taken.add(c.key)
   const keys =
     slot === 'rest'
       ? // Focus habits first, then the rest in the order they were made.
