@@ -231,8 +231,10 @@ export const syncNoteCalendar = action({
   },
 })
 
+const PRIORITIES: Array<Priority> = ['none', 'low', 'medium', 'high']
+
 /** Notes' tasks field by field, so a Notes deployment older or newer than this one still fits. */
-export function noteCalendarTasks(tasks: Array<Partial<Infer<typeof noteTaskValidator>>>) {
+export function noteCalendarTasks(tasks: Array<Record<string, unknown>>) {
   return tasks.slice(0, 500).map((task) => ({
     noteId: String(task.noteId ?? ''),
     noteTitle: String(task.noteTitle ?? ''),
@@ -240,10 +242,9 @@ export function noteCalendarTasks(tasks: Array<Partial<Infer<typeof noteTaskVali
     title: String(task.title ?? ''),
     dueDate: String(task.dueDate ?? ''),
     dueTime: String(task.dueTime ?? ''),
+    priority: PRIORITIES.find((p) => p === task.priority) ?? 'none',
   }))
 }
-
-const PRIORITIES: Array<Priority> = ['none', 'low', 'medium', 'high']
 
 /** Notes' list tasks field by field, for the same reason. */
 export function noteListTasks(tasks: Array<Record<string, unknown>>) {

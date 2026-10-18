@@ -168,7 +168,7 @@ describe('the mirrored Notes calendar', () => {
       .withIdentity({ subject: 'owner' })
       .query(api.notes.calendar.noteCalendar, {})
     expect(snapshot).toEqual({
-      tasks: [{ ...task('newer'), listId: '' }],
+      tasks: [{ ...task('newer'), listId: '', priority: 'none' }],
       syncedAt: 2,
     })
   })

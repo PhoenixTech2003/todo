@@ -18,7 +18,7 @@ import { useValue } from '@legendapp/state/react'
 import { TodoRow } from '@/components/todos/todo-row'
 import { Caption } from '@/components/ui'
 import { dateKey } from '@/lib/calendar-month'
-import { useTheme } from '@/lib/theme'
+import { priorityColor, useTheme } from '@/lib/theme'
 import { RowsSkeleton, useFirstSync } from '@/components/paging'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
@@ -414,15 +414,21 @@ function NoteTaskRow({
   onTransfer: () => void
 }) {
   const theme = useTheme()
+  const accent =
+    task.priority === 'none'
+      ? theme.mutedForeground
+      : priorityColor(theme, task.priority)
   return (
     <View
       className="mx-3 mb-3 flex-row items-center gap-3 rounded-2xl border px-4 py-3"
       style={{
         backgroundColor: theme.taskBackground,
         borderColor: theme.hairline,
+        borderLeftWidth: task.priority === 'none' ? undefined : 3,
+        borderLeftColor: task.priority === 'none' ? undefined : accent,
       }}
     >
-      <NotebookPen size={18} color={theme.mutedForeground} />
+      <NotebookPen size={18} color={accent} />
       <View className="min-w-0 flex-1">
         <Text
           numberOfLines={1}

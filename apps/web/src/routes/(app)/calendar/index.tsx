@@ -28,6 +28,7 @@ import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { CreateCalendarTaskDialog } from '@/components/app/calendar/create-calendar-task-dialog'
 import { BackButton } from '@/components/app/back-button'
 import { Docket, DocketEmpty } from '@/components/app/docket'
+import { PRIORITY_SPINE } from '@/components/app/todos/entry-fields'
 import { TodoCheckInput } from '@/components/app/todos/todo-check-input'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -215,6 +216,7 @@ function CalendarDay({
             <span
               key={`${task.noteId}:${task.entryId}`}
               className="block truncate text-[10px] leading-[1.4] italic text-foreground/60"
+              style={task.priority === 'none' ? undefined : { color: PRIORITY_SPINE[task.priority] }}
             >
               {task.title}
             </span>
@@ -411,9 +413,13 @@ function NoteTaskRow({
   }
 
   return (
-    <div className="spine group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4 [--spine:var(--border)]">
+    <div
+      style={{ '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties}
+      className="spine group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4"
+    >
       <NotebookPen
         className="mt-0.5 size-4 text-muted-foreground"
+        style={task.priority === 'none' ? undefined : { color: PRIORITY_SPINE[task.priority] }}
         aria-hidden
       />
 

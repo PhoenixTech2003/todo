@@ -3,6 +3,7 @@ import { internal } from '../_generated/api'
 import { internalMutation, query } from '../_generated/server'
 import { authComponent } from '../auth'
 import { entryRow } from './model'
+import { priorityValidator } from '../planner/validators'
 import { noteCalendarTaskValidator, noteListTaskValidator } from './validators'
 import type { MutationCtx } from '../_generated/server'
 
@@ -71,7 +72,9 @@ export const noteCalendar = query({
   returns: v.union(
     v.null(),
     v.object({
-      tasks: v.array(v.object({ ...noteCalendarTaskValidator.fields, listId: v.string() })),
+      tasks: v.array(
+        v.object({ ...noteCalendarTaskValidator.fields, listId: v.string(), priority: priorityValidator }),
+      ),
       syncedAt: v.number(),
     }),
   ),
@@ -84,15 +87,18 @@ export const noteCalendar = query({
       .unique()
     if (!snapshot) return null
     const lists = new Map(
-      (snapshot.listTasks ?? []).map((task) => [`${task.noteId}:${task.entryId}`, task.listId]),
+      (snapshot.listTasks ?? []).map((task) => [`${task.noteId}:${task.entryId}`, task]),
     )
     const tasks = []
     for (const task of snapshot.tasks) {
-      const listId = lists.get(`${task.noteId}:${task.entryId}`) ?? ''
+      const listTask = lists.get(`${task.noteId}:${task.entryId}`)
+      const listId = listTask?.listId ?? ''
+      // Older snapshots carry priority only on the list tasks.
+      const priority = task.priority ?? listTask?.priority ?? 'none'
       // Transferred here already, before Notes' next snapshot says so.
       const row = listId ? await entryRow(ctx, user._id, task.entryId) : null
       const todo = row?.todoId ? await ctx.db.get(row.todoId) : null
-      if (!todo || todo.deleted) tasks.push({ ...task, listId })
+      if (!todo || todo.deleted) tasks.push({ ...task, listId, priority })
     }
     return { tasks, syncedAt: snapshot.syncedAt }
   },
