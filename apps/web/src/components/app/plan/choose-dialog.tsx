@@ -14,7 +14,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 
-/** Every task or habit a slot can take, best first, to pick one by hand. */
+/** The best pick for a slot, then every other task or habit it can take. */
 export function ChooseDialog({
   open,
   onOpenChange,
@@ -35,51 +35,60 @@ export function ChooseDialog({
   onPick: (key: string) => void
 }) {
   const rest = slot === 'rest'
+  const [best, ...others] = keys
+  const item = (key: string) => {
+    if (rest) {
+      const habit = habits.get(key)
+      return habit ? (
+        <CommandItem
+          key={key}
+          value={`${habit.title} ${key}`}
+          onSelect={() => onPick(key)}
+        >
+          <span className="min-w-0 flex-1 truncate">{habit.title}</span>
+          {habit.focus && (
+            <span className="label-meta text-chart-3">In focus</span>
+          )}
+        </CommandItem>
+      ) : null
+    }
+    const candidate = candidates.get(key)
+    return candidate ? (
+      <CommandItem
+        key={key}
+        value={`${candidate.title} ${key}`}
+        onSelect={() => onPick(key)}
+        className="flex-col items-start gap-0.5"
+      >
+        <span className="w-full truncate font-medium">{candidate.title}</span>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          {reason(candidate, day)}
+          {candidate.location && <span>{candidate.location}</span>}
+          {candidate.note && (
+            <span className="inline-flex items-center gap-1">
+              <NotebookPen className="size-3!" /> Notes
+            </span>
+          )}
+        </span>
+      </CommandItem>
+    ) : null
+  }
   return (
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
       title={rest ? 'Choose a habit' : 'Choose a task'}
-      description="Listed in the order the plan ranks them."
+      description="The best pick first, then everything else in ranked order."
     >
       <CommandInput placeholder={rest ? 'Find a habit' : 'Find a task'} />
       <CommandList>
         <CommandEmpty>Nothing matches.</CommandEmpty>
-        <CommandGroup heading="Best first">
-          {keys.map((key) => {
-            if (rest) {
-              const habit = habits.get(key)
-              return habit ? (
-                <CommandItem key={key} value={`${habit.title} ${key}`} onSelect={() => onPick(key)}>
-                  <span className="min-w-0 flex-1 truncate">{habit.title}</span>
-                  {habit.focus && (
-                    <span className="label-meta text-chart-3">In focus</span>
-                  )}
-                </CommandItem>
-              ) : null
-            }
-            const candidate = candidates.get(key)
-            return candidate ? (
-              <CommandItem
-                key={key}
-                value={`${candidate.title} ${key}`}
-                onSelect={() => onPick(key)}
-                className="flex-col items-start gap-0.5"
-              >
-                <span className="w-full truncate font-medium">{candidate.title}</span>
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                  {reason(candidate, day)}
-                  {candidate.location && <span>{candidate.location}</span>}
-                  {candidate.note && (
-                    <span className="inline-flex items-center gap-1">
-                      <NotebookPen className="size-3!" /> Notes
-                    </span>
-                  )}
-                </span>
-              </CommandItem>
-            ) : null
-          })}
-        </CommandGroup>
+        {best && <CommandGroup heading="Best pick">{item(best)}</CommandGroup>}
+        {others.length > 0 && (
+          <CommandGroup heading="All available">
+            {others.map(item)}
+          </CommandGroup>
+        )}
       </CommandList>
     </CommandDialog>
   )
