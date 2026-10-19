@@ -10,6 +10,14 @@ import { nitro } from 'nitro/vite'
 import { offlineShell } from './scripts/offline'
 
 const config = defineConfig({
+  // Link previews need an absolute og:image URL; Vercel sets this at build time.
+  define: {
+    __SITE_URL__: JSON.stringify(
+      process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : 'http://localhost:3000',
+    ),
+  },
   ssr: {
     noExternal: ['@convex-dev/better-auth'],
   },

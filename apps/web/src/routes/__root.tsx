@@ -54,6 +54,20 @@ export const Route = createRootRouteWithContext<{
       {
         title: 'Todo',
       },
+      { name: 'description', content: 'Your tasks, lists and calendar.' },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:site_name', content: 'Todo' },
+      { property: 'og:title', content: 'Todo' },
+      {
+        property: 'og:description',
+        content: 'Your tasks, lists and calendar.',
+      },
+      { property: 'og:url', content: __SITE_URL__ },
+      { property: 'og:image', content: `${__SITE_URL__}/og-image.png` },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:alt', content: 'Todo' },
+      { name: 'twitter:card', content: 'summary_large_image' },
     ],
     links: [
       { rel: 'manifest', href: '/manifest.json' },
