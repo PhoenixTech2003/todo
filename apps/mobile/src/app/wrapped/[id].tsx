@@ -7,10 +7,10 @@ import { TONES, storyCards } from '@todo/backend/convex/wrapped/cards'
 import { Story } from '@/components/wrapped/story'
 import { usePreview } from '@/components/wrapped/use-wraps'
 
-/** One wrap's story. `week` and `month` are the ones in progress, so far. */
+/** One wrap's story. `week`, `month` and `year` are the ones in progress, so far. */
 export default function WrapStory() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const live = id === 'week' || id === 'month'
+  const live = id === 'week' || id === 'month' || id === 'year'
   const preview = usePreview(live ? id : 'skip')
   const saved = useQuery(api.wrapped.queries.get, live ? 'skip' : { wrapId: id })
   const wrap = live ? preview : saved

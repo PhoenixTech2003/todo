@@ -13,7 +13,7 @@ import { useReplica } from '@/state/provider'
 
 const WEEK_TONES: Array<Tone> = ['tide', 'moss', 'plum', 'ink']
 
-/** Finished weeks and months, and the ones in progress, each opening as a story. */
+/** Finished weeks, months and years, and the ones in progress, each opening as a story. */
 export function WrappedPage() {
   const store = useReplica()
   // Only the day matters: a clock that ticks every 30s would re-run the
@@ -22,6 +22,7 @@ export function WrappedPage() {
   const today = format(now, 'yyyy-MM-dd')
   const week = useQuery(api.wrapped.queries.preview, { period: 'week', today, now })
   const month = useQuery(api.wrapped.queries.preview, { period: 'month', today, now })
+  const year = useQuery(api.wrapped.queries.preview, { period: 'year', today, now })
   const wraps = useQuery(api.wrapped.queries.list, {})
   const { id } = useSearch({ from: '/(app)/wrapped/' })
   const linked = useQuery(api.wrapped.queries.get, id ? { wrapId: id } : 'skip')
@@ -40,7 +41,8 @@ export function WrappedPage() {
       </h3>
       <p className="mt-3 max-w-[56ch] text-base text-muted-foreground">
         Every Monday and on the 1st at 09:00, last week and last month are
-        wrapped up as a story of what you finished, kept up and planned.
+        wrapped up as a story of what you finished, kept up and planned. On
+        1 January, so is the whole year.
       </p>
 
       <h4 className="mt-10 mb-3 text-[15px] font-semibold">In progress</h4>
@@ -48,6 +50,7 @@ export function WrappedPage() {
         {[
           { wrap: week, tone: 'ember' as const },
           { wrap: month, tone: 'gold' as const },
+          { wrap: year, tone: 'tide' as const },
         ].map(({ wrap, tone }, i) =>
           wrap ? (
             <Tile
@@ -75,7 +78,13 @@ export function WrappedPage() {
             <Tile
               key={wrap._id}
               wrap={wrap}
-              tone={wrap.period === 'month' ? 'ember' : WEEK_TONES[i % WEEK_TONES.length]}
+              tone={
+                wrap.period === 'year'
+                  ? 'gold'
+                  : wrap.period === 'month'
+                    ? 'ember'
+                    : WEEK_TONES[i % WEEK_TONES.length]
+              }
               title={wrap.period === 'week' ? `Week of ${format(wrap.start, 'd MMM')}` : nounOf(wrap)}
               onOpen={() => setOpen({ wrap, live: false })}
             />

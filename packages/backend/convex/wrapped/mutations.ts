@@ -11,7 +11,7 @@ import type { Period } from './validators'
 
 const BATCH = 50
 
-/** Every 15 minutes: wrap up the weeks and months that ended for whoever is due. */
+/** Every 15 minutes: wrap up the weeks, months and years that ended for whoever is due. */
 export const runDue = internalMutation({
   args: {},
   returns: v.null(),
@@ -38,7 +38,7 @@ export const runDue = internalMutation({
 })
 
 /**
- * Saves the last finished week and month that have no wrap yet, and tells
+ * Saves the last finished week, month and year that have no wrap yet, and tells
  * the phone. A period with nothing in it is skipped.
  */
 export const generate = internalMutation({
@@ -48,7 +48,8 @@ export const generate = internalMutation({
     const now = Date.now()
     const today = localDay(timeZone, now)
     const fresh: Array<{ id: Id<'wraps'>; period: Period; text: string }> = []
-    for (const period of ['month', 'week'] as const) {
+    // Biggest first, so on 1 January the year leads the notification.
+    for (const period of ['year', 'month', 'week'] as const) {
       const range = lastClosed(period, today)
       const existing = await ctx.db
         .query('wraps')
@@ -67,13 +68,13 @@ export const generate = internalMutation({
       })
     }
     if (!fresh.length) return null
-    // On a Monday that is also the 1st, the month leads.
     const lead = fresh[0]
+    const names = fresh.map((f) => f.period).reverse()
     await ctx.scheduler.runAfter(0, internal.notifications.push.send, {
       owner,
       title:
         fresh.length > 1
-          ? 'Your week and month are wrapped'
+          ? `Your ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} are wrapped`
           : `Your ${lead.period} is wrapped`,
       body: lead.text,
       categoryId: 'wrap',

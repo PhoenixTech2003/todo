@@ -59,7 +59,8 @@ export async function statsFor(
     .withIndex('by_createdBy_and_date', (q) =>
       q.eq('createdBy', owner).gte('date', range.start).lte('date', range.end),
     )
-    .take(62)
+    // A year's worth of days.
+    .take(366)
   const noteEntries = await ctx.db
     .query('noteEntries')
     .withIndex('by_createdBy_and_entryId', (q) => q.eq('createdBy', owner))

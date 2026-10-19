@@ -5,6 +5,7 @@ import schema from '../schema'
 import { statsFor, timeZoneOf } from './model'
 import { periodOf } from './period'
 import { periodValidator, statsValidator } from './validators'
+import type { Period } from './validators'
 
 const wrapValidator = schema.tables.wraps.validator.extend({
   _id: v.id('wraps'),
@@ -12,14 +13,14 @@ const wrapValidator = schema.tables.wraps.validator.extend({
 })
 const RECENT = 12
 
-/** The latest finished weeks and months, newest first. */
+/** The latest finished weeks, months and years, newest first. */
 export const list = query({
   args: {},
   returns: v.array(wrapValidator),
   handler: async (ctx) => {
     const user = await authComponent.safeGetAuthUser(ctx)
     if (!user) return []
-    const recent = (period: 'week' | 'month') =>
+    const recent = (period: Period) =>
       ctx.db
         .query('wraps')
         .withIndex('by_createdBy_and_period_and_start', (q) =>
@@ -27,8 +28,14 @@ export const list = query({
         )
         .order('desc')
         .take(RECENT)
-    const wraps = [...(await recent('week')), ...(await recent('month'))]
-    return wraps.sort((a, b) => b.end.localeCompare(a.end) || a.period.localeCompare(b.period))
+    const wraps = [
+      ...(await recent('week')),
+      ...(await recent('month')),
+      ...(await recent('year')),
+    ]
+    // On a shared last day, the longer period comes first.
+    const order: Record<Period, number> = { year: 0, month: 1, week: 2 }
+    return wraps.sort((a, b) => b.end.localeCompare(a.end) || order[a.period] - order[b.period])
   },
 })
 

@@ -9,22 +9,24 @@ import { Text } from '@/components/typography'
 import { Caption, Screen } from '@/components/ui'
 import { Skeleton } from '@/components/paging'
 import { usePreview } from '@/components/wrapped/use-wraps'
+import { cn } from '@/lib/cn'
 
 const WEEK_TONES: Array<Tone> = ['tide', 'moss', 'plum', 'ink']
 
-/** Finished weeks and months, and the ones in progress, each opening as a story. */
+/** Finished weeks, months and years, and the ones in progress, each opening as a story. */
 export default function Wrapped() {
   const week = usePreview('week')
   const month = usePreview('month')
+  const year = usePreview('year')
   const wraps = useQuery(api.wrapped.queries.list, {})
   const open = (id: string) => router.push({ pathname: '/wrapped/[id]', params: { id } })
 
   return (
-    <Screen back title="Wrapped" subtitle="How your weeks and months went">
+    <Screen back title="Wrapped" subtitle="How your weeks, months and years went">
       <View className="gap-8">
         <View className="gap-3">
           <Text className="text-[15px] font-sans-semibold text-foreground">In progress</Text>
-          <View className="flex-row gap-3">
+          <View className="flex-row flex-wrap gap-3">
             {week ? (
               <Tile wrap={week} tone="ember" title="This week so far" onPress={() => open('week')} />
             ) : (
@@ -39,6 +41,16 @@ export default function Wrapped() {
               />
             ) : (
               <TileSkeleton />
+            )}
+            {/* The year takes its own row, so it is wide rather than tall. */}
+            {year && (
+              <Tile
+                wrap={year}
+                tone="tide"
+                title={`${nounOf(year)} so far`}
+                wide
+                onPress={() => open('year')}
+              />
             )}
           </View>
         </View>
@@ -55,7 +67,13 @@ export default function Wrapped() {
                 <Tile
                   key={wrap._id}
                   wrap={wrap}
-                  tone={wrap.period === 'month' ? 'ember' : WEEK_TONES[i % WEEK_TONES.length]}
+                  tone={
+                    wrap.period === 'year'
+                      ? 'gold'
+                      : wrap.period === 'month'
+                        ? 'ember'
+                        : WEEK_TONES[i % WEEK_TONES.length]
+                  }
                   title={
                     wrap.period === 'week'
                       ? `Week of ${format(parseISO(wrap.start), 'd MMM')}`
@@ -81,11 +99,13 @@ function Tile({
   wrap,
   tone,
   title,
+  wide,
   onPress,
 }: {
   wrap: WrapLike
   tone: Tone
   title: string
+  wide?: boolean
   onPress: () => void
 }) {
   const { background, foreground } = TONES[tone]
@@ -96,7 +116,10 @@ function Tile({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${rangeLabel(wrap)}`}
       onPress={onPress}
-      className="aspect-[4/5] justify-between rounded-[24px] p-4 active:opacity-85"
+      className={cn(
+        'justify-between rounded-[24px] p-4 active:opacity-85',
+        wide ? 'aspect-[2/1]' : 'aspect-[4/5]',
+      )}
       style={{ backgroundColor: background, flexBasis: '47%', flexGrow: 1 }}
     >
       <View className="gap-0.5">

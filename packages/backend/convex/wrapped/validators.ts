@@ -1,7 +1,11 @@
 import { v } from 'convex/values'
 import type { Infer } from 'convex/values'
 
-export const periodValidator = v.union(v.literal('week'), v.literal('month'))
+export const periodValidator = v.union(
+  v.literal('week'),
+  v.literal('month'),
+  v.literal('year'),
+)
 
 export const habitCategoryValidator = v.union(
   v.literal('health'),

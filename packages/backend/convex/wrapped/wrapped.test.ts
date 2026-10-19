@@ -52,6 +52,13 @@ describe('periods', () => {
     expect(lastClosed('month', '2026-10-19')).toEqual({ start: '2026-09-01', end: '2026-09-30' })
   })
 
+  it('runs years from 1 January and wraps the last one on the 1st', () => {
+    expect(periodOf('year', '2026-10-15')).toEqual({ start: '2026-01-01', end: '2026-12-31' })
+    expect(lastClosed('year', '2027-01-01')).toEqual({ start: '2026-01-01', end: '2026-12-31' })
+    const newYearsEve = new Date('2026-12-31T08:00:00Z').getTime()
+    expect(nextWrapAt(ZONE, '2026-12-31', newYearsEve)).toBe(new Date('2027-01-01T07:00:00Z').getTime())
+  })
+
   it('wraps next on a Monday or the 1st at 09:00 local', () => {
     const now = new Date('2026-10-19T08:00:00Z').getTime() // Monday, 10:00 local
     // Past Monday's 09:00, so the 26th; but the 1st of November comes later.
@@ -171,6 +178,24 @@ describe('wraps', () => {
     expect(teaser(wrap.stats)).toBe(
       'You finished 2 tasks, checked in 4 times and kept a 3-day streak. Tap to unwrap it.',
     )
+  })
+
+  it('wraps the year on 1 January and leaves its quiet month and week out', async () => {
+    vi.useFakeTimers()
+    const { user, t, write } = setup()
+    await seedWeek(write)
+    at('2027-01-01T07:30:00Z')
+    await t.mutation(internal.wrapped.mutations.generate, { owner: 'owner', timeZone: ZONE })
+    const wraps = await user.query(api.wrapped.queries.list, {})
+    expect(wraps.map((w) => [w.period, w.start])).toEqual([['year', '2026-01-01']])
+    expect(wraps[0].stats.tasks.completed).toBe(2)
+    expect(wraps[0].stats.habits.days).toHaveLength(365)
+    const cards = storyCards(wraps[0])
+    expect(cards[0]).toMatchObject({ title: 'Your 2026, wrapped', kicker: '2026' })
+    expect(cards.find((c) => c.id === 'heatmap')).toMatchObject({
+      kind: 'bars',
+      title: 'October was your best habit month',
+    })
   })
 
   it('previews the week in progress', async () => {

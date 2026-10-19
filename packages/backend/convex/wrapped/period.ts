@@ -4,11 +4,13 @@ import {
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
+  endOfYear,
   format,
   getDate,
   getDay,
   startOfMonth,
   startOfWeek,
+  startOfYear,
   subDays,
 } from 'date-fns'
 import { fromZonedTime } from 'date-fns-tz'
@@ -16,7 +18,7 @@ import type { Period } from './validators'
 
 const DATE = 'yyyy-MM-dd'
 const WEEK = { weekStartsOn: 1 } as const
-/** Wraps land at this local time on Mondays and on the 1st. */
+/** Wraps land at this local time on Mondays and on the 1st; 1 January brings the year's. */
 export const WRAP_TIME = '09:00'
 
 /** Plain dates at noon keep DST out of the way. */
@@ -25,12 +27,14 @@ const day = (date: Date) => format(date, DATE)
 
 export type Range = { start: string; end: string }
 
-/** The week (Monday to Sunday) or calendar month that holds `date`. */
+/** The week (Monday to Sunday), calendar month or year that holds `date`. */
 export function periodOf(period: Period, date: string): Range {
   const at = toDate(date)
-  return period === 'week'
-    ? { start: day(startOfWeek(at, WEEK)), end: day(endOfWeek(at, WEEK)) }
-    : { start: day(startOfMonth(at)), end: day(endOfMonth(at)) }
+  if (period === 'week')
+    return { start: day(startOfWeek(at, WEEK)), end: day(endOfWeek(at, WEEK)) }
+  if (period === 'month')
+    return { start: day(startOfMonth(at)), end: day(endOfMonth(at)) }
+  return { start: day(startOfYear(at)), end: day(endOfYear(at)) }
 }
 
 export function previousOf(period: Period, start: string): Range {
@@ -38,11 +42,11 @@ export function previousOf(period: Period, start: string): Range {
     period,
     period === 'week'
       ? day(subDays(toDate(start), 7))
-      : day(addMonths(toDate(start), -1)),
+      : day(addMonths(toDate(start), period === 'month' ? -1 : -12)),
   )
 }
 
-/** The last week or month that has fully ended by `today`. */
+/** The last week, month or year that has fully ended by `today`. */
 export function lastClosed(period: Period, today: string): Range {
   return periodOf(
     period,

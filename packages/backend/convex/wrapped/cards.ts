@@ -31,7 +31,13 @@ export type Card = Base &
   (
     | { kind: 'intro'; title: string; line: string }
     | { kind: 'stat'; value: string; label: string; line?: string }
-    | { kind: 'bars'; title: string; line?: string; bars: Array<Bar>; peak: number }
+    | {
+        kind: 'bars'
+        title: string
+        line?: string
+        bars: Array<Bar>
+        peak: number
+      }
     | { kind: 'split'; title: string; line?: string; parts: Array<Part> }
     | { kind: 'rank'; title: string; line?: string; rows: Array<Row> }
     | {
@@ -43,12 +49,29 @@ export type Card = Base &
         offset: number
       }
     | { kind: 'persona'; badge: string; title: string; line: string }
-    | { kind: 'summary'; title: string; rows: Array<{ label: string; value: string }> }
+    | {
+        kind: 'summary'
+        title: string
+        rows: Array<{ label: string; value: string }>
+      }
   )
 
-export type WrapLike = { period: Period; start: string; end: string; stats: WrapStats }
+export type WrapLike = {
+  period: Period
+  start: string
+  end: string
+  stats: WrapStats
+}
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const WEEKDAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+]
 const CATEGORY: Record<HabitCategory, string> = {
   health: 'health',
   fitness: 'fitness',
@@ -80,19 +103,33 @@ export function duration(minutes: number) {
   return plural(Math.round(minutes / 1440), 'day')
 }
 
-/** "13–19 Oct 2026", "28 Sep – 4 Oct 2026", or "October 2026". */
-export function rangeLabel({ period, start, end }: Pick<WrapLike, 'period' | 'start' | 'end'>) {
+/** "13–19 Oct 2026", "28 Sep – 4 Oct 2026", "October 2026" or "2026". */
+export function rangeLabel({
+  period,
+  start,
+  end,
+}: Pick<WrapLike, 'period' | 'start' | 'end'>) {
   const from = parseISO(start)
   const to = parseISO(end)
+  if (period === 'year') return format(from, 'yyyy')
   if (period === 'month') return format(from, 'MMMM yyyy')
   return from.getMonth() === to.getMonth()
     ? `${format(from, 'd')}–${format(to, 'd MMM yyyy')}`
     : `${format(from, 'd MMM')} – ${format(to, 'd MMM yyyy')}`
 }
 
-/** What the period is called in a sentence: "week", or the month's name. */
-export const nounOf = ({ period, start }: Pick<WrapLike, 'period' | 'start'>) =>
-  period === 'week' ? 'week' : format(parseISO(start), 'MMMM')
+/** What the period is called in a sentence: "week", the month's name, or the year. */
+export const nounOf = ({
+  period,
+  start,
+}: Pick<WrapLike, 'period' | 'start'>) =>
+  period === 'week'
+    ? 'week'
+    : format(parseISO(start), period === 'month' ? 'MMMM' : 'yyyy')
+
+/** "this week", "in October", "in 2026". */
+const duringOf = (wrap: Pick<WrapLike, 'period' | 'start'>) =>
+  wrap.period === 'week' ? 'this week' : `in ${nounOf(wrap)}`
 
 function versus(now: number, before: number, period: Period) {
   const last = `last ${period}`
@@ -106,7 +143,8 @@ function versus(now: number, before: number, period: Period) {
 export function teaser({ tasks, habits }: WrapStats) {
   const parts = []
   if (tasks.completed) parts.push(`finished ${plural(tasks.completed, 'task')}`)
-  if (habits.checkIns) parts.push(`checked in ${plural(habits.checkIns, 'time')}`)
+  if (habits.checkIns)
+    parts.push(`checked in ${plural(habits.checkIns, 'time')}`)
   if (habits.bestStreak && habits.bestStreak.count > 2)
     parts.push(`kept a ${habits.bestStreak.count}-day streak`)
   if (!parts.length) return 'Tap to see how it went.'
@@ -119,26 +157,55 @@ export function persona({ tasks, habits, plans }: WrapStats) {
   const kept = habits.perHabit.reduce((sum, h) => sum + h.done, 0)
   const possible = habits.perHabit.reduce((sum, h) => sum + h.possible, 0)
   if (plans.planned >= 3 && plans.doneOnDay / plans.planned >= 0.7)
-    return { badge: '🗺️', title: 'The Planner', line: 'You made a plan and then you followed it.' }
+    return {
+      badge: '🗺️',
+      title: 'The Planner',
+      line: 'You made a plan and then you followed it.',
+    }
   if (habits.checkIns >= 5 && possible && kept / possible >= 0.8)
-    return { badge: '🔁', title: 'Creature of Habit', line: 'You turned up for your habits almost every time.' }
+    return {
+      badge: '🔁',
+      title: 'Creature of Habit',
+      line: 'You turned up for your habits almost every time.',
+    }
   if (tasks.completed >= 3 && tasks.priority.high / tasks.completed >= 0.5)
-    return { badge: '🔥', title: 'The Firefighter', line: 'You went straight for what mattered most.' }
+    return {
+      badge: '🔥',
+      title: 'The Firefighter',
+      line: 'You went straight for what mattered most.',
+    }
   if (peak !== undefined && peak >= 4 && peak < 9)
-    return { badge: '🌅', title: 'The Early Bird', line: 'You got things done before most people had their coffee.' }
+    return {
+      badge: '🌅',
+      title: 'The Early Bird',
+      line: 'You got things done before most people had their coffee.',
+    }
   if (peak !== undefined && (peak >= 21 || peak < 4))
-    return { badge: '🦉', title: 'The Night Owl', line: 'You did your best work after dark.' }
+    return {
+      badge: '🦉',
+      title: 'The Night Owl',
+      line: 'You did your best work after dark.',
+    }
   if (tasks.due >= 3 && tasks.dueDone / tasks.due >= 0.8)
     return { badge: '✅', title: 'The Closer', line: 'What was due got done.' }
   if (tasks.created >= 5 && tasks.created >= tasks.completed * 2)
-    return { badge: '💡', title: 'The Idea Machine', line: 'Ideas came faster than anyone could finish them.' }
-  return { badge: '🧭', title: 'The Steady Hand', line: 'A little of everything, kept moving.' }
+    return {
+      badge: '💡',
+      title: 'The Idea Machine',
+      line: 'Ideas came faster than anyone could finish them.',
+    }
+  return {
+    badge: '🧭',
+    title: 'The Steady Hand',
+    line: 'A little of everything, kept moving.',
+  }
 }
 
 export function storyCards(wrap: WrapLike, live = false): Array<Card> {
   const { tasks, habits, plans, notes } = wrap.stats
   const { period } = wrap
   const noun = nounOf(wrap)
+  const during = duringOf(wrap)
   const range = rangeLabel(wrap)
   const cards: Array<Card> = []
   const add = (card: Card) => cards.push(card)
@@ -173,7 +240,7 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       kicker: 'Follow-through',
       value: `${pct(tasks.dueDone, tasks.due)}%`,
       label: 'of what was due got done',
-      line: `${tasks.dueDone} of ${plural(tasks.due, 'task')} due this ${noun}.`,
+      line: `${tasks.dueDone} of ${plural(tasks.due, 'task')} due ${during}.`,
     })
   if (tasks.completed) {
     const { high, medium, low, none } = tasks.priority
@@ -203,7 +270,10 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       kicker: 'Rhythm',
       title: `${WEEKDAYS[peak]} was your power day`,
       line: `${plural(tasks.byWeekday[peak], 'task')} done on ${period === 'week' ? 'that day' : `${WEEKDAYS[peak]}s`}.`,
-      bars: tasks.byWeekday.map((value, i) => ({ label: WEEKDAYS[i][0], value })),
+      bars: tasks.byWeekday.map((value, i) => ({
+        label: WEEKDAYS[i][0],
+        value,
+      })),
       peak,
     })
   }
@@ -215,7 +285,9 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       tone: 'plum',
       kicker: 'Peak hour',
       title: `You get the most done around ${hourLabel(peak)}`,
-      line: tasks.dueTime ? `Your favourite due time is ${tasks.dueTime}.` : undefined,
+      line: tasks.dueTime
+        ? `Your favourite due time is ${tasks.dueTime}.`
+        : undefined,
       bars: tasks.byHour.map((value, i) => ({
         label: i % 6 === 0 ? hourLabel(i) : '',
         value,
@@ -231,9 +303,17 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       kicker: 'Speed',
       title: `A typical task took ${duration(tasks.typicalMinutes)} from idea to done`,
       rows: [
-        { title: tasks.fastest.title, detail: `Fastest: ${duration(tasks.fastest.minutes)}` },
+        {
+          title: tasks.fastest.title,
+          detail: `Fastest: ${duration(tasks.fastest.minutes)}`,
+        },
         ...(tasks.completed > 1
-          ? [{ title: tasks.slowest.title, detail: `Slowest: ${duration(tasks.slowest.minutes)}` }]
+          ? [
+              {
+                title: tasks.slowest.title,
+                detail: `Slowest: ${duration(tasks.slowest.minutes)}`,
+              },
+            ]
           : []),
       ],
     })
@@ -265,16 +345,19 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
         : undefined,
     })
   if (tasks.lists.length) {
-    const inbox = tasks.inbox + tasks.filed
-      ? ` ${tasks.inbox} of your new tasks stayed in the Inbox and ${tasks.filed} were filed.`
-      : ''
+    const inbox =
+      tasks.inbox + tasks.filed
+        ? ` ${tasks.inbox} of your new tasks stayed in the Inbox and ${tasks.filed} were filed.`
+        : ''
     add({
       id: 'lists',
       kind: 'rank',
       tone: 'tide',
       kicker: 'Where the work was',
       title: `Most got done in ${tasks.lists[0].title}`,
-      line: `${tasks.workspace ? `${tasks.workspace.title} was your busiest workspace.` : ''}${inbox}`.trim() || undefined,
+      line:
+        `${tasks.workspace ? `${tasks.workspace.title} was your busiest workspace.` : ''}${inbox}`.trim() ||
+        undefined,
       rows: tasks.lists.map((list) => ({
         title: list.title,
         detail: `${list.count} done${list.place ? ` in ${list.place}` : ''}`,
@@ -289,7 +372,8 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       tone: 'plum',
       kicker: 'Step by step',
       value: tasks.subtasksDone.toLocaleString('en'),
-      label: tasks.subtasksDone === 1 ? 'subtask ticked off' : 'subtasks ticked off',
+      label:
+        tasks.subtasksDone === 1 ? 'subtask ticked off' : 'subtasks ticked off',
       line: tasks.mostBrokenDown
         ? `“${tasks.mostBrokenDown.title}” was split into ${plural(tasks.mostBrokenDown.count, 'step')}.`
         : undefined,
@@ -339,19 +423,43 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       label: habits.checkIns === 1 ? 'habit check-in' : 'habit check-ins',
       line: `Across ${plural(habits.active, 'habit')}, ${versus(habits.checkIns, habits.checkInsPrev, period)}.`,
     })
-    const max = Math.max(...habits.days.map((d) => d.count))
-    add({
-      id: 'heatmap',
-      kind: 'heatmap',
-      tone: 'ink',
-      kicker: 'Every day',
-      title: `You checked in on ${plural(habits.days.filter((d) => d.count).length, 'day')} of ${habits.days.length}`,
-      days: habits.days.map((d) => ({
-        ...d,
-        level: (d.count ? Math.max(1, Math.ceil((d.count / max) * 4)) : 0) as HeatDay['level'],
-      })),
-      offset: (parseISO(wrap.start).getDay() + 6) % 7,
-    })
+    const checkedDays = habits.days.filter((d) => d.count).length
+    if (period === 'year') {
+      // A year of days is too tall to read; its months tell the same story.
+      const months = Array<number>(12).fill(0)
+      for (const d of habits.days)
+        months[parseISO(d.date).getMonth()] += d.count
+      const peak = peakOf(months)
+      add({
+        id: 'heatmap',
+        kind: 'bars',
+        tone: 'ink',
+        kicker: 'Every month',
+        title: `${format(new Date(2000, peak, 1), 'MMMM')} was your best habit month`,
+        line: `You checked in on ${plural(checkedDays, 'day')} of ${habits.days.length}.`,
+        bars: months.map((value, i) => ({
+          label: format(new Date(2000, i, 1), 'MMMMM'),
+          value,
+        })),
+        peak,
+      })
+    } else {
+      const max = Math.max(...habits.days.map((d) => d.count))
+      add({
+        id: 'heatmap',
+        kind: 'heatmap',
+        tone: 'ink',
+        kicker: 'Every day',
+        title: `You checked in on ${plural(checkedDays, 'day')} of ${habits.days.length}`,
+        days: habits.days.map((d) => ({
+          ...d,
+          level: (d.count
+            ? Math.max(1, Math.ceil((d.count / max) * 4))
+            : 0) as HeatDay['level'],
+        })),
+        offset: (parseISO(wrap.start).getDay() + 6) % 7,
+      })
+    }
   }
   if (habits.perHabit.length && habits.checkIns) {
     const best = habits.perHabit[0]
@@ -393,7 +501,10 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       tone: 'gold',
       kicker: 'Habit rhythm',
       title: `${WEEKDAYS[peak]}s are your habit day`,
-      bars: habits.byWeekday.map((value, i) => ({ label: WEEKDAYS[i][0], value })),
+      bars: habits.byWeekday.map((value, i) => ({
+        label: WEEKDAYS[i][0],
+        value,
+      })),
       peak,
     })
   }
@@ -406,7 +517,7 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       kicker: 'Best streak',
       value: habits.bestStreak.count.toLocaleString('en'),
       label: 'days in a row',
-      line: `${habits.bestStreak.title} was your longest run this ${noun}.${
+      line: `${habits.bestStreak.title} was your longest run ${during}.${
         ever && ever.count > habits.bestStreak.count
           ? ` The all-time record is ${ever.count} days on ${ever.title}.`
           : ''
@@ -420,7 +531,8 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       tone: 'moss',
       kicker: 'Most improved',
       value: `+${habits.mostImproved.count}`,
-      label: habits.mostImproved.count === 1 ? 'more check-in' : 'more check-ins',
+      label:
+        habits.mostImproved.count === 1 ? 'more check-in' : 'more check-ins',
       line: `${habits.mostImproved.title} grew the most since last ${period}.`,
     })
   if (habits.focus.possible)
@@ -444,12 +556,13 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       kicker: '3-3-3',
       value: plans.accepted.toLocaleString('en'),
       label: plans.accepted === 1 ? 'day planned' : 'days planned',
-      line: [
-        plans.streak > 1 ? `A ${plans.streak}-day planning streak.` : '',
-        skipped ? `${plural(skipped, 'draft')} went unused.` : '',
-      ]
-        .filter(Boolean)
-        .join(' ') || undefined,
+      line:
+        [
+          plans.streak > 1 ? `A ${plans.streak}-day planning streak.` : '',
+          skipped ? `${plural(skipped, 'draft')} went unused.` : '',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined,
     })
   }
   if (plans.planned)
@@ -493,14 +606,26 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
 
   // ── Wrap-up ──
   const you = persona(wrap.stats)
-  add({ id: 'persona', kind: 'persona', tone: 'gold', kicker: `Your ${noun} in one word`, ...you })
+  add({
+    id: 'persona',
+    kind: 'persona',
+    tone: 'gold',
+    kicker: `Your ${noun} in one word`,
+    ...you,
+  })
   const rows = [
     { label: 'Tasks done', value: tasks.completed.toLocaleString('en') },
     { label: 'Check-ins', value: habits.checkIns.toLocaleString('en') },
   ]
-  if (habits.bestStreak) rows.push({ label: 'Best streak', value: plural(habits.bestStreak.count, 'day') })
-  if (tasks.completed >= 2) rows.push({ label: 'Power day', value: WEEKDAYS[peakOf(tasks.byWeekday)] })
-  if (plans.accepted) rows.push({ label: 'Days planned', value: String(plans.accepted) })
+  if (habits.bestStreak)
+    rows.push({
+      label: 'Best streak',
+      value: plural(habits.bestStreak.count, 'day'),
+    })
+  if (tasks.completed >= 2)
+    rows.push({ label: 'Power day', value: WEEKDAYS[peakOf(tasks.byWeekday)] })
+  if (plans.accepted)
+    rows.push({ label: 'Days planned', value: String(plans.accepted) })
   rows.push({ label: 'You were', value: you.title })
   add({
     id: 'summary',
