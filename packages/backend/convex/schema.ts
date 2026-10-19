@@ -8,6 +8,7 @@ import {
 } from './planner/validators'
 import { noteCalendarTaskValidator, noteListTaskValidator } from './notes/validators'
 import { releaseFields } from './releases/validators'
+import { habitCategoryValidator, wrapFields } from './wrapped/validators'
 
 const syncFields = {
   clientId: v.optional(v.string()),
@@ -87,6 +88,12 @@ export default defineSchema({
       v.literal('low'),
       v.literal('none'),
     ),
+    /** When it was last completed; cleared when it is reopened. */
+    completedAt: v.optional(v.number()),
+    /** When it last fell overdue. */
+    overdueAt: v.optional(v.number()),
+    /** How many times its due date was pushed later. */
+    dueMoves: v.optional(v.number()),
     createdBy: v.string(),
   })
     .index('sync_owner', ['createdBy'])
@@ -119,6 +126,8 @@ export default defineSchema({
     dueDate: v.optional(v.string()),
     dueTime: v.optional(v.string()),
     completed: v.boolean(),
+    /** When it was last ticked off; cleared when it is unticked. */
+    completedAt: v.optional(v.number()),
     /** When to send push reminders (epoch ms, ascending). Mobile devices only. */
     reminders: v.optional(v.array(v.number())),
     reminderScheduledFunctionIds: v.optional(
@@ -147,16 +156,7 @@ export default defineSchema({
     title: v.string(),
     description: v.optional(v.string()),
     frequency: v.union(v.literal('daily'), v.literal('weekly')),
-    category: v.union(
-      v.literal('health'),
-      v.literal('fitness'),
-      v.literal('learning'),
-      v.literal('mindfulness'),
-      v.literal('productivity'),
-      v.literal('social'),
-      v.literal('creative'),
-      v.literal('other'),
-    ),
+    category: habitCategoryValidator,
     /** Daily reminder time, `HH:mm` in `timeZone`. */
     reminderTime: v.optional(v.string()),
     /** Weekdays to remind on, 0 = Sunday. Empty or absent means every day. */
@@ -247,9 +247,12 @@ export default defineSchema({
     time: v.string(),
     timeZone: v.string(),
     nextRunAt: v.number(),
+    /** When the next weekly or monthly wrap is due; unset means now. */
+    wrapAt: v.optional(v.number()),
   })
     .index('by_createdBy', ['createdBy'])
-    .index('by_nextRunAt', ['nextRunAt']),
+    .index('by_nextRunAt', ['nextRunAt'])
+    .index('by_wrapAt', ['wrapAt']),
   /**
    * One day's 3-3-3 plan: a deep-work task for the first three hours, three
    * important tasks for the next three and three focus habits for the last.
@@ -269,4 +272,10 @@ export default defineSchema({
     /** Habit IDs, in order. */
     rest: v.array(v.string()),
   }).index('by_createdBy_and_date', ['createdBy', 'date']),
+  /** A finished week or month, summed up for the Wrapped story. */
+  wraps: defineTable(wrapFields).index('by_createdBy_and_period_and_start', [
+    'createdBy',
+    'period',
+    'start',
+  ]),
 })

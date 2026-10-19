@@ -14,6 +14,7 @@ import {
   subTaskIdOf,
   showPopup,
   todoIdOf,
+  wrapIdOf,
 } from '@/notifications'
 import { useReplica } from '@/state/provider'
 import { ui$ } from '@/state/ui'
@@ -60,6 +61,11 @@ function useNotifications() {
 
   useEffect(() => {
     const handle = (response: Notifications.NotificationResponse) => {
+      const wrapId = wrapIdOf(response.notification)
+      if (wrapId) {
+        router.push({ pathname: '/wrapped/[id]', params: { id: wrapId } })
+        return
+      }
       // The evening draft of tomorrow's plan carries only the planned date.
       if (typeof response.notification.request.content.data?.date === 'string') {
         router.push('/plan')

@@ -52,8 +52,9 @@ export const send = internalAction({
       v.literal('subtask'),
       v.literal('habit'),
       v.literal('plan'),
+      v.literal('wrap'),
     ),
-    /** Local IDs the app acts on: `todoId`, `subTaskId` or `habitId`. */
+    /** Local IDs the app acts on: `todoId`, `subTaskId`, `habitId` or `wrapId`. */
     data: v.record(v.string(), v.string()),
   },
   handler: async (ctx, args) => {

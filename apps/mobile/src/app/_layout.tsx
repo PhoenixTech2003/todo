@@ -162,6 +162,11 @@ function RootStack() {
           options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }}
         />
         <Stack.Screen name="plan" />
+        <Stack.Screen name="wrapped/index" />
+        <Stack.Screen
+          name="wrapped/[id]"
+          options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+        />
         <Stack.Screen
           name="plan-choose"
           options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}

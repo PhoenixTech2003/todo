@@ -1,7 +1,12 @@
 import { Text } from '@/components/typography'
 import { format } from 'date-fns'
 import { router } from 'expo-router'
-import { ArrowUpRight, LayoutList, Plus } from 'lucide-react-native'
+import {
+  ArrowUpRight,
+  GalleryVerticalEnd,
+  LayoutList,
+  Plus,
+} from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import { ProgressRing } from '@/components/progress-ring'
 import { dailyOverview, overviewColors } from '@/lib/daily-overview'
@@ -18,6 +23,10 @@ import { useReplica } from '@/state/provider'
 import { usePlan } from '@/components/plan/use-plan'
 import { Skeleton } from '@/components/paging'
 import { useTheme } from '@/lib/theme'
+import { useQuery } from 'convex/react'
+import { api } from '@todo/backend/convex/_generated/api'
+import { nounOf, teaser } from '@todo/backend/convex/wrapped/cards'
+import { FRESH_MS } from '@/components/wrapped/use-wraps'
 
 export default function Today() {
   const store = useReplica()
@@ -107,6 +116,7 @@ export default function Today() {
         </View>
       </View>
       <PlanLink />
+      <WrappedLink now={now.getTime()} />
       <TodoSections
         resetKey={args}
         overdue={overdue}
@@ -116,6 +126,40 @@ export default function Today() {
         empty="Nothing left for today."
       />
     </Screen>
+  )
+}
+
+/** Where finished weeks and months are told as stories; news for a few days. */
+function WrappedLink({ now }: { now: number }) {
+  const wraps = useQuery(api.wrapped.queries.list, {})
+  const theme = useTheme()
+  const latest = wraps?.[0]
+  const fresh = latest && now - latest.generatedAt < FRESH_MS ? latest : undefined
+  if (wraps === undefined) return null
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() =>
+        router.push(
+          fresh ? { pathname: '/wrapped/[id]', params: { id: fresh._id } } : '/wrapped',
+        )
+      }
+      className="min-h-16 flex-row items-center gap-3 rounded-[24px] border border-hairline bg-card px-5 py-4 active:bg-muted"
+    >
+      <GalleryVerticalEnd
+        size={18}
+        color={fresh ? theme.primary : theme.mutedForeground}
+      />
+      <View className="min-w-0 flex-1">
+        <Text className="text-[15px] font-sans-semibold text-foreground">
+          {fresh ? `Your ${nounOf(fresh)} is wrapped` : 'Wrapped'}
+        </Text>
+        <Text className="text-[12px] text-muted-foreground" numberOfLines={2}>
+          {fresh ? teaser(fresh.stats) : 'See how this week and month are going'}
+        </Text>
+      </View>
+      <ArrowUpRight size={16} color={theme.mutedForeground} />
+    </Pressable>
   )
 }
 

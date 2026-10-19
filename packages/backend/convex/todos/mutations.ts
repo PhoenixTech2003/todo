@@ -15,7 +15,11 @@ export const ToggleTodoStatusOverdue = internalMutation({
       (await deletedAncestor(ctx, 'todos', todo))
     )
       return
-    await ctx.db.patch(todoId, { status: 'overdue', updatedAt: Date.now() })
+    await ctx.db.patch(todoId, {
+      status: 'overdue',
+      overdueAt: Date.now(),
+      updatedAt: Date.now(),
+    })
     await bumpHead(ctx, todo.createdBy)
     // A todo with its own reminder already said what it needed to.
     if (!todo.reminderAt)

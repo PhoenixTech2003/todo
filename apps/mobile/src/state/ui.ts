@@ -9,6 +9,8 @@ export type Popup = {
   habitId?: string
   /** A subtask reminder also carries its parent `todoId`. */
   subTaskId?: string
+  /** A finished week's or month's wrap, opened as its story. */
+  wrapId?: string
 }
 
 export type Toast = { id: string; message: string; tone: 'default' | 'error' }

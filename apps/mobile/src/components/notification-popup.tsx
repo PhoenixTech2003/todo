@@ -32,7 +32,7 @@ export function NotificationPopup() {
 
   if (!popup) return null
   const dismiss = () => ui$.popup.set(null)
-  const { todoId, habitId, subTaskId } = popup
+  const { todoId, habitId, subTaskId, wrapId } = popup
   const markDone = () => {
     dismiss()
     const done = habitId
@@ -91,6 +91,16 @@ export function NotificationPopup() {
             <X size={18} color={theme.mutedForeground} />
           </Pressable>
         </View>
+        {wrapId && (
+          <Button
+            label="Open your wrap"
+            size="sm"
+            onPress={() => {
+              dismiss()
+              router.push({ pathname: '/wrapped/[id]', params: { id: wrapId } })
+            }}
+          />
+        )}
         {(todoId || habitId) && (
           <View className="flex-row gap-2">
             <Button

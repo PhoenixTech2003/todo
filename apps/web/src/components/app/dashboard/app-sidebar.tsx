@@ -2,6 +2,7 @@ import {
   CalendarDays,
   CheckCircleIcon,
   Flame,
+  GalleryVerticalEnd,
   Home,
   Inbox,
   LayoutList,
@@ -28,6 +29,7 @@ const appNavItems = [
   { title: 'Plan', url: '/plan', icon: LayoutList },
   { title: 'Calendar', url: '/calendar', icon: CalendarDays },
   { title: 'Habits', url: '/habits', icon: Flame },
+  { title: 'Wrapped', url: '/wrapped', icon: GalleryVerticalEnd },
 ] satisfies Array<NavItem>
 
 type NavItem = {

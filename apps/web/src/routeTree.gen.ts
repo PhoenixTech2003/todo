@@ -18,6 +18,7 @@ import { Route as appDashboardIndexRouteImport } from './routes/(app)/dashboard/
 import { Route as appHabitsIndexRouteImport } from './routes/(app)/habits/index'
 import { Route as appInboxIndexRouteImport } from './routes/(app)/inbox/index'
 import { Route as appPlanIndexRouteImport } from './routes/(app)/plan/index'
+import { Route as appWrappedIndexRouteImport } from './routes/(app)/wrapped/index'
 import { Route as appTodayIndexRouteImport } from './routes/(app)/today/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as appDashboardWorkspaceWorkspaceIdListsIndexRouteImport } from './routes/(app)/dashboard/workspace/$workspaceId/lists/index'
@@ -67,6 +68,11 @@ const appPlanIndexRoute = appPlanIndexRouteImport.update({
   path: '/plan/',
   getParentRoute: () => appRouteRoute,
 } as any)
+const appWrappedIndexRoute = appWrappedIndexRouteImport.update({
+  id: '/wrapped/',
+  path: '/wrapped/',
+  getParentRoute: () => appRouteRoute,
+} as any)
 const appTodayIndexRoute = appTodayIndexRouteImport.update({
   id: '/today/',
   path: '/today/',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/habits/': typeof appHabitsIndexRoute
   '/inbox/': typeof appInboxIndexRoute
   '/plan/': typeof appPlanIndexRoute
+  '/wrapped/': typeof appWrappedIndexRoute
   '/today/': typeof appTodayIndexRoute
   '/dashboard/workspace/$workspaceId/lists/': typeof appDashboardWorkspaceWorkspaceIdListsIndexRoute
   '/dashboard/workspace/$workspaceId/lists/$listId/todos/': typeof appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/habits': typeof appHabitsIndexRoute
   '/inbox': typeof appInboxIndexRoute
   '/plan': typeof appPlanIndexRoute
+  '/wrapped': typeof appWrappedIndexRoute
   '/today': typeof appTodayIndexRoute
   '/dashboard/workspace/$workspaceId/lists': typeof appDashboardWorkspaceWorkspaceIdListsIndexRoute
   '/dashboard/workspace/$workspaceId/lists/$listId/todos': typeof appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/(app)/habits/': typeof appHabitsIndexRoute
   '/(app)/inbox/': typeof appInboxIndexRoute
   '/(app)/plan/': typeof appPlanIndexRoute
+  '/(app)/wrapped/': typeof appWrappedIndexRoute
   '/(app)/today/': typeof appTodayIndexRoute
   '/(app)/dashboard/workspace/$workspaceId/lists/': typeof appDashboardWorkspaceWorkspaceIdListsIndexRoute
   '/(app)/dashboard/workspace/$workspaceId/lists/$listId/todos/': typeof appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/habits/'
     | '/inbox/'
     | '/plan/'
+    | '/wrapped/'
     | '/today/'
     | '/dashboard/workspace/$workspaceId/lists/'
     | '/dashboard/workspace/$workspaceId/lists/$listId/todos/'
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/habits'
     | '/inbox'
     | '/plan'
+    | '/wrapped'
     | '/today'
     | '/dashboard/workspace/$workspaceId/lists'
     | '/dashboard/workspace/$workspaceId/lists/$listId/todos'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/(app)/habits/'
     | '/(app)/inbox/'
     | '/(app)/plan/'
+    | '/(app)/wrapped/'
     | '/(app)/today/'
     | '/(app)/dashboard/workspace/$workspaceId/lists/'
     | '/(app)/dashboard/workspace/$workspaceId/lists/$listId/todos/'
@@ -252,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appPlanIndexRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/wrapped/': {
+      id: '/(app)/wrapped/'
+      path: '/wrapped'
+      fullPath: '/wrapped/'
+      preLoaderRoute: typeof appWrappedIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
     '/(app)/today/': {
       id: '/(app)/today/'
       path: '/today'
@@ -290,6 +309,7 @@ interface appRouteRouteChildren {
   appHabitsIndexRoute: typeof appHabitsIndexRoute
   appInboxIndexRoute: typeof appInboxIndexRoute
   appPlanIndexRoute: typeof appPlanIndexRoute
+  appWrappedIndexRoute: typeof appWrappedIndexRoute
   appTodayIndexRoute: typeof appTodayIndexRoute
   appDashboardWorkspaceWorkspaceIdListsIndexRoute: typeof appDashboardWorkspaceWorkspaceIdListsIndexRoute
   appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute: typeof appDashboardWorkspaceWorkspaceIdListsListIdTodosIndexRoute
@@ -302,6 +322,7 @@ const appRouteRouteChildren: appRouteRouteChildren = {
   appHabitsIndexRoute: appHabitsIndexRoute,
   appInboxIndexRoute: appInboxIndexRoute,
   appPlanIndexRoute: appPlanIndexRoute,
+  appWrappedIndexRoute: appWrappedIndexRoute,
   appTodayIndexRoute: appTodayIndexRoute,
   appDashboardWorkspaceWorkspaceIdListsIndexRoute:
     appDashboardWorkspaceWorkspaceIdListsIndexRoute,

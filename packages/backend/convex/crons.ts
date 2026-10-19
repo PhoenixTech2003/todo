@@ -11,4 +11,12 @@ crons.interval(
   {},
 )
 
+// Mondays and the 1st at 09:00 local, last week's and month's wraps arrive.
+crons.interval(
+  'wrap up weeks and months',
+  { minutes: 15 },
+  internal.wrapped.mutations.runDue,
+  {},
+)
+
 export default crons

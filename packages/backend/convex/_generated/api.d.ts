@@ -41,9 +41,17 @@ import type * as sync_mutations from "../sync/mutations.js";
 import type * as sync_queries from "../sync/queries.js";
 import type * as sync_validators from "../sync/validators.js";
 import type * as todos_due from "../todos/due.js";
+import type * as todos_marks from "../todos/marks.js";
 import type * as todos_mutations from "../todos/mutations.js";
 import type * as todos_recurrence from "../todos/recurrence.js";
 import type * as todos_schedule from "../todos/schedule.js";
+import type * as wrapped_cards from "../wrapped/cards.js";
+import type * as wrapped_model from "../wrapped/model.js";
+import type * as wrapped_mutations from "../wrapped/mutations.js";
+import type * as wrapped_period from "../wrapped/period.js";
+import type * as wrapped_queries from "../wrapped/queries.js";
+import type * as wrapped_stats from "../wrapped/stats.js";
+import type * as wrapped_validators from "../wrapped/validators.js";
 
 import type {
   ApiFromModules,
@@ -85,9 +93,17 @@ declare const fullApi: ApiFromModules<{
   "sync/queries": typeof sync_queries;
   "sync/validators": typeof sync_validators;
   "todos/due": typeof todos_due;
+  "todos/marks": typeof todos_marks;
   "todos/mutations": typeof todos_mutations;
   "todos/recurrence": typeof todos_recurrence;
   "todos/schedule": typeof todos_schedule;
+  "wrapped/cards": typeof wrapped_cards;
+  "wrapped/model": typeof wrapped_model;
+  "wrapped/mutations": typeof wrapped_mutations;
+  "wrapped/period": typeof wrapped_period;
+  "wrapped/queries": typeof wrapped_queries;
+  "wrapped/stats": typeof wrapped_stats;
+  "wrapped/validators": typeof wrapped_validators;
 }>;
 
 /**

@@ -4,6 +4,7 @@ import { internalMutation } from '../_generated/server'
 import { reminderFields, remindersOf } from '../notifications/reminderTimes'
 import { bumpHead, deletedAncestor, find } from '../sync/model'
 import { isPastDue } from '../todos/due'
+import { todoMarks } from '../todos/marks'
 import { scheduleTodo } from '../todos/schedule'
 import { insertNoteTask, taskEntryValidator, transferredValidator } from './model'
 import { queueCalendarPush } from './calendar'
@@ -149,11 +150,13 @@ export const reschedule = internalMutation({
       dueTime: (dueDate && dueTime) || undefined,
     }
     const reminders = reminderFields(remindersOf(todo).map((time) => time + shift))
+    const status = isPastDue({ ...due, timeZone: todo.timeZone }) ? 'overdue' : 'pending'
     await ctx.db.patch(todo._id, {
       ...due,
+      ...todoMarks(todo, { status, dueDate: due.dueDate }),
       // Without a due date there is nothing to repeat from.
       ...(dueDate ? {} : { recurrence: undefined, recurrenceIndex: undefined }),
-      status: isPastDue({ ...due, timeZone: todo.timeZone }) ? 'overdue' : 'pending',
+      status,
       reminders: reminders.reminders,
       reminderAt: reminders.reminderAt ?? undefined,
       updatedAt: Date.now(),

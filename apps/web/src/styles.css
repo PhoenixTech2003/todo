@@ -463,3 +463,15 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* A story card's segment fills over its run time, then the story moves on. */
+@keyframes story-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+.story-progress {
+  width: 0;
+  animation-name: story-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}

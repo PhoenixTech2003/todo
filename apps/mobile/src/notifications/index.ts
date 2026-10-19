@@ -85,6 +85,11 @@ export function habitIdOf(notification: Notifications.Notification) {
   return typeof id === 'string' ? id : undefined
 }
 
+export function wrapIdOf(notification: Notifications.Notification) {
+  const id = notification.request.content.data?.wrapId
+  return typeof id === 'string' ? id : undefined
+}
+
 /** Shows a foreground notification as the in-app pop-up. */
 export function showPopup(notification: Notifications.Notification) {
   const { title, body } = notification.request.content
@@ -95,6 +100,7 @@ export function showPopup(notification: Notifications.Notification) {
     todoId: todoIdOf(notification),
     habitId: habitIdOf(notification),
     subTaskId: subTaskIdOf(notification),
+    wrapId: wrapIdOf(notification),
   })
 }
 

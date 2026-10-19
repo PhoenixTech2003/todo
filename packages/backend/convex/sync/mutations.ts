@@ -8,6 +8,7 @@ import {
 import { queueSubTaskCompletion, queueTodoCompletion } from '../notes/model'
 import { capFocus } from '../planner/model'
 import { scheduleTodo } from '../todos/schedule'
+import { todoMarks } from '../todos/marks'
 import {
   reminderFields,
   remindersOf,
@@ -90,6 +91,14 @@ export const write = mutation({
         ),
       )
     }
+    if (args.kind === 'todos')
+      Object.assign(patch, todoMarks(previous as Doc<'todos'> | null, args.fields))
+    if (
+      args.kind === 'subTasks' &&
+      args.fields.completed !== undefined &&
+      args.fields.completed !== previous?.completed
+    )
+      patch.completedAt = args.fields.completed ? Date.now() : undefined
     for (const field of Object.keys(patch))
       if (patch[field] === null) patch[field] = undefined
     if (!row) {
