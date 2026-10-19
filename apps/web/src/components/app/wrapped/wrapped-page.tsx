@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from 'convex/react'
 import { useValue } from '@legendapp/state/react'
-import { format } from 'date-fns'
+import { format, startOfDay } from 'date-fns'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { api } from '@todo/backend/convex/_generated/api'
 import { TONES, nounOf, rangeLabel, storyCards } from '@todo/backend/convex/wrapped/cards'
@@ -16,7 +16,9 @@ const WEEK_TONES: Array<Tone> = ['tide', 'moss', 'plum', 'ink']
 /** Finished weeks and months, and the ones in progress, each opening as a story. */
 export function WrappedPage() {
   const store = useReplica()
-  const now = useValue(store.clock$)
+  // Only the day matters: a clock that ticks every 30s would re-run the
+  // query each tick and flash the tiles. Data changes still update them live.
+  const now = startOfDay(useValue(store.clock$)).getTime()
   const today = format(now, 'yyyy-MM-dd')
   const week = useQuery(api.wrapped.queries.preview, { period: 'week', today, now })
   const month = useQuery(api.wrapped.queries.preview, { period: 'month', today, now })
