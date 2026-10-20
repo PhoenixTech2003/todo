@@ -4,6 +4,7 @@ import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import { showToast } from '@/state/ui'
 import { useLocalQuery } from '@/state/hooks'
+import { LoadMore, usePaged } from '@/components/paging'
 import { PriorityChip, TaskCard, TaskChip } from './todo-row'
 import type { NoteListTask, useNoteListTasks } from './use-note-list-tasks'
 import type { StatusFilter } from './filters'
@@ -66,6 +67,8 @@ export function NoteTasksSection({
         ? 'this list'
         : (lists.find((list) => list._id === task.listId)?.title ?? 'its list')
   const shown = shownNoteTasks(tasks, filters)
+  // A page at a time, like the sections beside it; a new search starts over.
+  const { visible, remaining, more } = usePaged(shown, filters)
 
   if (!shown.length) return null
 
@@ -89,7 +92,7 @@ export function NoteTasksSection({
   return (
     <Docket>
       <DocketHeader label="From Notes" count={shown.length} />
-      {shown.map((task) => (
+      {visible.map((task) => (
         <NoteTaskRow
           key={`${task.noteId}:${task.entryId}`}
           task={task}
@@ -98,6 +101,7 @@ export function NoteTasksSection({
           onTransfer={handleTransfer}
         />
       ))}
+      <LoadMore remaining={remaining} onPress={more} />
     </Docket>
   )
 }
