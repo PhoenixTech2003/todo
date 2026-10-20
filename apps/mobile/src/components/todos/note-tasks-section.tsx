@@ -3,7 +3,7 @@ import { Checkbox, Docket, DocketHeader, IconButton } from '@/components/ui'
 import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import { showToast } from '@/state/ui'
-import { TaskCard, TaskChip } from './todo-row'
+import { PriorityChip, TaskCard, TaskChip } from './todo-row'
 import { useNoteListTasks } from './use-note-list-tasks'
 import type { NoteListTask } from './use-note-list-tasks'
 import type { StatusFilter } from './filters'
@@ -14,8 +14,9 @@ const errorMessage = (error: unknown, fallback: string) =>
     : fallback
 
 /**
- * Brainstorming tasks whose note sends them to this list, still in Notes.
- * Each can be ticked off in its note or transferred here as a todo.
+ * Brainstorming tasks whose note sends them to this list (or names none, for
+ * the inbox), still in Notes. Each can be ticked off in its note or
+ * transferred here as a todo.
  */
 export function NoteTasksSection({
   listId,
@@ -23,12 +24,14 @@ export function NoteTasksSection({
   priority,
   status,
 }: {
+  /** Empty for the inbox, which takes tasks from notes that name no list. */
   listId: string
   searchTerm?: string
   priority?: string
   status: StatusFilter
 }) {
   const { tasks, toggle, transfer } = useNoteListTasks(listId)
+  const place = listId ? 'this list' : 'the inbox'
   const term = searchTerm?.toLowerCase()
   const shown = tasks
     .filter(
@@ -52,7 +55,7 @@ export function NoteTasksSection({
     )
   const handleTransfer = (task: NoteListTask) =>
     transfer(task).then(
-      () => showToast(`“${task.title}” transferred to this list`),
+      () => showToast(`“${task.title}” transferred to ${place}`),
       (error: unknown) =>
         showToast(errorMessage(error, 'This task could not be transferred.'), 'error'),
     )
@@ -64,6 +67,7 @@ export function NoteTasksSection({
         <NoteTaskRow
           key={`${task.noteId}:${task.entryId}`}
           task={task}
+          place={place}
           onToggle={handleToggle}
           onTransfer={handleTransfer}
         />
@@ -74,10 +78,12 @@ export function NoteTasksSection({
 
 function NoteTaskRow({
   task,
+  place,
   onToggle,
   onTransfer,
 }: {
   task: NoteListTask
+  place: string
   onToggle: (task: NoteListTask) => unknown
   onTransfer: (task: NoteListTask) => unknown
 }) {
@@ -102,6 +108,16 @@ function NoteTaskRow({
       meta={
         <>
           <TaskChip icon={NotebookPen} label="Not transferred" maxWidth={130} />
+          {task.priority !== 'none' && (
+            <PriorityChip
+              priority={task.priority}
+              accent={
+                task.completed
+                  ? theme.mutedForeground
+                  : priorityColor(theme, task.priority)
+              }
+            />
+          )}
           <TaskChip
             label={task.noteTitle || 'Untitled'}
             accessibilityLabel={`From the note ${task.noteTitle || 'Untitled'}`}
@@ -121,7 +137,7 @@ function NoteTaskRow({
         task.completed ? undefined : (
           <IconButton
             icon={SendHorizontal}
-            label={`Transfer ${task.title} to this list`}
+            label={`Transfer ${task.title} to ${place}`}
             onPress={() => onTransfer(task)}
           />
         )

@@ -110,30 +110,7 @@ export function TodoRow({
         hasMeta ? (
           <>
             {priority !== 'none' && (
-              <View
-                className="min-w-0 shrink flex-row items-center gap-1.5 rounded-lg border px-2 py-1"
-                style={{
-                  backgroundColor: `${accent}12`,
-                  borderColor: `${accent}30`,
-                }}
-              >
-                <View
-                  className="size-1.5 rounded-full"
-                  style={{ backgroundColor: accent }}
-                />
-                <Text
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                  className="shrink text-[11px] font-sans-medium"
-                  style={{ color: theme.foreground }}
-                >
-                  {priority === 'high'
-                    ? 'High priority'
-                    : priority === 'medium'
-                      ? 'Medium priority'
-                      : 'Low priority'}
-                </Text>
-              </View>
+              <PriorityChip priority={priority} accent={accent} />
             )}
             {location?.listId && (
               <TaskChip
@@ -200,6 +177,40 @@ export function TaskChip({
         style={{ color: tint }}
       >
         {label}
+      </Text>
+    </View>
+  )
+}
+
+/** A todo's priority, spelled out in its colour. */
+export function PriorityChip({
+  priority,
+  accent,
+}: {
+  priority: 'low' | 'medium' | 'high'
+  accent: string
+}) {
+  const theme = useTheme()
+  return (
+    <View
+      className="min-w-0 shrink flex-row items-center gap-1.5 rounded-lg border px-2 py-1"
+      style={{
+        backgroundColor: `${accent}12`,
+        borderColor: `${accent}30`,
+      }}
+    >
+      <View className="size-1.5 rounded-full" style={{ backgroundColor: accent }} />
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        className="shrink text-[11px] font-sans-medium"
+        style={{ color: theme.foreground }}
+      >
+        {priority === 'high'
+          ? 'High priority'
+          : priority === 'medium'
+            ? 'Medium priority'
+            : 'Low priority'}
       </Text>
     </View>
   )

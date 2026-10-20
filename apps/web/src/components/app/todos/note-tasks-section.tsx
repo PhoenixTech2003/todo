@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/tooltip'
 
 interface NoteTasksSectionProps {
+  /** Empty for the inbox, which takes tasks from notes that name no list. */
   listId: string
   searchTerm?: string
   priority?: string
@@ -26,8 +27,9 @@ const errorMessage = (error: unknown, fallback: string) =>
     : fallback
 
 /**
- * Brainstorming tasks whose note sends them to this list, still in Notes.
- * Each can be ticked off in its note or transferred here as a todo.
+ * Brainstorming tasks whose note sends them to this list (or names none, for
+ * the inbox), still in Notes. Each can be ticked off in its note or
+ * transferred here as a todo.
  */
 export function NoteTasksSection({
   listId,
@@ -36,6 +38,7 @@ export function NoteTasksSection({
   status,
 }: NoteTasksSectionProps) {
   const { tasks, toggle, transfer } = useNoteListTasks(listId)
+  const place = listId ? 'this list' : 'the inbox'
   const term = searchTerm?.trim().toLowerCase()
   const shown = tasks
     .filter(
@@ -60,7 +63,7 @@ export function NoteTasksSection({
   const handleTransfer = (task: NoteListTask) =>
     toast.promise(transfer(task), {
       loading: 'Transferring from Notes…',
-      success: `"${task.title}" transferred to this list`,
+      success: `"${task.title}" transferred to ${place}`,
       error: (error: unknown) =>
         errorMessage(error, 'This task could not be transferred.'),
     })
@@ -72,6 +75,7 @@ export function NoteTasksSection({
         <NoteTaskRow
           key={`${task.noteId}:${task.entryId}`}
           task={task}
+          place={place}
           onToggle={handleToggle}
           onTransfer={handleTransfer}
         />
@@ -82,10 +86,12 @@ export function NoteTasksSection({
 
 function NoteTaskRow({
   task,
+  place,
   onToggle,
   onTransfer,
 }: {
   task: NoteListTask
+  place: string
   onToggle: (task: NoteListTask) => void
   onTransfer: (task: NoteListTask) => void
 }) {
@@ -128,6 +134,15 @@ function NoteTaskRow({
             <NotebookPen className="size-3 shrink-0" aria-hidden />
             Not transferred
           </span>
+          {task.priority !== 'none' && (
+            <span className="flex items-center gap-1.5 uppercase tracking-[0.15em]">
+              <span
+                className="size-1.5 rounded-full"
+                style={{ background: PRIORITY_SPINE[task.priority] }}
+              />
+              {task.priority} priority
+            </span>
+          )}
           <span
             className="min-w-0 truncate"
             title={`Notes / ${task.noteTitle || 'Untitled'}`}
@@ -152,12 +167,12 @@ function NoteTaskRow({
               size="icon-sm"
               onClick={() => onTransfer(task)}
               className="-my-1 text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
-              aria-label={`Transfer ${task.title} to this list`}
+              aria-label={`Transfer ${task.title} to ${place}`}
             >
               <SendHorizontal className="size-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="left">Transfer to this list</TooltipContent>
+          <TooltipContent side="left">Transfer to {place}</TooltipContent>
         </Tooltip>
       )}
 

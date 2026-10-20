@@ -100,6 +100,32 @@ describe("a list's tasks from Notes", () => {
     expect(await user.query(api.notes.lists.fromNotes, {})).toEqual([item.todoId])
   })
 
+  it('shows tasks from notes with no list in the inbox and files them there', async () => {
+    const { t, user } = await setup()
+    await t.mutation(internal.notes.calendar.storeNoteCalendar, {
+      owner: 'owner',
+      tasks: [],
+      listTasks: [task('t1', ''), task('t2')],
+      takenAt: 1,
+    })
+    const inbox = async () =>
+      (await user.query(api.notes.lists.noteListTasks, { listId: '' }))?.tasks.map(
+        (t) => t.entryId,
+      )
+    expect(await inbox()).toEqual(['t1'])
+    await t.mutation(internal.notes.mutations.transfer, {
+      owner: 'owner',
+      noteId: 'note-1',
+      listId: '',
+      timeZone: 'UTC',
+      tasks: [entry('t1')],
+    })
+    expect(await inbox()).toEqual([])
+    const [todo] = await t.run((ctx) => ctx.db.query('todos').collect())
+    expect(todo.title).toBe('Task t1')
+    expect(todo.listId).toBeUndefined()
+  })
+
   it("gives calendar tasks their note's list and drops them once transferred", async () => {
     const { t, user } = await setup()
     const due = (entryId: string) => ({

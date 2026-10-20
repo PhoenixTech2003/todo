@@ -7,10 +7,11 @@ import { noteListTaskValidator } from './validators'
 /**
  * Brainstorming tasks show on the page of the list their note sends to,
  * live from Notes' snapshot, until they are transferred; then the todo they
- * became stands in for them.
+ * became stands in for them. A note that names no list sends them to the
+ * inbox, under the empty list ID.
  */
 
-/** A list's tasks from Notes; null until a snapshot with list tasks arrives. */
+/** A list's tasks from Notes, or the inbox's for `''`; null until a snapshot with list tasks arrives. */
 export const noteListTasks = query({
   args: { listId: v.string() },
   returns: v.union(

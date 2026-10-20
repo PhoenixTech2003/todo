@@ -264,7 +264,7 @@ export function noteListTasks(tasks: Array<Record<string, unknown>>) {
 
 /**
  * Sends a brainstorming task to the list its note names, from that list's
- * page, then marks it transferred in its note.
+ * page, or to the inbox when it names none; then marks it transferred in its note.
  */
 export const transferNoteTask = action({
   args: { noteId: v.string(), entryId: v.string(), timeZone: v.string() },
@@ -287,11 +287,10 @@ export const transferNoteTask = action({
     const note = notes.find((n) => n.noteId === noteId)
     const task = note?.tasks.find((t) => t.entryId === entryId)
     if (!note || !task) throw new ConvexError('That task is no longer open in Notes')
-    if (!note.link) throw new ConvexError('Choose a To-do list for this note in Notes first')
     const items = await ctx.runMutation(internal.notes.mutations.transfer, {
       owner: user._id,
       noteId,
-      listId: note.link.listId,
+      listId: note.link?.listId ?? '',
       timeZone,
       tasks: [task],
     })

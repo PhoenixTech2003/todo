@@ -96,7 +96,7 @@ export const noteCalendar = query({
       // Older snapshots carry priority only on the list tasks.
       const priority = task.priority ?? listTask?.priority ?? 'none'
       // Transferred here already, before Notes' next snapshot says so.
-      const row = listId ? await entryRow(ctx, user._id, task.entryId) : null
+      const row = await entryRow(ctx, user._id, task.entryId)
       const todo = row?.todoId ? await ctx.db.get(row.todoId) : null
       if (!todo || todo.deleted) tasks.push({ ...task, listId, priority })
     }

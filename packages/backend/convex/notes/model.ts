@@ -86,7 +86,8 @@ export async function insertNoteTask(
   owner: string,
   args: {
     noteId: string
-    listId: Id<'lists'>
+    /** Missing for the inbox. */
+    listId?: Id<'lists'>
     timeZone: string
     task: TaskEntry
     /** The planned day, for a task the plan picked without a due date. */

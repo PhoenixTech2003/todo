@@ -7,6 +7,7 @@ import { useObservable, useValue } from '@legendapp/state/react'
 import { useTheme } from '@/lib/theme'
 import { RowsSkeleton, useFirstSync } from '@/components/paging'
 import { TodoSection } from '@/components/todos/todo-sections'
+import { NoteTasksSection } from '@/components/todos/note-tasks-section'
 import {
   Button,
   Docket,
@@ -77,6 +78,8 @@ export default function Inbox() {
           </Text>
         </View>
       </View>
+
+      <NoteTasksSection listId="" searchTerm={searchTerm} status="all" />
 
       {loading ? (
         ['Unfiled', 'Upcoming'].map((label) => (

@@ -14,6 +14,7 @@ import { SearchInput } from '@/components/app/search-box'
 import { StateHandler } from '@/components/app/state-handler'
 import { CreateTodoDialog } from '@/components/app/todos/create-todo-dialog'
 import { TodoCard } from '@/components/app/todos/todo-card'
+import { NoteTasksSection } from '@/components/app/todos/note-tasks-section'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -291,6 +292,7 @@ function InboxPage() {
       </header>
 
       <div className="flex-1 w-full">
+        <NoteTasksSection listId="" searchTerm={searchTerm} />
         <StateHandler
           isLoading={isLoading}
           isError={false}

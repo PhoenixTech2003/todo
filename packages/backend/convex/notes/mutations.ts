@@ -85,19 +85,20 @@ export const forget = internalMutation({
   },
 })
 
-/** Sends a brainstorming note's tasks to one of the owner's lists. */
+/** Sends a brainstorming note's tasks to one of the owner's lists, or the inbox without one. */
 export const transfer = internalMutation({
   args: {
     owner: v.string(),
     noteId: v.string(),
+    /** Empty for the inbox. */
     listId: v.string(),
     timeZone: v.string(),
     tasks: v.array(taskEntryValidator),
   },
   returns: v.array(transferredValidator),
   handler: async (ctx, args) => {
-    const list = await find(ctx, 'lists', args.owner, args.listId)
-    if (!list || (await deletedAncestor(ctx, 'lists', list)))
+    const list = args.listId ? await find(ctx, 'lists', args.owner, args.listId) : null
+    if (args.listId && (!list || (await deletedAncestor(ctx, 'lists', list))))
       throw new ConvexError('That To-do list no longer exists')
     const result = []
     for (const task of args.tasks) {
@@ -105,7 +106,7 @@ export const transfer = internalMutation({
       result.push(
         await insertNoteTask(ctx, args.owner, {
           noteId: args.noteId,
-          listId: list._id as Id<'lists'>,
+          listId: list?._id as Id<'lists'> | undefined,
           timeZone: args.timeZone,
           task,
         }),
