@@ -4,14 +4,42 @@ import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import { showToast } from '@/state/ui'
 import { PriorityChip, TaskCard, TaskChip } from './todo-row'
-import { useNoteListTasks } from './use-note-list-tasks'
-import type { NoteListTask } from './use-note-list-tasks'
+import type { NoteListTask, useNoteListTasks } from './use-note-list-tasks'
 import type { StatusFilter } from './filters'
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error && 'data' in error && typeof error.data === 'string'
     ? error.data
     : fallback
+
+type NoteTaskFilters = {
+  searchTerm?: string
+  priority?: string
+  status: StatusFilter
+}
+
+/** The tasks the section shows under the page's filters, open ones first. */
+export function shownNoteTasks(
+  tasks: Array<NoteListTask>,
+  { searchTerm, priority, status }: NoteTaskFilters,
+) {
+  const term = searchTerm?.toLowerCase()
+  return (
+    tasks
+      .filter(
+        (task) =>
+          (!term || task.title.toLowerCase().includes(term)) &&
+          (!priority || task.priority === priority) &&
+          (status === 'pending'
+            ? !task.completed
+            : status === 'completed'
+              ? task.completed
+              : status !== 'overdue'),
+      )
+      // Open tasks first, the way the sections below run.
+      .sort((a, b) => Number(a.completed) - Number(b.completed))
+  )
+}
 
 /**
  * Brainstorming tasks whose note sends them to this list (or names none, for
@@ -20,44 +48,34 @@ const errorMessage = (error: unknown, fallback: string) =>
  */
 export function NoteTasksSection({
   listId,
-  searchTerm,
-  priority,
-  status,
-}: {
+  notes,
+  ...filters
+}: NoteTaskFilters & {
   /** Empty for the inbox, which takes tasks from notes that name no list. */
   listId: string
-  searchTerm?: string
-  priority?: string
-  status: StatusFilter
+  notes: ReturnType<typeof useNoteListTasks>
 }) {
-  const { tasks, toggle, transfer } = useNoteListTasks(listId)
+  const { tasks, toggle, transfer } = notes
   const place = listId ? 'this list' : 'the inbox'
-  const term = searchTerm?.toLowerCase()
-  const shown = tasks
-    .filter(
-      (task) =>
-        (!term || task.title.toLowerCase().includes(term)) &&
-        (!priority || task.priority === priority) &&
-        (status === 'pending'
-          ? !task.completed
-          : status === 'completed'
-            ? task.completed
-            : status !== 'overdue'),
-    )
-    // Open tasks first, the way the sections below run.
-    .sort((a, b) => Number(a.completed) - Number(b.completed))
+  const shown = shownNoteTasks(tasks, filters)
 
   if (!shown.length) return null
 
   const handleToggle = (task: NoteListTask) =>
     toggle(task).catch((error: unknown) =>
-      showToast(errorMessage(error, 'Notes could not update this task.'), 'error'),
+      showToast(
+        errorMessage(error, 'Notes could not update this task.'),
+        'error',
+      ),
     )
   const handleTransfer = (task: NoteListTask) =>
     transfer(task).then(
       () => showToast(`“${task.title}” transferred to ${place}`),
       (error: unknown) =>
-        showToast(errorMessage(error, 'This task could not be transferred.'), 'error'),
+        showToast(
+          errorMessage(error, 'This task could not be transferred.'),
+          'error',
+        ),
     )
 
   return (

@@ -1,9 +1,16 @@
-import { CheckIcon, ListChecks, NotebookPen, SendHorizontal } from 'lucide-react'
+import {
+  CheckIcon,
+  ListChecks,
+  NotebookPen,
+  SendHorizontal,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Docket, DocketHeader, DocketRow, GUTTER } from '../docket'
 import { PRIORITY_SPINE } from './entry-fields'
-import type { NoteListTask } from '@/hooks/use-note-list-tasks'
-import { useNoteListTasks } from '@/hooks/use-note-list-tasks'
+import type {
+  NoteListTask,
+  useNoteListTasks,
+} from '@/hooks/use-note-list-tasks'
 import { cn } from '@/lib/utils'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { Button } from '@/components/ui/button'
@@ -13,12 +20,39 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 
-interface NoteTasksSectionProps {
-  /** Empty for the inbox, which takes tasks from notes that name no list. */
-  listId: string
+interface NoteTaskFilters {
   searchTerm?: string
   priority?: string
   status?: string
+}
+
+interface NoteTasksSectionProps extends NoteTaskFilters {
+  /** Empty for the inbox, which takes tasks from notes that name no list. */
+  listId: string
+  notes: ReturnType<typeof useNoteListTasks>
+}
+
+/** The tasks the section shows under the page's filters, open ones first. */
+export function shownNoteTasks(
+  tasks: Array<NoteListTask>,
+  { searchTerm, priority, status }: NoteTaskFilters,
+) {
+  const term = searchTerm?.trim().toLowerCase()
+  return (
+    tasks
+      .filter(
+        (task) =>
+          (!term || task.title.toLowerCase().includes(term)) &&
+          (!priority || priority === 'all' || task.priority === priority) &&
+          (status === 'pending'
+            ? !task.completed
+            : status === 'completed'
+              ? task.completed
+              : status !== 'overdue'),
+      )
+      // Open tasks first, the way the sections below run.
+      .sort((a, b) => Number(a.completed) - Number(b.completed))
+  )
 }
 
 const errorMessage = (error: unknown, fallback: string) =>
@@ -33,26 +67,12 @@ const errorMessage = (error: unknown, fallback: string) =>
  */
 export function NoteTasksSection({
   listId,
-  searchTerm,
-  priority,
-  status,
+  notes,
+  ...filters
 }: NoteTasksSectionProps) {
-  const { tasks, toggle, transfer } = useNoteListTasks(listId)
+  const { tasks, toggle, transfer } = notes
   const place = listId ? 'this list' : 'the inbox'
-  const term = searchTerm?.trim().toLowerCase()
-  const shown = tasks
-    .filter(
-      (task) =>
-        (!term || task.title.toLowerCase().includes(term)) &&
-        (!priority || priority === 'all' || task.priority === priority) &&
-        (status === 'pending'
-          ? !task.completed
-          : status === 'completed'
-            ? task.completed
-            : status !== 'overdue'),
-    )
-    // Open tasks first, the way the sections below run.
-    .sort((a, b) => Number(a.completed) - Number(b.completed))
+  const shown = shownNoteTasks(tasks, filters)
 
   if (!shown.length) return null
 
@@ -98,7 +118,9 @@ function NoteTaskRow({
   const due = gutterTime(task.dueDate, task.dueTime)
   return (
     <DocketRow
-      style={{ '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties}
+      style={
+        { '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties
+      }
       className={cn('spine bg-card', task.completed && 'spine-drained')}
     >
       <button

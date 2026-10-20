@@ -7,7 +7,11 @@ import { useObservable, useValue } from '@legendapp/state/react'
 import { useTheme } from '@/lib/theme'
 import { RowsSkeleton, useFirstSync } from '@/components/paging'
 import { TodoSection } from '@/components/todos/todo-sections'
-import { NoteTasksSection } from '@/components/todos/note-tasks-section'
+import {
+  NoteTasksSection,
+  shownNoteTasks,
+} from '@/components/todos/note-tasks-section'
+import { useNoteListTasks } from '@/components/todos/use-note-list-tasks'
 import {
   Button,
   Docket,
@@ -38,8 +42,16 @@ export default function Inbox() {
   const unfiled = useLocalQuery('GetInboxPendingTodos', { searchTerm })
   const upcoming = useLocalQuery('GetAllUpcomingTodos', { today, searchTerm })
   const completed = useLocalQuery('GetInboxCompletedTodos', { searchTerm })
+  // Tasks from notes that name no list wait here too.
+  const notes = useNoteListTasks('')
+  const fromNotes = shownNoteTasks(notes.tasks, { searchTerm, status: 'all' })
   const empty =
-    late.length + unfiled.length + upcoming.length + completed.length === 0
+    fromNotes.length +
+      late.length +
+      unfiled.length +
+      upcoming.length +
+      completed.length ===
+    0
 
   const standing = empty
     ? 'Capture now, file later'
@@ -79,8 +91,6 @@ export default function Inbox() {
         </View>
       </View>
 
-      <NoteTasksSection listId="" searchTerm={searchTerm} status="all" />
-
       {loading ? (
         ['Unfiled', 'Upcoming'].map((label) => (
           <Docket key={label}>
@@ -107,6 +117,12 @@ export default function Inbox() {
         />
       ) : (
         <>
+          <NoteTasksSection
+            listId=""
+            notes={notes}
+            searchTerm={searchTerm}
+            status="all"
+          />
           {late.length > 0 && (
             <TodoSection
               label="Late — every list"

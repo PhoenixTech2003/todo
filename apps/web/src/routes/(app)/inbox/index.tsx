@@ -14,7 +14,11 @@ import { SearchInput } from '@/components/app/search-box'
 import { StateHandler } from '@/components/app/state-handler'
 import { CreateTodoDialog } from '@/components/app/todos/create-todo-dialog'
 import { TodoCard } from '@/components/app/todos/todo-card'
-import { NoteTasksSection } from '@/components/app/todos/note-tasks-section'
+import {
+  NoteTasksSection,
+  shownNoteTasks,
+} from '@/components/app/todos/note-tasks-section'
+import { useNoteListTasks } from '@/hooks/use-note-list-tasks'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -223,7 +227,10 @@ function InboxPage() {
     allOverdueStatus === 'LoadingFirstPage' ||
     pendingStatus === 'LoadingFirstPage' ||
     completedStatus === 'LoadingFirstPage'
+  // Tasks from notes that name no list wait here too.
+  const notes = useNoteListTasks('')
   const isEmpty =
+    shownNoteTasks(notes.tasks, { searchTerm }).length === 0 &&
     upcomingTodos.length === 0 &&
     allOverdueTodos.length === 0 &&
     pendingTodos.length === 0 &&
@@ -292,7 +299,6 @@ function InboxPage() {
       </header>
 
       <div className="flex-1 w-full">
-        <NoteTasksSection listId="" searchTerm={searchTerm} />
         <StateHandler
           isLoading={isLoading}
           isError={false}
@@ -302,6 +308,7 @@ function InboxPage() {
           emptyState={<InboxEmptyState searchActive={searchActive} />}
         >
           <div className="space-y-4 pb-8">
+            <NoteTasksSection listId="" notes={notes} searchTerm={searchTerm} />
             {allOverdueTodos.length > 0 && (
               <InboxSheet
                 label="Late — every list"

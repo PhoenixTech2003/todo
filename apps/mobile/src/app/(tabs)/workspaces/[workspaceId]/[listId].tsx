@@ -7,6 +7,7 @@ import {
 } from '@/components/todos/filters'
 import { TodoSections } from '@/components/todos/todo-sections'
 import { NoteTasksSection } from '@/components/todos/note-tasks-section'
+import { useNoteListTasks } from '@/components/todos/use-note-list-tasks'
 import { EmptyState, IconButton, Screen } from '@/components/ui'
 import { useLocalQuery } from '@/state/hooks'
 
@@ -23,6 +24,7 @@ export default function ListTodos() {
   const overdue = useLocalQuery('GetOverDueTodos', scoped)
   const pending = useLocalQuery('GetPendingTodos', scoped)
   const completed = useLocalQuery('GetCompletedTodos', scoped)
+  const notes = useNoteListTasks(listId)
 
   if (!list)
     return (
@@ -52,7 +54,12 @@ export default function ListTodos() {
         />
       }
     >
-      <NoteTasksSection listId={listId} {...args} status={status} />
+      <NoteTasksSection
+        listId={listId}
+        notes={notes}
+        {...args}
+        status={status}
+      />
       <TodoSections
         resetKey={args}
         overdue={overdue}

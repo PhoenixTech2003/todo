@@ -71,7 +71,7 @@ export function useNoteCalendar(from: string, to: string) {
     }
   }
 
-  /** Makes the task a todo in its note's list; Notes then marks it transferred. */
+  /** Makes the task a todo in its note's list, or the inbox; Notes then marks it transferred. */
   async function transfer(task: NoteTask) {
     const key = taskKey(task)
     setSending((current) => new Set(current).add(key))

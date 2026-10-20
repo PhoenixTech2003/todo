@@ -216,7 +216,11 @@ function CalendarDay({
             <span
               key={`${task.noteId}:${task.entryId}`}
               className="block truncate text-[10px] leading-[1.4] italic text-foreground/60"
-              style={task.priority === 'none' ? undefined : { color: PRIORITY_SPINE[task.priority] }}
+              style={
+                task.priority === 'none'
+                  ? undefined
+                  : { color: PRIORITY_SPINE[task.priority] }
+              }
             >
               {task.title}
             </span>
@@ -402,7 +406,7 @@ function NoteTaskRow({
   const handleTransfer = () => {
     toast.promise(onTransfer(task), {
       loading: 'Transferring from Notes…',
-      success: `"${task.title}" transferred to To-do`,
+      success: `"${task.title}" transferred to ${task.listId ? 'To-do' : 'the inbox'}`,
       error: (error: unknown) =>
         error instanceof Error &&
         'data' in error &&
@@ -414,12 +418,18 @@ function NoteTaskRow({
 
   return (
     <div
-      style={{ '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties}
+      style={
+        { '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties
+      }
       className="spine group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4"
     >
       <NotebookPen
         className="mt-0.5 size-4 text-muted-foreground"
-        style={task.priority === 'none' ? undefined : { color: PRIORITY_SPINE[task.priority] }}
+        style={
+          task.priority === 'none'
+            ? undefined
+            : { color: PRIORITY_SPINE[task.priority] }
+        }
         aria-hidden
       />
 
@@ -440,25 +450,26 @@ function NoteTaskRow({
       </div>
 
       <div className="flex">
-        {task.listId && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleTransfer}
-                className="text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
-                aria-label={`Transfer ${task.title} to To-do`}
-              >
-                <SendHorizontal className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="left">
-              Transfer to its To-do list
-            </TooltipContent>
-          </Tooltip>
-        )}
+        {/* A note that names no list sends its tasks to the inbox. */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={handleTransfer}
+              className="text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
+              aria-label={`Transfer ${task.title} to ${task.listId ? 'To-do' : 'the inbox'}`}
+            >
+              <SendHorizontal className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left">
+            {task.listId
+              ? 'Transfer to its To-do list'
+              : 'Transfer to the inbox'}
+          </TooltipContent>
+        </Tooltip>
         <MoveButton
           title={task.title}
           onMove={() =>
