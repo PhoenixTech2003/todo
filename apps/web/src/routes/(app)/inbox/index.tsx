@@ -227,8 +227,8 @@ function InboxPage() {
     allOverdueStatus === 'LoadingFirstPage' ||
     pendingStatus === 'LoadingFirstPage' ||
     completedStatus === 'LoadingFirstPage'
-  // Tasks from notes that name no list wait here too.
-  const notes = useNoteListTasks('')
+  // Every Notes task not yet transferred waits here too.
+  const notes = useNoteListTasks()
   const isEmpty =
     shownNoteTasks(notes.tasks, { searchTerm }).length === 0 &&
     upcomingTodos.length === 0 &&
@@ -308,7 +308,7 @@ function InboxPage() {
           emptyState={<InboxEmptyState searchActive={searchActive} />}
         >
           <div className="space-y-4 pb-8">
-            <NoteTasksSection listId="" notes={notes} searchTerm={searchTerm} />
+            <NoteTasksSection notes={notes} searchTerm={searchTerm} />
             {allOverdueTodos.length > 0 && (
               <InboxSheet
                 label="Late — every list"

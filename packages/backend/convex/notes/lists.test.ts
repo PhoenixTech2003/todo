@@ -113,6 +113,9 @@ describe("a list's tasks from Notes", () => {
         (t) => t.entryId,
       )
     expect(await inbox()).toEqual(['t1'])
+    // Left out, the list ID takes every task not yet transferred.
+    const all = await user.query(api.notes.lists.noteListTasks, {})
+    expect(all?.tasks.map((t) => t.entryId)).toEqual(['t1', 't2'])
     await t.mutation(internal.notes.mutations.transfer, {
       owner: 'owner',
       noteId: 'note-1',

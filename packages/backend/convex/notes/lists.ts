@@ -11,9 +11,13 @@ import { noteListTaskValidator } from './validators'
  * inbox, under the empty list ID.
  */
 
-/** A list's tasks from Notes, or the inbox's for `''`; null until a snapshot with list tasks arrives. */
+/**
+ * A list's tasks from Notes, those whose note names no list for `''`, or
+ * every one for the inbox when `listId` is left out; null until a snapshot
+ * with list tasks arrives.
+ */
 export const noteListTasks = query({
-  args: { listId: v.string() },
+  args: { listId: v.optional(v.string()) },
   returns: v.union(
     v.null(),
     v.object({ tasks: v.array(noteListTaskValidator), syncedAt: v.number() }),
@@ -28,7 +32,7 @@ export const noteListTasks = query({
     if (!snapshot?.listTasks) return null
     const tasks = []
     for (const task of snapshot.listTasks) {
-      if (task.listId !== listId) continue
+      if (listId !== undefined && task.listId !== listId) continue
       // Transferred here already, before Notes' next snapshot says so.
       const row = await entryRow(ctx, user._id, task.entryId)
       const todo = row?.todoId ? await ctx.db.get(row.todoId) : null

@@ -12,6 +12,7 @@ import type {
   useNoteListTasks,
 } from '@/hooks/use-note-list-tasks'
 import { cn } from '@/lib/utils'
+import { useLocalQuery } from '@/state/hooks'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,8 +28,8 @@ interface NoteTaskFilters {
 }
 
 interface NoteTasksSectionProps extends NoteTaskFilters {
-  /** Empty for the inbox, which takes tasks from notes that name no list. */
-  listId: string
+  /** Left out for the inbox, which shows every task not yet transferred. */
+  listId?: string
   notes: ReturnType<typeof useNoteListTasks>
 }
 
@@ -61,7 +62,7 @@ const errorMessage = (error: unknown, fallback: string) =>
     : fallback
 
 /**
- * Brainstorming tasks whose note sends them to this list (or names none, for
+ * Brainstorming tasks whose note sends them to this list (or all of them, for
  * the inbox), still in Notes. Each can be ticked off in its note or
  * transferred here as a todo.
  */
@@ -71,7 +72,14 @@ export function NoteTasksSection({
   ...filters
 }: NoteTasksSectionProps) {
   const { tasks, toggle, transfer } = notes
-  const place = listId ? 'this list' : 'the inbox'
+  const lists = useLocalQuery('GetUserListsForMove', { searchTerm: undefined })
+  // From the inbox a task goes to its note's list, or stays in the inbox.
+  const placeOf = (task: NoteListTask) =>
+    !task.listId
+      ? 'the inbox'
+      : listId
+        ? 'this list'
+        : (lists.find((list) => list._id === task.listId)?.title ?? 'its list')
   const shown = shownNoteTasks(tasks, filters)
 
   if (!shown.length) return null
@@ -83,7 +91,7 @@ export function NoteTasksSection({
   const handleTransfer = (task: NoteListTask) =>
     toast.promise(transfer(task), {
       loading: 'Transferring from Notes…',
-      success: `"${task.title}" transferred to ${place}`,
+      success: `"${task.title}" transferred to ${placeOf(task)}`,
       error: (error: unknown) =>
         errorMessage(error, 'This task could not be transferred.'),
     })
@@ -95,7 +103,7 @@ export function NoteTasksSection({
         <NoteTaskRow
           key={`${task.noteId}:${task.entryId}`}
           task={task}
-          place={place}
+          place={placeOf(task)}
           onToggle={handleToggle}
           onTransfer={handleTransfer}
         />

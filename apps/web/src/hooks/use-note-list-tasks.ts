@@ -15,11 +15,11 @@ const taskKey = (task: NoteListTask) => `${task.noteId}:${task.entryId}`
  * Ticks and transfers show at once, until the snapshot that includes them
  * arrives. Empty when Notes isn't connected.
  */
-export function useNoteListTasks(listId: string) {
+export function useNoteListTasks(listId?: string) {
   const connection = useQuery(api.notes.queries.connection)
   const snapshot = useQuery(
     api.notes.lists.noteListTasks,
-    connection ? { listId } : 'skip',
+    connection ? (listId === undefined ? {} : { listId }) : 'skip',
   )
   const fill = useAction(api.notes.actions.syncNoteCalendar)
   const complete = useAction(api.notes.actions.completeNoteTask)

@@ -42,8 +42,8 @@ export default function Inbox() {
   const unfiled = useLocalQuery('GetInboxPendingTodos', { searchTerm })
   const upcoming = useLocalQuery('GetAllUpcomingTodos', { today, searchTerm })
   const completed = useLocalQuery('GetInboxCompletedTodos', { searchTerm })
-  // Tasks from notes that name no list wait here too.
-  const notes = useNoteListTasks('')
+  // Every Notes task not yet transferred waits here too.
+  const notes = useNoteListTasks()
   const fromNotes = shownNoteTasks(notes.tasks, { searchTerm, status: 'all' })
   const empty =
     fromNotes.length +
@@ -118,7 +118,6 @@ export default function Inbox() {
       ) : (
         <>
           <NoteTasksSection
-            listId=""
             notes={notes}
             searchTerm={searchTerm}
             status="all"
