@@ -16,6 +16,8 @@ import {
   useFilterArgs,
   useTodoFilters,
 } from '@/components/todos/filters'
+import { NoteTasksSection } from '@/components/todos/note-tasks-section'
+import { useNoteListTasks } from '@/components/todos/use-note-list-tasks'
 import { TodoSections } from '@/components/todos/todo-sections'
 import { IconButton, Screen } from '@/components/ui'
 import { useLocalQuery } from '@/state/hooks'
@@ -37,6 +39,8 @@ export default function Today() {
   const { args, status } = useFilterArgs(filters$)
   const { todos } = useLocalQuery('getTodosByDate', { date: today, ...args })
   const overdue = useLocalQuery('GetAllOverdueTodos', args)
+  // Notes tasks due today and not yet transferred show here too.
+  const notes = useNoteListTasks()
   const daily = useLocalQuery('getTodosByDate', { date: today }).todos
   const overview = dailyOverview(daily)
   const pending = todos.filter((t) => t.status === 'pending')
@@ -117,6 +121,12 @@ export default function Today() {
       </View>
       <PlanLink />
       <WrappedLink now={now.getTime()} />
+      <NoteTasksSection
+        notes={notes}
+        dueDate={today}
+        {...args}
+        status={status}
+      />
       <TodoSections
         resetKey={args}
         overdue={overdue}

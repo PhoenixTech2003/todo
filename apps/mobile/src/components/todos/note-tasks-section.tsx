@@ -17,13 +17,15 @@ const errorMessage = (error: unknown, fallback: string) =>
 type NoteTaskFilters = {
   searchTerm?: string
   priority?: string
+  /** Only tasks due that day, for the Today page. */
+  dueDate?: string
   status: StatusFilter
 }
 
 /** The tasks the section shows under the page's filters, open ones first. */
 export function shownNoteTasks(
   tasks: Array<NoteListTask>,
-  { searchTerm, priority, status }: NoteTaskFilters,
+  { searchTerm, priority, status, dueDate }: NoteTaskFilters,
 ) {
   const term = searchTerm?.toLowerCase()
   return (
@@ -32,6 +34,7 @@ export function shownNoteTasks(
         (task) =>
           (!term || task.title.toLowerCase().includes(term)) &&
           (!priority || task.priority === priority) &&
+          (!dueDate || task.dueDate === dueDate) &&
           (status === 'pending'
             ? !task.completed
             : status === 'completed'
@@ -45,7 +48,7 @@ export function shownNoteTasks(
 
 /**
  * Brainstorming tasks whose note sends them to this list (or all of them, for
- * the inbox), still in Notes. Each can be ticked off in its note or
+ * the inbox, or those due today for Today), still in Notes. Each can be ticked off in its note or
  * transferred here as a todo.
  */
 export function NoteTasksSection({

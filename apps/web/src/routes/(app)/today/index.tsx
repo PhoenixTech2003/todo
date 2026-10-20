@@ -19,6 +19,8 @@ import {
   DocketRowsSkeleton,
 } from '@/components/app/docket'
 import { TodoSectionHeading } from '@/components/app/todos/section-heading'
+import { NoteTasksSection } from '@/components/app/todos/note-tasks-section'
+import { useNoteListTasks } from '@/hooks/use-note-list-tasks'
 import { CreateCalendarTaskDialog } from '@/components/app/calendar/create-calendar-task-dialog'
 
 import { SearchInput } from '@/components/app/search-box'
@@ -57,6 +59,9 @@ function TodayPage() {
     searchTerm: deps.searchTerm,
     priority: deps.priority === 'all' ? undefined : deps.priority,
   })
+
+  // Notes tasks due today and not yet transferred show here too.
+  const notes = useNoteListTasks()
 
   const [localSearch, setLocalSearch] = useState(searchTerm ?? '')
   const [localPriority, setLocalPriority] = useState(priority ?? 'all')
@@ -186,6 +191,13 @@ function TodayPage() {
 
       <ScrollArea className="w-full flex-1">
         <div className="space-y-4 pb-8">
+          <NoteTasksSection
+            notes={notes}
+            dueDate={deps.today}
+            searchTerm={searchTerm}
+            priority={priority}
+            status={status}
+          />
           {(status === 'overdue' ||
             ((!status || status === 'all') && overdueTodos.length > 0)) && (
             <Docket>
