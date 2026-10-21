@@ -10,8 +10,8 @@ import { GUTTER } from '@/components/app/docket'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
 
 /**
- * A part, printed as the entry it is: the same checkbox, the same note beneath
- * the title, the same gutter of time on the right. The only thing that marks
+ * A part, printed as the entry it is: the same checkbox, the same title, the
+ * same gutter of time on the right. The only thing that marks
  * it as subordinate is the sheet it sits on.
  */
 export function SubtaskItem({
@@ -54,11 +54,6 @@ export function SubtaskItem({
           >
             {st.title}
           </span>
-          {st.description && (
-            <span className="line-clamp-1 text-xs leading-relaxed text-muted-foreground">
-              {st.description}
-            </span>
-          )}
         </span>
       </label>
 

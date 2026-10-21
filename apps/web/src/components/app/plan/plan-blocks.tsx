@@ -481,7 +481,7 @@ function nextStatus(todo: Todo): Todo['status'] {
     : 'pending'
 }
 
-/** The todo where it lives, with its sheet open. */
+/** The todo's own page. */
 function TodoLink({
   todo,
   className,
@@ -491,18 +491,12 @@ function TodoLink({
   className?: string
   children: ReactNode
 }) {
-  const { listId, workspaceId } = todo.location ?? {}
-  return listId && workspaceId ? (
+  return (
     <Link
-      to="/dashboard/workspace/$workspaceId/lists/$listId/todos"
-      params={{ workspaceId, listId }}
-      search={{ view: 'list', open: todo._id }}
+      to="/todos/$todoId"
+      params={{ todoId: todo._id }}
       className={className}
     >
-      {children}
-    </Link>
-  ) : (
-    <Link to="/inbox" search={{ open: todo._id }} className={className}>
       {children}
     </Link>
   )

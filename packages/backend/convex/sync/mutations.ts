@@ -14,6 +14,7 @@ import {
   remindersOf,
   replaceEarliestReminder,
 } from '../notifications/reminderTimes'
+import { carryDescription } from '../descriptions/model'
 import { kindValidator, patchValidator } from './validators'
 import {
   bumpHead,
@@ -51,6 +52,13 @@ export const write = mutation({
       updatedAt: Date.now(),
       lastWriteId: args.writeId,
     }
+    // Once a description has editor history, the plain text is its frozen
+    // seed; builds from before the editor must not change it.
+    if (
+      args.kind === 'todos' &&
+      (row as Doc<'todos'> | null)?.descriptionVersion
+    )
+      delete patch.description
     const relation = parents[args.kind]
     let inheritedDelete = false
     if (relation) {
@@ -92,7 +100,10 @@ export const write = mutation({
       )
     }
     if (args.kind === 'todos')
-      Object.assign(patch, todoMarks(previous as Doc<'todos'> | null, args.fields))
+      Object.assign(
+        patch,
+        todoMarks(previous as Doc<'todos'> | null, args.fields),
+      )
     if (
       args.kind === 'subTasks' &&
       args.fields.completed !== undefined &&
@@ -117,6 +128,7 @@ export const write = mutation({
         if (existing) row = existing
       }
     }
+    const creating = !row
     if (row) {
       await ctx.db.patch(row._id, patch)
     } else {
@@ -136,6 +148,7 @@ export const write = mutation({
     if (args.kind === 'todos') {
       const todoId = ctx.db.normalizeId('todos', row._id)!
       await scheduleTodo(ctx, todoId)
+      if (creating) await carryDescription(ctx, user._id, row as Doc<'todos'>)
       if (args.fields.status !== undefined)
         await queueTodoCompletion(ctx, todoId, previous?.status)
     }

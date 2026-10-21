@@ -67,6 +67,7 @@
     "@tanstack/router-plugin": "^1.168.42",
     "@tanstack/zod-adapter": "^1.167.0",
     "@todo/backend": "workspace:*",
+    "@todo/description": "workspace:*",
     "@vorthain/tab-safe-timers": "^0.2.6",
     "better-auth": "~1.6.15",
     "chrono-node": "^2.10.1",

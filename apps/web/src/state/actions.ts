@@ -10,7 +10,7 @@ import type { Kind, RecordData, Replica } from './model'
 
 type DueFields = Pick<
   RecordData,
-  'title' | 'description' | 'dueDate' | 'priority' | 'recurrence'
+  'title' | 'dueDate' | 'priority' | 'recurrence'
 > & {
   /** Push reminders; left out on an update, they stay as they were. */
   reminders?: Array<number>
@@ -199,9 +199,9 @@ export function changesFor<T extends keyof ActionArgs>(
     case 'createTodo':
     case 'updateTodo': {
       if (type === 'createTodo' && a.listId) get(a.listId, 'lists')
+      // The description is its own document, edited on the todo's page.
       const fields = {
         title: title(a.title),
-        description: a.description ?? null,
         ...due(a.dueDate),
         priority: a.priority ?? 'none',
         recurrence: a.dueDate ? (a.recurrence ?? null) : null,

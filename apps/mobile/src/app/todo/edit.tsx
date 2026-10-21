@@ -63,7 +63,6 @@ export default function EditTodo() {
 
   const form$ = useObservable({
     title: todo?.title ?? '',
-    description: todo?.description ?? '',
     due: {
       date: todo?.dueDate ?? params.date ?? '',
       time: todo?.dueTime ?? '',
@@ -97,7 +96,6 @@ export default function EditTodo() {
             ?.rule
     const fields = {
       title: form.title,
-      description: form.description.trim() || undefined,
       dueDate: dueArgument(form.due),
       priority: form.priority,
       recurrence: form.due.date ? rule : undefined,
@@ -165,14 +163,6 @@ export default function EditTodo() {
           </Text>
         </Pressable>
       )}
-      <Field
-        value$={form$.description}
-        label="Note"
-        placeholder="Anything worth remembering"
-        multiline
-        className="min-h-20"
-        textAlignVertical="top"
-      />
       <DueFields due$={form$.due} />
       <ReminderField reminders$={form$.reminders} due={due} />
       {due.date ? (

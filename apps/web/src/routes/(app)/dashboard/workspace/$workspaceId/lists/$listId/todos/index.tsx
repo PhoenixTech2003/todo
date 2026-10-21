@@ -26,8 +26,6 @@ const viewModeSchema = z.object({
   searchTerm: z.string().optional(),
   priority: z.enum(['all', 'high', 'medium', 'low', 'none']).optional(),
   status: z.enum(['all', 'pending', 'overdue', 'completed']).optional(),
-  /** A todo whose sheet opens on arrival, e.g. from the day's plan. */
-  open: z.string().optional(),
 })
 
 export const Route = createFileRoute(

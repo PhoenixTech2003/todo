@@ -10,6 +10,9 @@
 
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
+import type * as descriptions_model from "../descriptions/model.js";
+import type * as descriptions_mutations from "../descriptions/mutations.js";
+import type * as descriptions_queries from "../descriptions/queries.js";
 import type * as habits_xp from "../habits/xp.js";
 import type * as http from "../http.js";
 import type * as notes_actions from "../notes/actions.js";
@@ -62,6 +65,9 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   crons: typeof crons;
+  "descriptions/model": typeof descriptions_model;
+  "descriptions/mutations": typeof descriptions_mutations;
+  "descriptions/queries": typeof descriptions_queries;
   "habits/xp": typeof habits_xp;
   http: typeof http;
   "notes/actions": typeof notes_actions;

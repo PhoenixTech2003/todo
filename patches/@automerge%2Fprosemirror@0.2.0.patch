@@ -1,0 +1,482 @@
+diff --git a/dist/pmToAm.js b/dist/pmToAm.js
+index 9f2800b20bc6eb048a7b540d77abe6a07fe1f07b..dcab67b109a860e94755ed4eecfefe3aef5828d0 100644
+--- a/dist/pmToAm.js
++++ b/dist/pmToAm.js
+@@ -27,7 +27,9 @@ doc, pmDoc, path) {
+             throw new Error("Could not apply step to document");
+         }
+         pmDoc = nextDoc;
+-        spans = automerge.spans(doc, path);
++        // Only a following step needs spans for the changed document.
++        if (step !== steps[steps.length - 1])
++            spans = automerge.spans(doc, path);
+     }
+     flushMarks();
+ }
+@@ -38,7 +40,7 @@ doc, pmDoc, path) {
+         replaceStep(adapter, spans, step, doc, path, pmDoc);
+     }
+     else if (stepId === "replaceAround") {
+-        replaceAroundStep(adapter, step, doc, pmDoc, path);
++        replaceAroundStep(adapter, spans, step, doc, pmDoc, path);
+     }
+     else if (stepId === "removeMark") {
+         removeMarkStep(adapter, spans, step, doc, path);
+@@ -46,6 +48,24 @@ doc, pmDoc, path) {
+ }
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ function replaceStep(adapter, spans, step, doc, field, pmDoc) {
++    // Backspace/Delete have an empty slice. Only text within one textblock can
++    // be spliced directly; joins and atom deletions need structural conversion.
++    if (step.slice.size === 0 && step.from < step.to) {
++        const from = pmDoc.resolve(step.from);
++        const to = pmDoc.resolve(step.to);
++        if (from.sameParent(to) && from.parent.isTextblock &&
++            pmDoc.slice(step.from, step.to).content.content.every(node => node.isText)) {
++            const range = pmRangeToAmRange(adapter, spans, { from: step.from, to: step.to });
++            if (range == null) {
++                throw new Error(`Could not find range (${step.from}, ${step.to}) in render tree`);
++            }
++            automerge.splice(doc, field, Math.min(range.start, range.end), Math.abs(range.end - range.start), "");
++            return;
++        }
++    }
++    if (splitStep(adapter, spans, step, doc, field, pmDoc)) {
++        return;
++    }
+     if (step.slice.content.childCount === 1 &&
+         step.slice.content.firstChild?.isText) {
+         // This is a text insertion or deletion
+@@ -74,18 +94,235 @@ function replaceStep(adapter, spans, step, doc, field, pmDoc) {
+     if (applied == null) {
+         throw new Error("Could not apply step to document");
+     }
+-    const newSpans = pmNodeToSpans(adapter, applied);
+-    automerge.updateSpans(doc, field, newSpans, adapter.updateSpansConfig());
++    replaceSpans(adapter, spans, doc, field, pmNodeToSpans(adapter, applied));
+ }
+-function replaceAroundStep(adapter, step, 
++// Enter closes and reopens `depth` empty nodes at a caret. Insert only the new
++// block markers rather than diffing the whole document with updateSpans.
++function splitStep(adapter, spans, step, doc, field, pmDoc) {
++    const { content, openStart: depth, openEnd } = step.slice;
++    if (step.from !== step.to || depth < 1 || openEnd !== depth || content.childCount !== 2) {
++        return false;
++    }
++    const $pos = pmDoc.resolve(step.from);
++    if (!$pos.parent.isTextblock || $pos.depth < depth) {
++        return false;
++    }
++    for (let node of [content.firstChild, content.lastChild]) {
++        for (let level = 1; level < depth; level++) {
++            if (node.childCount !== 1) {
++                return false;
++            }
++            node = node.firstChild;
++        }
++        if (!node.isTextblock || node.childCount !== 0) {
++            return false;
++        }
++    }
++    const range = pmRangeToAmRange(adapter, spans, { from: step.from, to: step.to });
++    const applied = step.apply(pmDoc).doc;
++    if (range == null || applied == null) {
++        return false;
++    }
++    // Count markers (blocks and embeds) before the caret; the new markers follow them.
++    let index = 0;
++    let before = 0;
++    let total = 0;
++    for (const span of spans) {
++        if (span.type === "block") {
++            total++;
++            if (index < range.start) {
++                before++;
++            }
++            index++;
++        }
++        else {
++            index += span.value.length;
++        }
++    }
++    const markers = pmNodeToSpans(adapter, applied).filter(span => span.type === "block");
++    if (markers.length !== total + depth) {
++        return false;
++    }
++    for (let offset = 0; offset < depth; offset++) {
++        automerge.splitBlock(doc, field, range.start + offset, markers[before + offset].value);
++    }
++    return true;
++}
++function replaceAroundStep(adapter, spans, step, 
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ doc, pmDoc, field) {
+     const applied = step.apply(pmDoc).doc;
+     if (applied == null) {
+         throw new Error("Could not apply step to document");
+     }
+-    const newSpans = pmNodeToSpans(adapter, applied);
+-    automerge.updateSpans(doc, field, newSpans, adapter.updateSpansConfig());
++    replaceSpans(adapter, spans, doc, field, pmNodeToSpans(adapter, applied));
++}
++// updateSpans is quadratic in the number of mark runs, so pasting formatted
++// text could freeze the editor for seconds. Keep the unchanged prefix and suffix
++// and rewrite only the middle with splice, splitBlock and mark, which is linear.
++function replaceSpans(adapter, spans, doc, field, newSpans) {
++    const before = mergeTextSpans(spans);
++    const after = mergeTextSpans(newSpans);
++    const prefix = commonLength(before, after, false);
++    const limit = Math.min(spansLength(before), spansLength(after)) - prefix;
++    const suffix = Math.min(commonLength(before.slice().reverse(), after.slice().reverse(), true), limit);
++    const removed = spansLength(before) - prefix - suffix;
++    const inserted = sliceSpans(after, prefix, spansLength(after) - suffix);
++    const boundaryMarks = new Set([
++        ...Object.keys(marksAt(before, prefix - 1)),
++        ...Object.keys(marksAt(before, prefix + removed)),
++    ]);
++    if (removed > 0) {
++        automerge.splice(doc, field, prefix, removed, "");
++    }
++    let index = prefix;
++    const runs = [];
++    for (const span of inserted) {
++        if (span.type === "block") {
++            automerge.splitBlock(doc, field, index, span.value);
++            index += 1;
++        }
++        else {
++            automerge.splice(doc, field, index, 0, span.value);
++            runs.push({ start: index, end: index + span.value.length, marks: definedMarks(span.marks) });
++            index += span.value.length;
++        }
++    }
++    if (index === prefix) {
++        return;
++    }
++    // Inserted text inherits expanding marks from its neighbours; clear those
++    // first, then apply each run's own marks, merging adjacent equal runs.
++    for (const name of boundaryMarks) {
++        automerge.unmark(doc, field, { start: prefix, end: index, expand: "none" }, name);
++    }
++    const open = new Map();
++    const flush = (name) => {
++        const mark = open.get(name);
++        const inclusive = adapter.markMappings.find(m => m.automergeMarkName === name)?.prosemirrorMark.spec.inclusive ?? true;
++        automerge.mark(doc, field, { start: mark.start, end: mark.end, expand: inclusive ? "both" : "none" }, name, mark.value);
++        open.delete(name);
++    };
++    for (const run of runs) {
++        for (const [name, mark] of open) {
++            if (mark.end !== run.start || !sameValue(run.marks[name], mark.value)) {
++                flush(name);
++            }
++        }
++        for (const [name, value] of Object.entries(run.marks)) {
++            const mark = open.get(name);
++            if (mark == null) {
++                open.set(name, { start: run.start, end: run.end, value });
++            }
++            else {
++                mark.end = run.end;
++            }
++        }
++    }
++    for (const name of [...open.keys()]) {
++        flush(name);
++    }
++}
++function definedMarks(marks) {
++    return Object.fromEntries(Object.entries(marks ?? {}).filter(([, value]) => value != null));
++}
++function mergeTextSpans(spans) {
++    const result = [];
++    for (const span of spans) {
++        const last = result[result.length - 1];
++        if (span.type === "text" && last?.type === "text" && sameValue(definedMarks(last.marks), definedMarks(span.marks))) {
++            result[result.length - 1] = { ...last, value: last.value + span.value };
++        }
++        else if (span.type !== "text" || span.value.length > 0) {
++            result.push(span);
++        }
++    }
++    return result;
++}
++function spanLength(span) {
++    return span.type === "text" ? span.value.length : 1;
++}
++function spansLength(spans) {
++    return spans.reduce((total, span) => total + spanLength(span), 0);
++}
++// Length of the leading run shared by both span lists, or of the trailing run
++// when `reversed` (the lists are reversed; text is compared from its end).
++function commonLength(a, b, reversed) {
++    let length = 0;
++    for (let i = 0; i < a.length && i < b.length; i++) {
++        const x = a[i];
++        const y = b[i];
++        if (x.type !== y.type) {
++            return length;
++        }
++        if (x.type === "block") {
++            if (!sameValue(x.value, y.value)) {
++                return length;
++            }
++            length += 1;
++            continue;
++        }
++        if (!sameValue(definedMarks(x.marks), definedMarks(y.marks))) {
++            return length;
++        }
++        const max = Math.min(x.value.length, y.value.length);
++        let same = 0;
++        while (same < max &&
++            (reversed
++                ? x.value[x.value.length - 1 - same] === y.value[y.value.length - 1 - same]
++                : x.value[same] === y.value[same])) {
++            same++;
++        }
++        length += same;
++        if (same < x.value.length || same < y.value.length) {
++            return length;
++        }
++    }
++    return length;
++}
++function sliceSpans(spans, start, end) {
++    const result = [];
++    let index = 0;
++    for (const span of spans) {
++        const length = spanLength(span);
++        const from = Math.max(start, index);
++        const to = Math.min(end, index + length);
++        if (from < to) {
++            result.push(span.type === "text"
++                ? { ...span, value: span.value.slice(from - index, to - index) }
++                : span);
++        }
++        index += length;
++    }
++    return result;
++}
++function marksAt(spans, target) {
++    let index = 0;
++    for (const span of spans) {
++        const length = spanLength(span);
++        if (target >= index && target < index + length) {
++            return span.type === "text" ? definedMarks(span.marks) : {};
++        }
++        index += length;
++    }
++    return {};
++}
++function sameValue(a, b) {
++    if (a === b) {
++        return true;
++    }
++    if (automerge.isImmutableString(a) || automerge.isImmutableString(b)) {
++        return a != null && b != null && a.toString() === b.toString();
++    }
++    if (Array.isArray(a) || Array.isArray(b)) {
++        return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
++            a.every((value, i) => sameValue(value, b[i]));
++    }
++    if (a == null || b == null || typeof a !== "object" || typeof b !== "object") {
++        return false;
++    }
++    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
++    return [...keys].every(key => sameValue(a[key], b[key]));
+ }
+ function applyAddMarkSteps(adapter, spans, steps, doc, field) {
+     const marks = steps.map(step => {
+diff --git a/dist/syncPlugin.js b/dist/syncPlugin.js
+index 2ca0286c3b6674cb86fcd82ce95af769bb9a628f..3b791061e6eaf5e0bc3dc59b382fb45c22363ac3 100644
+--- a/dist/syncPlugin.js
++++ b/dist/syncPlugin.js
+@@ -7,22 +7,75 @@ import { patchesToTr } from "./patchesToTr.js";
+ import { ChangeSet } from "prosemirror-changeset";
+ import { isArrayEqual } from "./utils.js";
+ export const syncPluginKey = new PluginKey("automerge-sync");
++// amToPm/patchSpans mutate spans and nested block values in place; keep the
++// cached copy intact. Automerge scalar wrappers are immutable and shared.
++function cloneSpanValue(value) {
++    if (Array.isArray(value))
++        return value.map(cloneSpanValue);
++    if (value != null && Object.getPrototypeOf(value) === Object.prototype) {
++        return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, cloneSpanValue(v)]));
++    }
++    return value;
++}
++// amToPm renders intermediate states between patches and throws when one is
++// not a valid document, e.g. a list item split before a nested list briefly
++// has no paragraph. Replace only the range that differs from the final doc.
++function replaceDifference(state, doc) {
++    const start = state.doc.content.findDiffStart(doc.content);
++    if (start == null)
++        return null;
++    let { a: endA, b: endB } = state.doc.content.findDiffEnd(doc.content);
++    const overlap = start - Math.min(endA, endB);
++    if (overlap > 0) {
++        endA += overlap;
++        endB += overlap;
++    }
++    const tr = state.tr.replace(start, endA, doc.slice(start, endB));
++    try {
++        tr.setSelection(Selection.fromJSON(tr.doc, state.selection.toJSON()));
++    }
++    catch (e) {
++        if (!(e instanceof RangeError))
++            throw e;
++    }
++    return tr.setStoredMarks(state.storedMarks);
++}
+ export const syncPlugin = ({ adapter, handle, path, }) => {
+     let ignoreTr = false;
++    // am.spans walks the whole document, so every call costs O(note size). Cache
++    // it per immutable doc so each edit needs at most one fresh walk.
++    const spansCache = new WeakMap();
++    const cachedSpans = (doc) => {
++        let spans = spansCache.get(doc);
++        if (spans == null) {
++            spans = am.spans(doc, path);
++            spansCache.set(doc, spans);
++        }
++        return spans;
++    };
+     const plugin = new Plugin({
+         key: syncPluginKey,
+         view: view => {
+             const onPatch = ({ doc, patches, patchInfo, }) => {
+                 if (ignoreTr)
+                     return;
+-                const tr = patchesToTr({
+-                    adapter,
+-                    path,
+-                    before: patchInfo.before,
+-                    after: doc,
+-                    patches,
+-                    state: view.state,
+-                });
++                let tr;
++                try {
++                    tr = patchesToTr({
++                        adapter,
++                        path,
++                        before: patchInfo.before,
++                        after: doc,
++                        patches,
++                        state: view.state,
++                    });
++                }
++                catch {
++                    tr = replaceDifference(view.state, pmDocFromSpans(adapter, cachedSpans(doc)));
++                    if (tr == null)
++                        return;
++                    tr.setMeta("addToHistory", false);
++                }
+                 ignoreTr = true;
+                 view.dispatch(tr);
+                 ignoreTr = false;
+@@ -42,12 +95,12 @@ export const syncPlugin = ({ adapter, handle, path, }) => {
+                 return undefined;
+             const docBefore = handle.doc();
+             const headsBefore = am.getHeads(docBefore);
+-            const spansBefore = am.spans(docBefore, path);
++            const spansBefore = cachedSpans(docBefore);
+             // Apply transactions to the automerge doc
+             ignoreTr = true;
+             handle.change((doc) => {
+-                for (const tx of transactions) {
+-                    const spans = am.spans(doc, path);
++                for (const [index, tx] of transactions.entries()) {
++                    const spans = index === 0 ? spansBefore : am.spans(doc, path);
+                     pmToAm(adapter, spans, tx.steps, doc, tx.docs[0], path);
+                 }
+             });
+@@ -55,14 +108,24 @@ export const syncPlugin = ({ adapter, handle, path, }) => {
+             //eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+             const docAfter = handle.doc();
+             const headsAfter = am.getHeads(docAfter);
+-            const spansAfter = am.spans(docAfter, path);
+             // Ignore if nothing changed.
+             if (isArrayEqual(headsBefore, headsAfter))
+                 return undefined;
+             // Check if ProseMirror doc matches the AutoMerge doc
+             // by comparing changesets between the two transactions.
+             const patches = am.diff(docAfter, headsBefore, headsAfter);
+-            const tx = amToPm(adapter, spansBefore, patches, path, oldState.tr);
++            // Replaying patches walks the note once per patch, so a large paste
++            // would take seconds. Compare against the rendered document instead.
++            if (patches.length > 100) {
++                return replaceDifference(state, pmDocFromSpans(adapter, cachedSpans(docAfter))) ?? undefined;
++            }
++            let tx;
++            try {
++                tx = amToPm(adapter, cloneSpanValue(spansBefore), patches, path, oldState.tr);
++            }
++            catch {
++                return replaceDifference(state, pmDocFromSpans(adapter, cachedSpans(docAfter))) ?? undefined;
++            }
+             let amChangeSet = ChangeSet.create(oldState.doc);
+             amChangeSet = amChangeSet.addSteps(oldState.doc, tx.mapping.maps, undefined);
+             let pmChangeSet = ChangeSet.create(oldState.doc);
+@@ -92,7 +155,7 @@ export const syncPlugin = ({ adapter, handle, path, }) => {
+             //
+             // We now need to fix up the ProseMirror document to match this
+             // Replace the diff range in ProseMirror doc from the AutoMerge doc.
+-            const doc = pmDocFromSpans(adapter, spansAfter);
++            const doc = pmDocFromSpans(adapter, cachedSpans(docAfter));
+             const slice = doc.slice(diff.from, diff.to);
+             const tr = state.tr;
+             tr.replace(diff.from, diff.to, slice);
+diff --git a/dist/traversal.js b/dist/traversal.js
+index b320acd7f0d09e6a64efd295d3368e72df3beaef..0d079581f1ecdc2f0ab09f9653c5329766219fac 100644
+--- a/dist/traversal.js
++++ b/dist/traversal.js
+@@ -88,7 +88,7 @@ attrs, children) {
+     return schema.node(nodeName, knownAttrs, children);
+ }
+ export function amSpliceIdxToPmIdx(adapter, spans, target) {
+-    const events = eventsWithIndexChanges(traverseSpans(adapter, spans));
++    const events = eventsWithIndexChanges(traverseSpans(adapter, spans), adapter.schema);
+     let maxInsertableIndex = null;
+     for (const state of events) {
+         if (state.before.amIdx >= target && maxInsertableIndex != null) {
+@@ -115,7 +115,7 @@ export function amSpliceIdxToPmIdx(adapter, spans, target) {
+     return maxInsertableIndex;
+ }
+ export function amIdxToPmBlockIdx(adapter, spans, target) {
+-    const events = eventsWithIndexChanges(traverseSpans(adapter, spans));
++    const events = eventsWithIndexChanges(traverseSpans(adapter, spans), adapter.schema);
+     let lastBlockStart = null;
+     let isFirstTag = true;
+     for (const state of events) {
+@@ -142,7 +142,9 @@ export function amIdxToPmBlockIdx(adapter, spans, target) {
+     }
+     return lastBlockStart;
+ }
+-export function* eventsWithIndexChanges(events) {
++// Block leaves such as images and rules arrive as open/close tags, but occupy a
++// single ProseMirror position; counting both tags shifted every later position.
++export function* eventsWithIndexChanges(events, schema) {
+     let pmOffset = 0;
+     let amOffset = -1;
+     while (true) {
+@@ -155,7 +157,8 @@ export function* eventsWithIndexChanges(events) {
+         if (event.type === "openTag" && event.tag !== "doc") {
+             pmOffset += 1;
+         }
+-        else if (event.type === "closeTag" && event.tag !== "doc") {
++        else if (event.type === "closeTag" && event.tag !== "doc" &&
++            !schema?.nodes[event.tag]?.isLeaf) {
+             pmOffset += 1;
+         }
+         else if (event.type === "leafNode") {
+@@ -633,7 +636,7 @@ function blockEvent(adapter, block) {
+     };
+ }
+ export function pmRangeToAmRange(adapter, spans, { from, to }) {
+-    const events = eventsWithIndexChanges(traverseSpans(adapter, spans));
++    const events = eventsWithIndexChanges(traverseSpans(adapter, spans), adapter.schema);
+     let amStart = null;
+     let amEnd = null;
+     let maxPmIdxSeen = null;

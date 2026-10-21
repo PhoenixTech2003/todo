@@ -1,0 +1,534 @@
+/*
+ * The description editor, after the Notes editor. Hosts provide the colour
+ * variables (--background, --foreground, --card, --popover, --muted,
+ * --muted-foreground, --border, --ring, --primary, --primary-foreground,
+ * --destructive); set `data-theme="dark"` or a `.dark` ancestor for dark ink.
+ */
+
+.de-root {
+  --text-blue: #3a5bd0;
+  --text-red: #c8453d;
+  --text-green: #4f7a4a;
+  --text-ochre: #a8781e;
+  --text-grey: #686c72;
+  --highlight: #f6e3a1;
+  --de-serif:
+    'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, ui-serif, serif;
+  --de-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--foreground);
+}
+
+.dark .de-root,
+[data-theme='dark'] .de-root {
+  --text-blue: #8fa8f5;
+  --text-red: #ef8a82;
+  --text-green: #8fbf85;
+  --text-ochre: #d9a94f;
+  --text-grey: #9a9ea4;
+  --highlight: #5c4a1a;
+}
+
+.de-loading {
+  min-height: 12rem;
+}
+
+/* --- Toolbar ------------------------------------------------------------ */
+
+.de-bar {
+  position: sticky;
+  z-index: 20;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+
+.de-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.de-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.de-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.de-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.de-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.de-button:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.de-button[aria-pressed='true'] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.de-button:disabled,
+.de-text-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.de-button:focus-visible,
+.de-text-button:focus-visible,
+.de-select:focus-visible,
+.de-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.de-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.de-select {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 8px;
+  margin-right: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+}
+
+.de-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+
+.de-toolbar.de-rail {
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 6px 8px;
+}
+
+.de-rail-label {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.de-close {
+  margin-left: auto;
+}
+
+.de-input {
+  flex: 1;
+  min-width: 10rem;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+}
+
+.de-text-button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.de-text-button:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.de-primary,
+.de-primary:hover:not(:disabled) {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.de-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 15%, transparent);
+}
+
+.de-menu {
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover);
+  box-shadow: 0 4px 16px -4px rgb(0 0 0 / 0.18);
+}
+
+.de-footer {
+  padding: 8px 4px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--muted-foreground);
+}
+
+/* --- Document ----------------------------------------------------------- */
+
+.de-content {
+  --margin-gap: 1.25rem;
+  position: relative;
+  padding-left: var(--margin-gap);
+  margin-top: 1.25rem;
+}
+
+/* A faint margin rule, like the Notes sheet. The body sits to its right. */
+.de-content::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 1px;
+  background: var(--border);
+}
+
+.de-root .tiptap {
+  outline: none;
+  min-height: 12rem;
+  font-family: var(--de-serif);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.de-root .tiptap > :first-child {
+  margin-top: 0;
+}
+
+.de-root .tiptap p {
+  margin: 0 0 0.9rem;
+}
+
+.de-root .tiptap h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin: 2rem 0 0.6rem;
+}
+
+.de-root .tiptap h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 1.6rem 0 0.5rem;
+}
+
+.de-root .tiptap h4 {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.4rem 0 0.4rem;
+}
+
+.de-root .tiptap ul,
+.de-root .tiptap ol {
+  padding-left: 1.5rem;
+  margin: 0 0 0.9rem;
+}
+
+.de-root .tiptap ul {
+  list-style: disc;
+}
+
+.de-root .tiptap ol {
+  list-style: decimal;
+}
+
+.de-root .tiptap li {
+  margin-bottom: 0.25rem;
+}
+
+.de-root .tiptap li p {
+  margin-bottom: 0;
+}
+
+.de-root .tiptap li::marker {
+  color: var(--muted-foreground);
+}
+
+.de-root .tiptap blockquote {
+  border-left: 2px solid var(--border);
+  padding-left: 1rem;
+  margin: 1.25rem 0;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.de-root .tiptap strong {
+  font-weight: 600;
+}
+
+.de-root .tiptap a {
+  color: var(--ring);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.de-root .tiptap hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
+}
+
+/* The block the cursor is in gets a mark on the margin rule. */
+.de-root .tiptap .has-focus {
+  position: relative;
+}
+
+.de-root .tiptap.ProseMirror-focused .has-focus::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--margin-gap) - 1px);
+  top: 0.3em;
+  bottom: 0.3em;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.de-root .tiptap p.is-editor-empty:first-child {
+  position: relative;
+}
+
+.de-root .tiptap p.is-editor-empty:first-child::after {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+
+.de-root .tiptap .ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.de-root .tiptap mark {
+  background: var(--highlight);
+  color: inherit;
+  padding: 0 0.15em;
+  border-radius: 0.15rem;
+}
+
+.de-root .tiptap code {
+  font-family: var(--de-mono);
+  font-size: 0.85em;
+  background: var(--muted);
+  padding: 0.15em 0.35em;
+  border-radius: 0.3rem;
+}
+
+.de-root .tiptap pre {
+  font-family: var(--de-mono);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.9rem 1rem;
+  margin: 1.25rem 0;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.de-root .tiptap pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.de-root .hljs-comment,
+.de-root .hljs-quote {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.de-root .hljs-keyword,
+.de-root .hljs-selector-tag,
+.de-root .hljs-literal,
+.de-root .hljs-name,
+.de-root .hljs-tag {
+  color: var(--text-blue);
+}
+
+.de-root .hljs-string,
+.de-root .hljs-attr,
+.de-root .hljs-attribute,
+.de-root .hljs-addition {
+  color: var(--text-green);
+}
+
+.de-root .hljs-number,
+.de-root .hljs-symbol,
+.de-root .hljs-bullet,
+.de-root .hljs-variable,
+.de-root .hljs-template-variable {
+  color: var(--text-ochre);
+}
+
+.de-root .hljs-title,
+.de-root .hljs-section,
+.de-root .hljs-type {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.de-root .hljs-deletion {
+  color: var(--destructive);
+}
+
+.de-root .tiptap ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.de-root .tiptap ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.de-root .tiptap ul[data-type='taskList'] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.3em;
+}
+
+.de-root .tiptap ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+}
+
+.de-root .tiptap ul[data-type='taskList'] input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 1rem;
+  height: 1rem;
+}
+
+.de-root .tiptap ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+.de-root .tiptap .tableWrapper {
+  overflow-x: auto;
+  margin: 1.5rem 0;
+}
+
+.de-root .tiptap table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.95em;
+}
+
+.de-root .tiptap th,
+.de-root .tiptap td {
+  position: relative;
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  text-align: left;
+}
+
+.de-root .tiptap th {
+  background: var(--muted);
+  font-weight: 600;
+}
+
+.de-root .tiptap th p,
+.de-root .tiptap td p {
+  margin-bottom: 0;
+}
+
+.de-root .tiptap .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ring) 12%, transparent);
+  pointer-events: none;
+}
+
+.de-root .tiptap .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -2px;
+  width: 4px;
+  background: var(--ring);
+  pointer-events: none;
+}
+
+.de-root .tiptap.resize-cursor {
+  cursor: col-resize;
+}
+
+/* Touch screens have no hover, and the left margin has no room for the
+   floating menu; the toolbar already offers the same blocks. */
+@media (pointer: coarse) {
+  .de-floating {
+    display: none;
+  }
+  .de-button {
+    width: 36px;
+    height: 36px;
+  }
+}

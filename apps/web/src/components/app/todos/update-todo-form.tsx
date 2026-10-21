@@ -20,7 +20,6 @@ import {
 import {
   EntryLine,
   LineError,
-  NoteInput,
   SlipActions,
   submitOnModEnter,
 } from './entry-slip'
@@ -52,7 +51,6 @@ export function UpdateTodoForm({
     : undefined
   const defaultValues: z.input<typeof createTodoFormSchema> = {
     title: todo.title,
-    description: todo.description,
     dueDate: parsedDate,
     recurrence: todo.recurrence,
     priority: todo.priority,
@@ -74,7 +72,6 @@ export function UpdateTodoForm({
       const updateTodoPromise = updateTodo({
         todoId: todo._id,
         title,
-        description: formData.value.description,
         dueDate: formData.value.dueDate
           ? formatInTimeZone(
               formData.value.dueDate,
@@ -171,19 +168,6 @@ export function UpdateTodoForm({
                     </>
                   )
                 }}
-              />
-
-              <form.Field
-                name="description"
-                children={(field) => (
-                  <NoteInput
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value ?? ''}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                )}
               />
             </EntryLine>
           )}

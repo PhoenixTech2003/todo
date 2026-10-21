@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import {
   ExternalLink,
   FolderInput,
@@ -11,19 +11,18 @@ import {
   Trash2,
 } from 'lucide-react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
-import { forwardRef, useMemo, useState } from 'react'
+import { forwardRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { toast } from 'sonner'
 import { DeleteDialog } from '../delete-dialog'
-import { TodoSheet } from './todo-sheet'
 import { SubtaskMeter } from './subtask-meter'
 import { TodoCheckInput } from './todo-check-input'
 import { UpdateTodoForm } from './update-todo-form'
 import { PRIORITY_SPINE } from './entry-fields'
 import { EntrySlip } from './entry-slip'
-import type { Id } from '@todo/backend/convex/_generated/dataModel'
+import { MoveTodoDialog, useMoveTodo } from './move-todo-dialog'
 import type { Todo, TodoLocation } from '@/types/global'
-import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { useLocalMutation } from '@/state/hooks'
 import { cn, truncateText } from '@/lib/utils'
 import { GUTTER } from '@/components/app/docket'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
@@ -39,14 +38,6 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
 
 interface TodoCardProps {
   todo: Todo & { location?: TodoLocation }
@@ -94,38 +85,19 @@ function TodoLocationChip({ location }: { location: TodoLocation }) {
 
 export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
   ({ todo, variant = 'entry' }: TodoCardProps, ref) => {
-    // `?open=<id>` opens this todo's sheet on arrival; closing it drops the param.
-    const { open } = useSearch({ strict: false })
     const navigate = useNavigate()
-    const [sheetIsOpen, setSheetOpen] = useState(open === todo._id)
-    const setSheetIsOpen = (next: boolean) => {
-      setSheetOpen(next)
-      if (!next && open === todo._id)
-        void navigate({
-          to: '.',
-          search: (prev: Record<string, unknown>) => ({
-            ...prev,
-            open: undefined,
-          }),
-          replace: true,
-        })
-    }
+    const openTodo = () =>
+      void navigate({ to: '/todos/$todoId', params: { todoId: todo._id } })
     const [updateTodoDialogOpen, setUpdateTodoDialogOpen] = useState(false)
     const [deleteTodoDialogOpen, setDeleteTodoDialogOpen] = useState(false)
     const [moveToListOpen, setMoveToListOpen] = useState(false)
     const isMobile = useIsMobile()
     const fromNotes = useFromNotes()(todo)
-    const availableLists = useLocalQuery('GetUserListsForMove', {
-      searchTerm: undefined,
-    })
     const deleteTodo = useLocalMutation('deleteTodo')
     const status = todo.status
-    const moveTodoToList = useLocalMutation('moveTodoToList')
+    const handleMoveToList = useMoveTodo(todo)
 
     const title = isMobile ? truncateText(todo.title) : todo.title
-    const description = isMobile
-      ? truncateText(todo.description)
-      : todo.description
 
     // The spine colour encodes priority. `none` falls back to a plain rule so
     // an unprioritised task still reads as part of the same system. Shared with
@@ -142,21 +114,6 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
       todo.priority === 'none'
         ? `${todo.title} — ${due.long}${repeats}`
         : `${todo.title} — ${todo.priority} priority, ${due.long}${repeats}`
-    const listsForMove = useMemo(
-      () => availableLists.filter((list) => list._id !== todo.listId),
-      [availableLists, todo.listId],
-    )
-
-    const groupedLists = useMemo(() => {
-      const groups = new Map<string, typeof listsForMove>()
-      for (const list of listsForMove) {
-        const existing = groups.get(list.workspaceTitle) ?? []
-        existing.push(list)
-        groups.set(list.workspaceTitle, existing)
-      }
-      return Array.from(groups.entries())
-    }, [listsForMove])
-
     function updateTodoDialogHandler(value: boolean) {
       setUpdateTodoDialogOpen(value)
     }
@@ -168,28 +125,14 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
     function handleTodoDelete() {
       void deleteTodo({ todoId: todo._id })
       deleteTodoDialogHandler(false)
-      setSheetIsOpen(false)
       toast.success('Todo deleted on this device')
-    }
-
-    function handleMoveToList(listId?: Id<'lists'>) {
-      const moveTodoPromise = moveTodoToList({
-        todoId: todo._id,
-        listId,
-      })
-
-      toast.promise(moveTodoPromise, {
-        loading: listId ? 'Moving todo to list...' : 'Moving todo to inbox...',
-        success: listId ? 'Todo moved successfully' : 'Todo moved to inbox',
-        error: 'Failed to move todo',
-      })
     }
 
     function handleContextMenuKeyDown(e: React.KeyboardEvent) {
       const key = e.key.toLowerCase()
 
       const actions: Record<string, (() => void) | undefined> = {
-        o: () => setSheetIsOpen(true),
+        o: openTodo,
         e: () => setUpdateTodoDialogOpen(true),
         i: todo.listId ? () => handleMoveToList(undefined) : undefined,
         m: () => setMoveToListOpen(true),
@@ -213,7 +156,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
           destination={
             todo.recurrence ? describeRecurrence(todo.recurrence) : undefined
           }
-          description="Change this todo's title, note, due date, repetition or priority."
+          description="Change this todo's title, due date, repetition or priority."
         >
           <UpdateTodoForm
             todo={todo}
@@ -227,152 +170,100 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
           isOpen={deleteTodoDialogOpen}
           dialogTitle="Are you sure you want to delete the Todo"
         />
-        <CommandDialog
+        <MoveTodoDialog
+          todo={todo}
           open={moveToListOpen}
           onOpenChange={setMoveToListOpen}
-          title="Move to list"
-          description="Search and select a destination list"
-          showCloseButton={false}
-          className="max-w-sm"
-        >
-          <CommandInput placeholder="Find a list…" />
-          <CommandList>
-            <CommandEmpty>
-              <div className="flex flex-col items-center gap-2.5 py-4">
-                <div className="rounded-full bg-muted/60 p-3">
-                  <FolderInput className="size-4 text-muted-foreground/40" />
-                </div>
-                <p className="text-xs text-muted-foreground/60">
-                  No matching lists
-                </p>
-              </div>
-            </CommandEmpty>
-            {groupedLists.map(([workspace, lists]) => (
-              <CommandGroup
-                key={workspace}
-                heading={workspace}
-                className="[&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.15em]"
-              >
-                {lists.map((list) => (
-                  <CommandItem
-                    key={list._id}
-                    value={`${list.title} ${list.workspaceTitle}`}
-                    onSelect={() => {
-                      handleMoveToList(list._id)
-                      setMoveToListOpen(false)
-                    }}
-                    className="gap-2.5"
-                  >
-                    <span className="size-[6px] rounded-full bg-primary/40 shrink-0" />
-                    {list.title}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
-          </CommandList>
-        </CommandDialog>
+        />
         <ContextMenu>
-          <TodoSheet
-            isOpen={sheetIsOpen}
-            setIsOpen={setSheetIsOpen}
-            todo={todo}
-            onEdit={() => setUpdateTodoDialogOpen(true)}
-            onDelete={() => setDeleteTodoDialogOpen(true)}
-          >
-            <ContextMenuTrigger asChild>
-              <motion.div
-                ref={ref}
-                layout
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                onClick={() => setSheetIsOpen(true)}
-                title={rowTitle}
-                style={
-                  {
-                    '--spine': spineColor[todo.priority],
-                  } as React.CSSProperties
-                }
-                className={cn(
-                  'spine group relative flex cursor-pointer items-start gap-3 py-3 pr-3 pl-4',
-                  variant === 'entry'
-                    ? // A line printed on the sheet. It does not lift; the
-                      // paper under it warms and the margin rule thickens.
-                      'bg-card transition-colors duration-[var(--dur-2)] ease-[var(--ease-standard)] hover:bg-accent/45'
-                    : // A discrete object, for lanes you drag between.
-                      'rounded-md border border-hairline bg-card shadow-[inset_0_1px_0_0_var(--edge-highlight),var(--elev-1)] transition-[box-shadow,border-color] duration-[var(--dur-2)] ease-[var(--ease-out)] hover:border-hairline-strong hover:shadow-[inset_0_1px_0_0_var(--edge-highlight),var(--elev-3)]',
-                  status === 'completed' && 'spine-drained',
-                )}
-              >
-                <div onClick={(e) => e.stopPropagation()} className="mt-px">
-                  <TodoCheckInput todo={todo} />
-                </div>
+          <ContextMenuTrigger asChild>
+            <motion.div
+              ref={ref}
+              layout
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              onClick={openTodo}
+              title={rowTitle}
+              style={
+                {
+                  '--spine': spineColor[todo.priority],
+                } as React.CSSProperties
+              }
+              className={cn(
+                'spine group relative flex cursor-pointer items-start gap-3 py-3 pr-3 pl-4',
+                variant === 'entry'
+                  ? // A line printed on the sheet. It does not lift; the
+                    // paper under it warms and the margin rule thickens.
+                    'bg-card transition-colors duration-[var(--dur-2)] ease-[var(--ease-standard)] hover:bg-accent/45'
+                  : // A discrete object, for lanes you drag between.
+                    'rounded-md border border-hairline bg-card shadow-[inset_0_1px_0_0_var(--edge-highlight),var(--elev-1)] transition-[box-shadow,border-color] duration-[var(--dur-2)] ease-[var(--ease-out)] hover:border-hairline-strong hover:shadow-[inset_0_1px_0_0_var(--edge-highlight),var(--elev-3)]',
+                status === 'completed' && 'spine-drained',
+              )}
+            >
+              <div onClick={(e) => e.stopPropagation()} className="mt-px">
+                <TodoCheckInput todo={todo} />
+              </div>
 
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <h3
-                    className={cn(
-                      'text-sm leading-snug font-medium',
-                      status === 'completed' &&
-                        'text-muted-foreground line-through decoration-muted-foreground/50',
-                    )}
-                  >
-                    {title}
-                    {/* A series mark, not a badge: the row says it comes back. */}
-                    {todo.recurrence && (
-                      <Repeat
-                        aria-hidden
-                        className="ml-1.5 inline size-3 shrink-0 align-[-1px] text-muted-foreground/60"
-                      />
-                    )}
-                  </h3>
-                  {description && (
-                    <p className="line-clamp-1 text-xs leading-relaxed text-muted-foreground">
-                      {description}
-                    </p>
-                  )}
-                  {/* What is left of this entry, without opening it. */}
-                  {todo.subTasks.total > 0 && (
-                    <SubtaskMeter
-                      className="mt-0.5"
-                      total={todo.subTasks.total}
-                      done={todo.subTasks.done}
-                    />
-                  )}
-                  {(todo.location || fromNotes) && (
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                      {todo.location && (
-                        <TodoLocationChip location={todo.location} />
-                      )}
-                      {fromNotes && (
-                        <span className={chipClasses}>
-                          <NotebookPen className="size-3 shrink-0" />
-                          <span className="truncate">
-                            From Notes · Transferred
-                          </span>
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* The gutter. Same column on every row of every sheet, so a
-                    stack of entries reads as one stripe of urgency. */}
-                <span
-                  data-numeric
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <h3
                   className={cn(
-                    'mt-0.5 font-mono text-[11px] leading-5 font-semibold',
-                    GUTTER,
-                    status === 'completed'
-                      ? 'text-muted-foreground/40'
-                      : gutterInk[due.tone],
+                    'text-sm leading-snug font-medium',
+                    status === 'completed' &&
+                      'text-muted-foreground line-through decoration-muted-foreground/50',
                   )}
                 >
-                  {due.short}
-                </span>
-              </motion.div>
-            </ContextMenuTrigger>
-          </TodoSheet>
+                  {title}
+                  {/* A series mark, not a badge: the row says it comes back. */}
+                  {todo.recurrence && (
+                    <Repeat
+                      aria-hidden
+                      className="ml-1.5 inline size-3 shrink-0 align-[-1px] text-muted-foreground/60"
+                    />
+                  )}
+                </h3>
+                {/* What is left of this entry, without opening it. */}
+                {todo.subTasks.total > 0 && (
+                  <SubtaskMeter
+                    className="mt-0.5"
+                    total={todo.subTasks.total}
+                    done={todo.subTasks.done}
+                  />
+                )}
+                {(todo.location || fromNotes) && (
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    {todo.location && (
+                      <TodoLocationChip location={todo.location} />
+                    )}
+                    {fromNotes && (
+                      <span className={chipClasses}>
+                        <NotebookPen className="size-3 shrink-0" />
+                        <span className="truncate">
+                          From Notes · Transferred
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* The gutter. Same column on every row of every sheet, so a
+                    stack of entries reads as one stripe of urgency. */}
+              <span
+                data-numeric
+                className={cn(
+                  'mt-0.5 font-mono text-[11px] leading-5 font-semibold',
+                  GUTTER,
+                  status === 'completed'
+                    ? 'text-muted-foreground/40'
+                    : gutterInk[due.tone],
+                )}
+              >
+                {due.short}
+              </span>
+            </motion.div>
+          </ContextMenuTrigger>
           <ContextMenuContent
             onKeyDown={handleContextMenuKeyDown}
             style={
@@ -442,7 +333,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
             <div className="p-1.5">
               <ContextMenuLabel>Actions</ContextMenuLabel>
               <ContextMenuGroup>
-                <ContextMenuItem onSelect={() => setSheetIsOpen(true)}>
+                <ContextMenuItem onSelect={openTodo}>
                   <ExternalLink className="size-4" />
                   Open details
                   <ContextMenuShortcut>O</ContextMenuShortcut>

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import {
   Bell,
   CalendarMinus,
+  ChevronRight,
   FolderInput,
   Pencil,
   Plus,
@@ -33,6 +34,7 @@ import {
 import { cn } from '@/lib/cn'
 import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
+import { descriptionExcerpts$ } from '@/state/description'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { showDialog, showToast } from '@/state/ui'
 import type { SubTask } from '@/types/global'
@@ -111,11 +113,7 @@ export default function TodoDetail() {
           {due.short}
         </Text>
       </View>
-      {todo.description ? (
-        <Text className="text-[15px] leading-6 text-muted-foreground">
-          {todo.description}
-        </Text>
-      ) : null}
+      <DescriptionCard todoId={todo._id} legacy={todo.description} />
 
       <View className="rounded-[24px] border border-hairline bg-card px-5">
         <Particular label="Due">
@@ -324,6 +322,45 @@ export default function TodoDetail() {
   )
 }
 
+/**
+ * The description's first lines; the editor opens full screen. Until it has
+ * been opened on this device, the plain-text description stands in.
+ */
+function DescriptionCard({
+  todoId,
+  legacy,
+}: {
+  todoId: string
+  legacy?: string
+}) {
+  const theme = useTheme()
+  const excerpt = useValue(descriptionExcerpts$[todoId]) ?? legacy ?? ''
+  return (
+    <Pressable
+      onPress={() =>
+        router.push({ pathname: '/todo/description', params: { id: todoId } })
+      }
+      accessibilityRole="button"
+      accessibilityLabel={excerpt ? 'Edit the description' : 'Add a description'}
+      className="flex-row items-center gap-3 rounded-[24px] border border-hairline bg-card px-5 py-4 active:opacity-70"
+    >
+      <View className="flex-1 gap-1">
+        <Caption className="uppercase tracking-widest">Description</Caption>
+        <Text
+          numberOfLines={4}
+          className={cn(
+            'text-[15px] leading-6',
+            excerpt ? 'text-foreground' : 'text-muted-foreground',
+          )}
+        >
+          {excerpt || 'Add a description'}
+        </Text>
+      </View>
+      <ChevronRight size={18} color={theme.mutedForeground} />
+    </Pressable>
+  )
+}
+
 function SubtaskRow({
   subtask,
   onToggle,
@@ -342,7 +379,6 @@ function SubtaskRow({
         />
       }
       title={subtask.title}
-      description={subtask.description}
       done={subtask.completed}
       due={gutterTime(subtask.dueDate, subtask.dueTime)}
       onPress={() =>

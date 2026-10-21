@@ -89,7 +89,6 @@ export function TodoRow({
     <TaskCard
       check={<TodoCheck todo={todo} />}
       title={todo.title}
-      description={todo.description}
       done={done}
       due={gutterTime(todo.dueDate, todo.dueTime, todo.status)}
       onPress={() =>

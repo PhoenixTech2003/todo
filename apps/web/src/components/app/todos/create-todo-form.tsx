@@ -20,7 +20,6 @@ import { ListSelect } from './list-select'
 import {
   EntryLine,
   LineError,
-  NoteInput,
   SlipActions,
   submitOnModEnter,
 } from './entry-slip'
@@ -71,7 +70,6 @@ export function CreateTodoForm({
       const addTodoPromise = addTodo({
         listId: destination,
         title,
-        description: formData.value.description,
         dueDate: formData.value.dueDate
           ? formatInTimeZone(
               formData.value.dueDate,
@@ -176,19 +174,6 @@ export function CreateTodoForm({
                     </>
                   )
                 }}
-              />
-
-              <form.Field
-                name="description"
-                children={(field) => (
-                  <NoteInput
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value ?? ''}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                )}
               />
             </EntryLine>
           )}

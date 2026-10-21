@@ -134,6 +134,10 @@ function RootStack() {
           options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
         />
         <Stack.Screen
+          name="todo/description"
+          options={{ presentation: 'fullScreenModal' }}
+        />
+        <Stack.Screen
           name="todo/edit"
           options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }}
         />

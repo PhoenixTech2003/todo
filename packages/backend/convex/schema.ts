@@ -6,7 +6,10 @@ import {
   habitOptionValidator,
   planStatusValidator,
 } from './planner/validators'
-import { noteCalendarTaskValidator, noteListTaskValidator } from './notes/validators'
+import {
+  noteCalendarTaskValidator,
+  noteListTaskValidator,
+} from './notes/validators'
 import { releaseFields } from './releases/validators'
 import { habitCategoryValidator, wrapFields } from './wrapped/validators'
 
@@ -68,7 +71,13 @@ export default defineSchema({
     /** Legacy: the single pending reminder before `reminders`. */
     reminderScheduledFunctionId: v.optional(v.id('_scheduled_functions')),
     title: v.string(),
+    /**
+     * The plain-text description from before the rich editor. It seeds the
+     * description document and is frozen once that document has history.
+     */
     description: v.optional(v.string()),
+    /** The latest sequence in `todoDescriptionChanges`. */
+    descriptionVersion: v.optional(v.number()),
     status: v.union(
       v.literal('pending'),
       v.literal('completed'),
@@ -143,6 +152,18 @@ export default defineSchema({
     .index('sync_client', ['createdBy', 'clientId'])
     .index('sync_updated', ['createdBy', 'updatedAt'])
     .index('by_todo_id', ['todoId']),
+  /**
+   * A todo's description as an append-only log of Automerge changes. Devices
+   * merge it themselves; the server only orders and deduplicates.
+   */
+  todoDescriptionChanges: defineTable({
+    todoId: v.id('todos'),
+    hash: v.string(),
+    sequence: v.number(),
+    data: v.bytes(),
+  })
+    .index('by_todoId_and_hash', ['todoId', 'hash'])
+    .index('by_todoId_and_sequence', ['todoId', 'sequence']),
   /** One row per installed mobile app; a user can have several devices. */
   expoPushTokens: defineTable({
     token: v.string(),
