@@ -410,6 +410,7 @@ function EntryCard({
   const todo = useLocalQuery('getTodo', { todoId: item.todoId ?? '' })
   const toggleTodo = useLocalMutation('toggleTodoStatus')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
+  const theme = useTheme()
   const tickable =
     !!day && item.done !== undefined && (!!item.habitId || !!todo)
   const tick = () => {
@@ -472,10 +473,11 @@ function EntryCard({
         <View className="min-w-0 flex-1">
           <Text
             numberOfLines={2}
-            className={cn(
-              'text-[15px] font-sans-semibold text-foreground',
-              item.done && 'text-muted-foreground line-through',
-            )}
+            className="text-[15px] font-sans-semibold"
+            style={{
+              color: item.done ? theme.mutedForeground : theme.foreground,
+              textDecorationLine: item.done ? 'line-through' : 'none',
+            }}
           >
             {item.title}
           </Text>
@@ -492,7 +494,10 @@ function EntryCard({
               <View key={i} className="flex-row items-start gap-2.5">
                 {/* A bullet, not a box: a draft's subtasks can't be ticked yet. */}
                 <View className="mt-[7px] size-1.5 rounded-full bg-muted-foreground/50" />
-                <Text className="flex-1 text-[13px] leading-[18px] text-foreground/80">
+                <Text
+                  className="flex-1 text-[13px] leading-[18px]"
+                  style={{ color: theme.foreground }}
+                >
                   {subtask}
                 </Text>
               </View>
@@ -508,6 +513,7 @@ function EntryCard({
 function PlanSubtasks({ todoId, ink }: { todoId: string; ink: string }) {
   const { subtasks } = useLocalQuery('GetAllSubtasks', { todoId })
   const toggle = useLocalMutation('toggleSubTask')
+  const theme = useTheme()
   if (!subtasks.length) return null
   return (
     <View className="ml-[42px] mt-3 gap-2.5 border-t border-hairline pt-3">
@@ -524,11 +530,16 @@ function PlanSubtasks({ todoId, ink }: { todoId: string; ink: string }) {
               )
             }
           />
+          {/* Colours are styles: NativeWind renders `text-foreground/80` near
+              black on Android, and keeps a mounted row's old classes. */}
           <Text
-            className={cn(
-              'flex-1 text-[13px] leading-[18px] text-foreground/80',
-              subtask.completed && 'text-muted-foreground line-through',
-            )}
+            className="flex-1 text-[13px] leading-[18px]"
+            style={{
+              color: subtask.completed
+                ? theme.mutedForeground
+                : theme.foreground,
+              textDecorationLine: subtask.completed ? 'line-through' : 'none',
+            }}
           >
             {subtask.title}
           </Text>
