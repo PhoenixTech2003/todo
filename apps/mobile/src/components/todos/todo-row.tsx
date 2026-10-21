@@ -290,11 +290,13 @@ export function TaskCard({
             className={cn(
               'text-[16px] font-sans-medium leading-[24px]',
               compact && 'min-w-0 flex-1',
-              done && 'line-through',
             )}
+            // Done styling is a style, not a class: NativeWind keeps a mounted
+            // row's old classes on Android, so an unchecked subtask stayed muted.
             style={{
               height: 24 * scale,
               color: done ? theme.mutedForeground : theme.foreground,
+              textDecorationLine: done ? 'line-through' : 'none',
             }}
           >
             {title}

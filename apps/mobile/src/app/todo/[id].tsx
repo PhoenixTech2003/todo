@@ -97,10 +97,11 @@ export default function TodoDetail() {
           <TodoCheck todo={todo} size={26} />
         </View>
         <Text
-          className={cn(
-            'flex-1 text-[28px] font-sans-semibold leading-9 tracking-tight text-foreground',
-            done && 'text-muted-foreground line-through',
-          )}
+          className="flex-1 text-[28px] font-sans-semibold leading-9 tracking-tight"
+          style={{
+            color: done ? theme.mutedForeground : theme.foreground,
+            textDecorationLine: done ? 'line-through' : 'none',
+          }}
         >
           {todo.title}
         </Text>
