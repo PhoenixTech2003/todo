@@ -37,6 +37,8 @@ interface CreateTodoFormProps {
   /** Show a List band so the entry can be filed anywhere, not just here. */
   chooseList?: boolean
   setCreateDialogIsOpen: (value: boolean) => void
+  /** Called with the new todo's ID once it is added. */
+  onCreated?: (todoId: string) => void
 }
 
 export function CreateTodoForm({
@@ -44,6 +46,7 @@ export function CreateTodoForm({
   defaultDue,
   chooseList = false,
   setCreateDialogIsOpen,
+  onCreated,
 }: CreateTodoFormProps) {
   const addTodo = useLocalMutation('createTodo')
 
@@ -83,8 +86,9 @@ export function CreateTodoForm({
       })
       toast.promise(addTodoPromise, {
         loading: 'Adding your todo…',
-        success: () => {
+        success: (todoId) => {
           setCreateDialogIsOpen(false)
+          if (todoId) onCreated?.(todoId)
           return `"${title}" added`
         },
         error: 'The todo could not be added. Try again.',

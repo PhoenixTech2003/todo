@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { toast } from 'sonner'
+import { format, parseISO } from 'date-fns'
 import { isPastDue } from '@todo/backend/convex/todos/due'
 import {
   ArrowDown,
@@ -29,6 +29,8 @@ import type { Slot } from '@todo/backend/convex/planner/rank'
 import type { Slots } from '@todo/backend/convex/planner/edit'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Todo } from '@/types/global'
+import { EntrySlip } from '@/components/app/todos/entry-slip'
+import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
 import { PRIORITY_SPINE } from '@/components/app/todos/entry-fields'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -119,7 +121,8 @@ export function PlanBlocks({
   const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
   const habits = new Map(plan.habits.map((h) => [h.id, h]))
   const change = (slots: Slots | null) => slots && onChange?.(slots)
-  const createTodo = useLocalMutation('createTodo')
+  /** The slot the create task slip was opened for. */
+  const [creating, setCreating] = useState<{ slot: Slot; index: number }>()
   /** A todo made for a slot, put there once it syncs and the plan offers it. */
   const [made, setMade] = useState<{ slot: Slot; index: number; key: string }>()
   useEffect(() => {
@@ -294,22 +297,29 @@ export function PlanBlocks({
             change(replaceAt(plan, choosing.slot, choosing.index, key))
             setChoosing(null)
           }}
-          onCreate={(title) => {
-            const { slot, index } = choosing
+          onCreate={() => {
+            setCreating(choosing)
             setChoosing(null)
-            // Due on the planned day, at the priority the slot looks for.
-            createTodo({
-              title,
-              dueDate: plan.date,
-              priority: slot === 'deep' ? 'high' : 'medium',
-            })
-              .then((id) => {
-                setMade({ slot, index, key: `todo:${id}` })
-                toast.success('Created. It joins the slot once it syncs.')
-              })
-              .catch((error: Error) => toast.error(error.message))
           }}
         />
+      )}
+      {creating && (
+        <EntrySlip
+          open
+          onOpenChange={(open) => !open && setCreating(undefined)}
+          label="New entry"
+          destination={format(parseISO(plan.date), 'EEE d MMM')}
+          description="Write a todo for this slot. It joins the plan once it syncs."
+        >
+          <CreateTodoForm
+            defaultDue={parseISO(plan.date)}
+            chooseList
+            setCreateDialogIsOpen={(open) => !open && setCreating(undefined)}
+            onCreated={(todoId) =>
+              setMade({ ...creating, key: `todo:${todoId}` })
+            }
+          />
+        </EntrySlip>
       )}
     </div>
   )

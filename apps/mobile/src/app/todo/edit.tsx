@@ -26,6 +26,7 @@ import {
 import { parseNaturalDate, titleWithoutNaturalDate } from '@/lib/natural-date'
 import { useTheme } from '@/lib/theme'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { planCreated$ } from '@/state/plan'
 import { showToast } from '@/state/ui'
 import type { Todo } from '@/types/global'
 
@@ -53,6 +54,8 @@ export default function EditTodo() {
     date?: string
     /** Opened from the inbox: written now, filed to a list later. */
     capture?: string
+    /** Opened from a plan slot, which takes the new todo. */
+    plan?: string
   }>()
   const theme = useTheme()
   const todo = useLocalQuery('getTodo', { todoId: params.id ?? '' })
@@ -108,7 +111,10 @@ export default function EditTodo() {
     form$.saving.set(true)
     try {
       if (editing) await updateTodo({ todoId: params.id!, ...fields })
-      else await createTodo({ ...fields, listId: params.listId })
+      else {
+        const id = await createTodo({ ...fields, listId: params.listId })
+        if (params.plan) planCreated$.set(id)
+      }
       router.back()
     } catch (error) {
       form$.saving.set(false)

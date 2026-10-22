@@ -1,4 +1,4 @@
-import { Text, TextInput } from '@/components/typography'
+import { Text } from '@/components/typography'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import { useEffect, useRef, useState } from 'react'
@@ -17,8 +17,7 @@ import type { Slot } from '@todo/backend/convex/planner/rank'
 import { errorText, usePlan } from '@/components/plan/use-plan'
 import { Caption, SearchBar, SheetBody, SheetTitle } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
-import { useLocalMutation } from '@/state/hooks'
-import { planLists$ } from '@/state/plan'
+import { planCreated$, planLists$ } from '@/state/plan'
 import { showToast } from '@/state/ui'
 
 /** The best pick for a slot of a plan, then every other task or habit it can take. */
@@ -40,35 +39,21 @@ export default function PlanChoose() {
   useEffect(() => () => waiting.current?.(), [])
   const plan = params.date === today ? overview?.today : overview?.tomorrow
   const rest = params.slot === 'rest'
-  const createTodo = useLocalMutation('createTodo')
-  const [title, setTitle] = useState('')
-  /** A todo made here, picked once it syncs and the plan can offer it. */
-  const [made, setMade] = useState<string>()
+  /** A todo the create sheet made for this slot, picked once it syncs. */
+  const made = useValue(planCreated$)
   const picked = useRef(false)
   useEffect(() => {
+    planCreated$.set(undefined)
+    return () => planCreated$.set(undefined)
+  }, [])
+  useEffect(() => {
     if (!made || picked.current) return
-    if (!plan?.candidates.some((c) => c.key === made)) return
+    if (!plan?.candidates.some((c) => c.key === `todo:${made}`)) return
     picked.current = true
-    pick(made)
+    pick(`todo:${made}`)
     // `pick` reads the plan afresh each render; the plan is what changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [made, plan])
-
-  async function create() {
-    if (!plan || !title.trim() || made) return
-    try {
-      const id = await createTodo({
-        title,
-        // Due on the planned day, at the priority the slot looks for.
-        dueDate: plan.date,
-        priority: params.slot === 'deep' ? 'high' : 'medium',
-      })
-      setTitle('')
-      setMade(`todo:${id}`)
-    } catch (error) {
-      showToast((error as Error).message, 'error')
-    }
-  }
 
   // Notes' tasks picked for an accepted plan move into To-do as they join it.
   function pick(key: string) {
@@ -157,47 +142,31 @@ export default function PlanChoose() {
         title={rest ? 'Choose a habit' : 'Choose a task'}
         subtitle="The best pick first, then everything else in ranked order."
       />
-      <View className="-mx-6 bg-card px-6 py-2">
-        <SearchBar
-          value$={search$}
-          placeholder={rest ? 'Find a habit' : 'Find a task'}
-        />
-      </View>
-      {!rest && (
-        <View className="gap-2">
-          <View className="flex-row items-center gap-2">
-            <TextInput
-              value={title}
-              onChangeText={setTitle}
-              onSubmitEditing={() => void create()}
-              editable={!made}
-              placeholder="New task for this slot"
-              placeholderTextColor={theme.mutedForeground}
-              selectionColor={theme.primary}
-              accessibilityLabel="New task for this slot"
-              returnKeyType="done"
-              textAlignVertical="center"
-              className="min-h-12 flex-1 rounded-xl border border-control-border bg-card px-4 text-[15px] text-foreground"
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Create the task and put it in this slot"
-              disabled={!title.trim() || !!made}
-              onPress={() => void create()}
-              className="min-h-12 flex-row items-center gap-1.5 rounded-xl bg-primary px-4 active:opacity-70"
-              style={{ opacity: title.trim() && !made ? 1 : 0.4 }}
-            >
-              <Plus size={16} color={theme.primaryForeground} />
-              <Text className="font-sans-semibold text-[14px] text-primary-foreground">
-                Create
-              </Text>
-            </Pressable>
-          </View>
-          {made && (
-            <Caption>Created. It joins this slot once it syncs.</Caption>
-          )}
+      <View className="-mx-6 flex-row items-center gap-2 bg-card px-6 py-2">
+        <View className="flex-1">
+          <SearchBar
+            value$={search$}
+            placeholder={rest ? 'Find a habit' : 'Find a task'}
+          />
         </View>
-      )}
+        {!rest && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Create a task for this slot"
+            disabled={busy || !!made}
+            onPress={() =>
+              router.push({
+                pathname: '/todo/edit',
+                params: { date: plan.date, plan: '1' },
+              })
+            }
+            className="size-13 items-center justify-center rounded-2xl bg-primary active:opacity-70"
+          >
+            <Plus size={20} color={theme.primaryForeground} />
+          </Pressable>
+        )}
+      </View>
+      {made && <Caption>Created. It joins this slot once it syncs.</Caption>}
       {best && matches(best) && (
         <View className="gap-2">
           <Caption className="uppercase tracking-widest">Best pick</Caption>

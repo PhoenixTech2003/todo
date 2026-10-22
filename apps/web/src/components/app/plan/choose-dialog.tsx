@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { NotebookPen, Plus } from 'lucide-react'
 import { reason } from '@todo/backend/convex/planner/edit'
 import type { Slot } from '@todo/backend/convex/planner/rank'
@@ -14,6 +13,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { Button } from '@/components/ui/button'
 
 /** The best pick for a slot, then every other task or habit it can take. */
 export function ChooseDialog({
@@ -35,12 +35,10 @@ export function ChooseDialog({
   habits: Map<string, HabitOption>
   day: string
   onPick: (key: string) => void
-  /** Makes a todo with this title for the slot. */
-  onCreate?: (title: string) => void
+  /** Opens the create task slip for a todo that fills the slot. */
+  onCreate?: () => void
 }) {
   const rest = slot === 'rest'
-  const [search, setSearch] = useState('')
-  const title = search.trim()
   const [best, ...others] = keys
   const item = (key: string) => {
     if (rest) {
@@ -86,30 +84,24 @@ export function ChooseDialog({
       title={rest ? 'Choose a habit' : 'Choose a task'}
       description="The best pick first, then everything else in ranked order."
     >
-      <CommandInput
-        value={search}
-        onValueChange={setSearch}
-        placeholder={
-          rest
-            ? 'Find a habit'
-            : onCreate
-              ? 'Find or create a task'
-              : 'Find a task'
-        }
-      />
+      <div className="flex items-center gap-1 pr-2">
+        <div className="min-w-0 flex-1">
+          <CommandInput placeholder={rest ? 'Find a habit' : 'Find a task'} />
+        </div>
+        {!rest && onCreate && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Create a task for this slot"
+            title="Create a task for this slot"
+            onClick={onCreate}
+          >
+            <Plus />
+          </Button>
+        )}
+      </div>
       <CommandList>
         <CommandEmpty>Nothing matches.</CommandEmpty>
-        {!rest && onCreate && title && (
-          <CommandGroup forceMount>
-            <CommandItem
-              forceMount
-              value={`create ${title}`}
-              onSelect={() => onCreate(title)}
-            >
-              <Plus /> Create “{title}”
-            </CommandItem>
-          </CommandGroup>
-        )}
         {best && <CommandGroup heading="Best pick">{item(best)}</CommandGroup>}
         {others.length > 0 && (
           <CommandGroup heading="All available">
