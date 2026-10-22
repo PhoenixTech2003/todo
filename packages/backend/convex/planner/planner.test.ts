@@ -279,6 +279,35 @@ describe('3-3-3 drafts', () => {
     expect(todo?.dueDate).toBe('2026-10-17')
   })
 
+  it('drops a deleted todo from the plan and its choices', async () => {
+    const { t, user, write } = setup()
+    await seedList(write)
+    for (const id of ['todo-aaa', 'todo-bbb'])
+      await write('todos', id, {
+        title: id,
+        priority: 'medium',
+        status: 'pending',
+        listId: 'list-0001',
+      })
+    await t.mutation(internal.planner.mutations.saveDraft, {
+      owner: 'owner',
+      date: '2026-10-17',
+      notify: false,
+      notes: [],
+    })
+    const overview = () =>
+      user.query(api.planner.queries.overview, {
+        today: '2026-10-17',
+        tomorrow: '2026-10-18',
+      })
+    expect((await overview())!.today!.important).toContain('todo:todo-aaa')
+    await write('todos', 'todo-aaa', { deleted: true })
+    await write('todos', 'todo-bbb', { deleted: true })
+    const plan = (await overview())!.today!
+    expect(plan.important).toEqual([])
+    expect(plan.candidates).toEqual([])
+  })
+
   it('lets an accepted plan take a task from Notes into To-do', async () => {
     const { t, user, write } = setup()
     await seedList(write)

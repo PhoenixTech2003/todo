@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
-import { bumpHead, deletedAncestor } from '../sync/model'
+import { bumpHead, deletedAncestor, find } from '../sync/model'
 import { taskEntryValidator } from '../notes/model'
 import { SLOT_SIZE, nextDay, rank } from './rank'
 import type { Infer } from 'convex/values'
@@ -194,19 +194,42 @@ export async function planFor(ctx: QueryCtx, owner: string, date: string) {
 }
 
 /**
- * The plan with the todos made since its draft among its candidates, so an
- * open slot can take them. Pass `todos` to share one read across plans.
+ * The plan as To-do stands now: todos made since its draft join its
+ * candidates, so an open slot can take them, and deleted todos leave its
+ * candidates and its slots. Done todos stay where the plan uses them. Pass
+ * `todos` to share one read across plans.
  */
-export async function withNewTodos<P extends Doc<'plans'> | null>(
+export async function withLiveTodos<P extends Doc<'plans'> | null>(
   ctx: QueryCtx,
   plan: P,
   todos?: Array<Candidate>,
 ): Promise<P> {
   if (!plan || plan.status === 'denied') return plan
+  const open = todos ?? (await todoCandidates(ctx, plan.createdBy))
+  const openKeys = new Set(open.map((c) => c.key))
+  const used = new Set([...plan.deep, ...plan.important])
+  const gone = new Set<string>()
+  for (const key of used) {
+    if (!key.startsWith('todo:') || openKeys.has(key)) continue
+    const todo = await find(ctx, 'todos', plan.createdBy, key.slice(5))
+    if (!todo || (await deletedAncestor(ctx, 'todos', todo))) gone.add(key)
+  }
   const known = new Set(plan.candidates.map((c) => c.key))
-  const added = (todos ?? (await todoCandidates(ctx, plan.createdBy))).filter(
-    (c) => !known.has(c.key),
-  )
-  if (!added.length) return plan
-  return { ...plan, candidates: rank([...plan.candidates, ...added], plan.date) }
+  const stays = (key: string) =>
+    !key.startsWith('todo:') ||
+    openKeys.has(key) ||
+    (used.has(key) && !gone.has(key))
+  const keep = (keys: Array<string>) => keys.filter((key) => !gone.has(key))
+  return {
+    ...plan,
+    candidates: rank(
+      [
+        ...plan.candidates.filter((c) => stays(c.key)),
+        ...open.filter((c) => !known.has(c.key)),
+      ],
+      plan.date,
+    ),
+    deep: keep(plan.deep),
+    important: keep(plan.important),
+  }
 }

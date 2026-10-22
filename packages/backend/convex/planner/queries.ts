@@ -3,7 +3,7 @@ import { internalQuery, query } from '../_generated/server'
 import { authComponent } from '../auth'
 import schema from '../schema'
 import { linkFor } from '../notes/model'
-import { planFor, todoCandidates, withNewTodos } from './model'
+import { planFor, todoCandidates, withLiveTodos } from './model'
 
 const planValidator = schema.tables.plans.validator.extend({
   _id: v.id('plans'),
@@ -41,8 +41,8 @@ export const overview = query({
         ? { time: settings.time, timeZone: settings.timeZone }
         : null,
       connected: !!(await linkFor(ctx, user._id)),
-      today: await withNewTodos(ctx, await planFor(ctx, user._id, today), todos),
-      tomorrow: await withNewTodos(
+      today: await withLiveTodos(ctx, await planFor(ctx, user._id, today), todos),
+      tomorrow: await withLiveTodos(
         ctx,
         await planFor(ctx, user._id, tomorrow),
         todos,
