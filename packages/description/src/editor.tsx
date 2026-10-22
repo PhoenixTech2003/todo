@@ -641,9 +641,6 @@ function Dock({
     <div className="de-root de-docked">
       <div className="de-scroll">
         <EditorContent editor={editor} className="de-content" />
-        <footer className="de-footer">
-          {state.words === 1 ? '1 word' : `${state.words} words`}
-        </footer>
       </div>
 
       <div className="de-dock">
