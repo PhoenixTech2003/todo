@@ -18,6 +18,7 @@ import {
   noteTasksValidator,
   planFor,
   todoCandidates,
+  withNewTodos,
 } from './model'
 import { SLOT_SIZE, draftSlots, nextDay, rank } from './rank'
 import type { Doc, Id } from '../_generated/dataModel'
@@ -235,12 +236,12 @@ export const updateSlots = mutation({
   args: { planId: v.id('plans'), ...slotsArgs },
   returns: v.null(),
   handler: async (ctx, { planId, ...slots }) => {
-    const plan = await ownedPlan(ctx, planId)
+    const plan = await withNewTodos(ctx, await ownedPlan(ctx, planId))
     if (plan.status === 'denied')
       throw new ConvexError('A discarded plan can’t be changed')
     const accepted = plan.status === 'accepted'
     checkSlots(plan, slots, accepted)
-    await ctx.db.patch(plan._id, slots)
+    await ctx.db.patch(plan._id, { ...slots, candidates: plan.candidates })
     if (accepted) {
       const before = new Set([...plan.deep, ...plan.important])
       const settings = await settingsOf(ctx, plan.createdBy)
@@ -304,7 +305,7 @@ export const commitAccept = internalMutation({
     }),
   ),
   handler: async (ctx, { owner, planId, timeZone, notes, slots }) => {
-    const plan = await ctx.db.get(planId)
+    const plan = await withNewTodos(ctx, await ctx.db.get(planId))
     if (!plan || plan.createdBy !== owner || plan.status !== (slots ? 'accepted' : 'draft'))
       throw new ConvexError(
         slots ? 'Only an accepted plan can be changed this way' : 'Only a draft can be accepted',

@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
 import { bumpHead, deletedAncestor } from '../sync/model'
 import { taskEntryValidator } from '../notes/model'
-import { SLOT_SIZE, nextDay } from './rank'
+import { SLOT_SIZE, nextDay, rank } from './rank'
 import type { Infer } from 'convex/values'
 import type { Doc } from '../_generated/dataModel'
 import type { Kind } from '../sync/model'
@@ -191,4 +191,22 @@ export async function planFor(ctx: QueryCtx, owner: string, date: string) {
       q.eq('createdBy', owner).eq('date', date),
     )
     .unique()
+}
+
+/**
+ * The plan with the todos made since its draft among its candidates, so an
+ * open slot can take them. Pass `todos` to share one read across plans.
+ */
+export async function withNewTodos<P extends Doc<'plans'> | null>(
+  ctx: QueryCtx,
+  plan: P,
+  todos?: Array<Candidate>,
+): Promise<P> {
+  if (!plan || plan.status === 'denied') return plan
+  const known = new Set(plan.candidates.map((c) => c.key))
+  const added = (todos ?? (await todoCandidates(ctx, plan.createdBy))).filter(
+    (c) => !known.has(c.key),
+  )
+  if (!added.length) return plan
+  return { ...plan, candidates: rank([...plan.candidates, ...added], plan.date) }
 }

@@ -3,7 +3,7 @@ import { internalQuery, query } from '../_generated/server'
 import { authComponent } from '../auth'
 import schema from '../schema'
 import { linkFor } from '../notes/model'
-import { planFor } from './model'
+import { planFor, todoCandidates, withNewTodos } from './model'
 
 const planValidator = schema.tables.plans.validator.extend({
   _id: v.id('plans'),
@@ -35,13 +35,18 @@ export const overview = query({
       .query('planSettings')
       .withIndex('by_createdBy', (q) => q.eq('createdBy', user._id))
       .unique()
+    const todos = await todoCandidates(ctx, user._id)
     return {
       settings: settings
         ? { time: settings.time, timeZone: settings.timeZone }
         : null,
       connected: !!(await linkFor(ctx, user._id)),
-      today: await planFor(ctx, user._id, today),
-      tomorrow: await planFor(ctx, user._id, tomorrow),
+      today: await withNewTodos(ctx, await planFor(ctx, user._id, today), todos),
+      tomorrow: await withNewTodos(
+        ctx,
+        await planFor(ctx, user._id, tomorrow),
+        todos,
+      ),
     }
   },
 })

@@ -228,6 +228,57 @@ describe('3-3-3 drafts', () => {
     expect(todos.find((r) => `todo:${r.clientId}` === spare)?.dueDate).toBe('2026-10-17')
   })
 
+  it('offers todos made after accepting for an open slot', async () => {
+    const { t, user, write } = setup()
+    await seedList(write)
+    await write('todos', 'todo-aaa', {
+      title: 'todo-aaa',
+      priority: 'medium',
+      status: 'pending',
+      listId: 'list-0001',
+    })
+    await t.mutation(internal.planner.mutations.saveDraft, {
+      owner: 'owner',
+      date: '2026-10-17',
+      notify: false,
+      notes: [],
+    })
+    const overview = () =>
+      user.query(api.planner.queries.overview, {
+        today: '2026-10-17',
+        tomorrow: '2026-10-18',
+      })
+    await t.mutation(internal.planner.mutations.commitAccept, {
+      owner: 'owner',
+      planId: (await overview())!.today!._id,
+      timeZone: 'Africa/Blantyre',
+      notes: [],
+    })
+    await write('todos', 'todo-new', {
+      title: 'Added later',
+      priority: 'low',
+      status: 'pending',
+      listId: 'list-0001',
+    })
+    const plan = (await overview())!.today!
+    expect(plan.candidates.map((c) => c.key)).toContain('todo:todo-new')
+    const important = [...plan.important, 'todo:todo-new']
+    await user.mutation(api.planner.mutations.updateSlots, {
+      planId: plan._id,
+      deep: plan.deep,
+      important,
+      rest: plan.rest,
+    })
+    expect((await overview())!.today).toMatchObject({ important })
+    const todo = await t.run((ctx) =>
+      ctx.db
+        .query('todos')
+        .filter((q) => q.eq(q.field('clientId'), 'todo-new'))
+        .unique(),
+    )
+    expect(todo?.dueDate).toBe('2026-10-17')
+  })
+
   it('lets an accepted plan take a task from Notes into To-do', async () => {
     const { t, user, write } = setup()
     await seedList(write)
