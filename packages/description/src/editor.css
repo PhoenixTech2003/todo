@@ -532,3 +532,152 @@
     height: 36px;
   }
 }
+
+/* --- Dock: the phone layout ---------------------------------------------- */
+
+/* The host gives the root the screen's height; only the document scrolls,
+   so the dock stays put above the keyboard. */
+.de-docked {
+  flex: 1;
+  min-height: 0;
+}
+
+.de-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.de-dock {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+
+.de-dock .de-rail {
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.de-dock-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+}
+
+.de-dock .de-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.de-dock .de-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.de-aa {
+  font-family: var(--de-serif);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.de-sheet {
+  display: grid;
+  gap: 10px;
+  max-height: 50vh;
+  padding: 12px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
+  animation: de-rise 160ms ease-out;
+}
+
+.de-styles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.de-style {
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--de-serif);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.de-style[aria-pressed='true'] {
+  border-color: var(--foreground);
+  background: var(--muted);
+}
+
+.de-style:disabled {
+  opacity: 0.4;
+}
+
+.de-style:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* Each style in the type it applies, after the document's own headings. */
+.de-style-h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.de-style-h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.de-style-h4 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.de-style-p {
+  font-size: 0.9375rem;
+}
+
+/* Wraps to the screen instead of scrolling sideways. */
+.de-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
+.de-group .de-button {
+  width: 100%;
+}
+
+.de-group .de-button[aria-pressed='true'] {
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+@keyframes de-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .de-sheet {
+    animation: none;
+  }
+}

@@ -90,27 +90,36 @@ export default function DescriptionEditor({
   }, [session, head, online])
 
   return (
-    <div data-theme={dark ? 'dark' : 'light'} style={colors}>
+    <div
+      data-theme={dark ? 'dark' : 'light'}
+      style={{
+        ...colors,
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100vh',
+      }}
+    >
       <style>{`
-        html, body { margin: 0; background: ${colors['--card']}; }
+        html, body { margin: 0; overflow: hidden; background: ${colors['--card']}; }
         body {
           color: ${colors['--foreground']};
           font-family: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
           -webkit-tap-highlight-color: transparent;
         }
       `}</style>
-      <div style={{ padding: '0 16px 48px' }}>
-        {error ? (
-          <p role="alert" style={{ color: colors['--destructive'] }}>
-            The description could not be opened. {error}
-          </p>
-        ) : session ? (
-          <>
-            <Status session={session} online={online} />
-            <Editor handle={session.handle} />
-          </>
-        ) : null}
-      </div>
+      {error ? (
+        <p
+          role="alert"
+          style={{ padding: '0 16px', color: colors['--destructive'] }}
+        >
+          The description could not be opened. {error}
+        </p>
+      ) : session ? (
+        <>
+          <Status session={session} online={online} />
+          <Editor handle={session.handle} layout="dock" />
+        </>
+      ) : null}
     </div>
   )
 }
@@ -135,7 +144,7 @@ function Status({
       role="status"
       style={{
         margin: 0,
-        padding: '10px 0 4px',
+        padding: '10px 16px 4px',
         fontSize: 11,
         textAlign: 'right',
         color: 'var(--muted-foreground)',

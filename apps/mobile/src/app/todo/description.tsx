@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Pressable, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChevronDown } from 'lucide-react-native'
 import { useQuery } from 'convex/react'
@@ -74,19 +75,23 @@ export default function TodoDescriptionScreen() {
         </View>
       </View>
       {todo && bridge ? (
-        <DescriptionEditor
-          key={id}
-          legacy={legacy}
-          head={head ?? null}
-          online={online}
-          dark={dark}
-          colors={colors}
-          load={bridge.load}
-          save={bridge.save}
-          pull={bridge.pull}
-          push={bridge.push}
-          dom={{ style: { flex: 1, backgroundColor: theme.card } }}
-        />
+        // Shrinks the web view to the space above the keyboard, where the
+        // editor docks its tools.
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <DescriptionEditor
+            key={id}
+            legacy={legacy}
+            head={head ?? null}
+            online={online}
+            dark={dark}
+            colors={colors}
+            load={bridge.load}
+            save={bridge.save}
+            pull={bridge.pull}
+            push={bridge.push}
+            dom={{ style: { flex: 1, backgroundColor: theme.card } }}
+          />
+        </KeyboardAvoidingView>
       ) : (
         <View className="p-5">
           <Text className="text-sm text-muted-foreground">

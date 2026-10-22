@@ -10,6 +10,7 @@ import {
   AlignRightIcon,
   BaselineIcon,
   BoldIcon,
+  ChevronDownIcon,
   CodeIcon,
   Heading2Icon,
   HighlighterIcon,
@@ -56,9 +57,12 @@ export function DescriptionEditor({
   handle,
   /** Keeps the toolbar under a host header while the page scrolls. */
   stickyTop = 0,
+  /** `dock` is the phone layout: the tools ride above the keyboard. */
+  layout = 'toolbar',
 }: {
   handle: DescriptionHandle
   stickyTop?: number
+  layout?: 'toolbar' | 'dock'
 }) {
   const [rail, setRail] = useState<Rail>(null)
   const editor = useEditor(
@@ -103,6 +107,8 @@ export function DescriptionEditor({
     [handle],
   )
   if (!editor) return <div className="de-root de-loading" aria-busy="true" />
+  if (layout === 'dock')
+    return <Dock editor={editor} rail={rail} setRail={setRail} />
   return (
     <Surface
       editor={editor}
@@ -112,6 +118,84 @@ export function DescriptionEditor({
     />
   )
 }
+
+/** What the tools show: which marks and blocks are on, and what can apply. */
+function toolState(ed: Editor) {
+  return {
+    bold: ed.isActive('bold'),
+    italic: ed.isActive('italic'),
+    underline: ed.isActive('underline'),
+    strike: ed.isActive('strike'),
+    code: ed.isActive('code'),
+    highlight: ed.isActive('highlight'),
+    subscript: ed.isActive('subscript'),
+    superscript: ed.isActive('superscript'),
+    link: ed.isActive('link'),
+    bulletList: ed.isActive('bulletList'),
+    orderedList: ed.isActive('orderedList'),
+    taskList: ed.isActive('taskList'),
+    blockquote: ed.isActive('blockquote'),
+    codeBlock: ed.isActive('codeBlock'),
+    table: ed.isActive('table'),
+    block: ed.isActive('heading', { level: 2 })
+      ? 'h2'
+      : ed.isActive('heading', { level: 3 })
+        ? 'h3'
+        : ed.isActive('heading', { level: 4 })
+          ? 'h4'
+          : 'p',
+    align: (['center', 'right', 'justify'] as const).find((a) =>
+      ed.isActive({ textAlign: a }),
+    ),
+    colour: (ed.getAttributes('textStyle').color as string | undefined) ?? '',
+    language:
+      (ed.getAttributes('codeBlock').language as string | undefined) ??
+      'plaintext',
+    hasTextSelection: !ed.state.selection.empty,
+    canInlineMarks: ed.can().chain().focus().toggleBold().run(),
+    canSetLink: ed
+      .can()
+      .chain()
+      .focus()
+      .setLink({ href: 'https://example.com' })
+      .run(),
+    canSetParagraph: ed.can().chain().focus().setParagraph().run(),
+    canSetH2: ed.can().chain().focus().setHeading({ level: 2 }).run(),
+    canSetH3: ed.can().chain().focus().setHeading({ level: 3 }).run(),
+    canSetH4: ed.can().chain().focus().setHeading({ level: 4 }).run(),
+    canBulletList: ed.can().chain().focus().toggleBulletList().run(),
+    canOrderedList: ed.can().chain().focus().toggleOrderedList().run(),
+    canTaskList: ed.can().chain().focus().toggleTaskList().run(),
+    canBlockquote: ed.can().chain().focus().toggleBlockquote().run(),
+    canCodeBlock: ed.can().chain().focus().toggleCodeBlock().run(),
+    canAlign: ed.can().chain().focus().setTextAlign('left').run(),
+    canInsertTable: ed
+      .can()
+      .chain()
+      .focus()
+      .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+      .run(),
+    canInsertRule: ed.can().chain().focus().setHorizontalRule().run(),
+    canUndo: ed.can().undo(),
+    canRedo: ed.can().redo(),
+    words: ed.storage.characterCount.words() as number,
+  }
+}
+
+type ToolState = ReturnType<typeof toolState>
+
+function setBlockOf(editor: Editor, value: string) {
+  const chain = editor.chain().focus()
+  if (value === 'p') chain.setParagraph().run()
+  else chain.setHeading({ level: Number(value.slice(1)) as 2 | 3 | 4 }).run()
+}
+
+const insertTableIn = (editor: Editor) =>
+  editor
+    .chain()
+    .focus()
+    .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+    .run()
 
 function Surface({
   editor,
@@ -127,82 +211,15 @@ function Surface({
   const [moreToolsOpen, setMoreToolsOpen] = useState(false)
   const state = useEditorState({
     editor,
-    selector: ({ editor: ed }) => ({
-      bold: ed.isActive('bold'),
-      italic: ed.isActive('italic'),
-      underline: ed.isActive('underline'),
-      strike: ed.isActive('strike'),
-      code: ed.isActive('code'),
-      highlight: ed.isActive('highlight'),
-      subscript: ed.isActive('subscript'),
-      superscript: ed.isActive('superscript'),
-      link: ed.isActive('link'),
-      bulletList: ed.isActive('bulletList'),
-      orderedList: ed.isActive('orderedList'),
-      taskList: ed.isActive('taskList'),
-      blockquote: ed.isActive('blockquote'),
-      codeBlock: ed.isActive('codeBlock'),
-      table: ed.isActive('table'),
-      block: ed.isActive('heading', { level: 2 })
-        ? 'h2'
-        : ed.isActive('heading', { level: 3 })
-          ? 'h3'
-          : ed.isActive('heading', { level: 4 })
-            ? 'h4'
-            : 'p',
-      align: (['center', 'right', 'justify'] as const).find((a) =>
-        ed.isActive({ textAlign: a }),
-      ),
-      colour: (ed.getAttributes('textStyle').color as string | undefined) ?? '',
-      language:
-        (ed.getAttributes('codeBlock').language as string | undefined) ??
-        'plaintext',
-      hasTextSelection: !ed.state.selection.empty,
-      canInlineMarks: ed.can().chain().focus().toggleBold().run(),
-      canSetLink: ed
-        .can()
-        .chain()
-        .focus()
-        .setLink({ href: 'https://example.com' })
-        .run(),
-      canSetParagraph: ed.can().chain().focus().setParagraph().run(),
-      canSetH2: ed.can().chain().focus().setHeading({ level: 2 }).run(),
-      canSetH3: ed.can().chain().focus().setHeading({ level: 3 }).run(),
-      canSetH4: ed.can().chain().focus().setHeading({ level: 4 }).run(),
-      canBulletList: ed.can().chain().focus().toggleBulletList().run(),
-      canOrderedList: ed.can().chain().focus().toggleOrderedList().run(),
-      canTaskList: ed.can().chain().focus().toggleTaskList().run(),
-      canBlockquote: ed.can().chain().focus().toggleBlockquote().run(),
-      canCodeBlock: ed.can().chain().focus().toggleCodeBlock().run(),
-      canAlign: ed.can().chain().focus().setTextAlign('left').run(),
-      canInsertTable: ed
-        .can()
-        .chain()
-        .focus()
-        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-        .run(),
-      canInsertRule: ed.can().chain().focus().setHorizontalRule().run(),
-      canUndo: ed.can().undo(),
-      canRedo: ed.can().redo(),
-      words: ed.storage.characterCount.words() as number,
-    }),
+    selector: ({ editor: ed }) => toolState(ed),
   })
 
   const openRail = (next: Rail) => {
     setMoreToolsOpen(false)
     setRail(rail === next ? null : next)
   }
-  const setBlock = (value: string) => {
-    const chain = editor.chain().focus()
-    if (value === 'p') chain.setParagraph().run()
-    else chain.setHeading({ level: Number(value.slice(1)) as 2 | 3 | 4 }).run()
-  }
-  const insertTable = () =>
-    editor
-      .chain()
-      .focus()
-      .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-      .run()
+  const setBlock = (value: string) => setBlockOf(editor, value)
+  const insertTable = () => insertTableIn(editor)
 
   return (
     <div className="de-root">
@@ -591,6 +608,341 @@ function Surface({
           <TableIcon />
         </ToolButton>
       </FloatingMenu>
+    </div>
+  )
+}
+
+/**
+ * The phone layout. The document scrolls above a dock that rides the
+ * keyboard: the everyday tools sit in one row that never scrolls, and Aa
+ * opens the rest as a sheet whose rows wrap to the screen.
+ */
+function Dock({
+  editor,
+  rail,
+  setRail,
+}: {
+  editor: Editor
+  rail: Rail
+  setRail: (rail: Rail) => void
+}) {
+  const [sheet, setSheet] = useState(false)
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => toolState(ed),
+  })
+  const openRail = (next: Rail) => {
+    setSheet(false)
+    setRail(rail === next ? null : next)
+  }
+  const quiet = !sheet && !rail
+
+  return (
+    <div className="de-root de-docked">
+      <div className="de-scroll">
+        <EditorContent editor={editor} className="de-content" />
+        <footer className="de-footer">
+          {state.words === 1 ? '1 word' : `${state.words} words`}
+        </footer>
+      </div>
+
+      <div className="de-dock">
+        {sheet && (
+          <FormatSheet
+            editor={editor}
+            state={state}
+            onColour={() => openRail('colour')}
+          />
+        )}
+        {rail === 'colour' && (
+          <ColourRail
+            editor={editor}
+            current={state.colour}
+            onClose={() => setRail(null)}
+          />
+        )}
+        {rail === 'link' && (
+          <LinkRail editor={editor} onClose={() => setRail(null)} />
+        )}
+        {quiet && state.table && <TableRail editor={editor} />}
+        {quiet && state.codeBlock && (
+          <CodeRail editor={editor} language={state.language} />
+        )}
+
+        <div className="de-dock-row" role="toolbar" aria-label="Formatting">
+          <ToolButton
+            label="Text styles and formatting"
+            active={sheet}
+            onClick={() => {
+              setRail(null)
+              setSheet((open) => !open)
+            }}
+          >
+            <span className="de-aa" aria-hidden="true">
+              Aa
+            </span>
+          </ToolButton>
+          <ToolButton
+            label="Checklist"
+            active={state.taskList}
+            disabled={!state.canTaskList}
+            onClick={() => editor.chain().focus().toggleTaskList().run()}
+          >
+            <ListTodoIcon />
+          </ToolButton>
+          <ToolButton
+            label="Bulleted list"
+            active={state.bulletList}
+            disabled={!state.canBulletList}
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+          >
+            <ListIcon />
+          </ToolButton>
+          <ToolButton
+            label="Link"
+            active={state.link || rail === 'link'}
+            disabled={
+              !state.hasTextSelection || (!state.canSetLink && !state.link)
+            }
+            onClick={() => openRail('link')}
+          >
+            <Link2Icon />
+          </ToolButton>
+          <div className="de-end">
+            <ToolButton
+              label="Undo"
+              disabled={!state.canUndo}
+              onClick={() => editor.chain().focus().undo().run()}
+            >
+              <Undo2Icon />
+            </ToolButton>
+            <ToolButton
+              label="Redo"
+              disabled={!state.canRedo}
+              onClick={() => editor.chain().focus().redo().run()}
+            >
+              <Redo2Icon />
+            </ToolButton>
+            <ToolButton
+              label="Hide keyboard"
+              onClick={() => {
+                setSheet(false)
+                setRail(null)
+                editor.commands.blur()
+              }}
+            >
+              <ChevronDownIcon />
+            </ToolButton>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const TEXT_STYLES = [
+  { value: 'h2', label: 'Heading' },
+  { value: 'h3', label: 'Subheading' },
+  { value: 'h4', label: 'Small heading' },
+  { value: 'p', label: 'Body' },
+] as const
+
+/**
+ * Everything the dock leaves out, grouped as marks, blocks and alignment.
+ * Each text style is set in its own type, so the choice previews itself.
+ */
+function FormatSheet({
+  editor,
+  state,
+  onColour,
+}: {
+  editor: Editor
+  state: ToolState
+  onColour: () => void
+}) {
+  const canSet = {
+    p: state.canSetParagraph,
+    h2: state.canSetH2,
+    h3: state.canSetH3,
+    h4: state.canSetH4,
+  }
+  const run =
+    (command: (chain: ReturnType<Editor['chain']>) => unknown) => () =>
+      command(editor.chain().focus())
+  return (
+    <div className="de-sheet">
+      <div className="de-styles" role="group" aria-label="Text style">
+        {TEXT_STYLES.map((style) => (
+          <button
+            key={style.value}
+            type="button"
+            className={`de-style de-style-${style.value}`}
+            aria-pressed={state.block === style.value}
+            disabled={state.block !== style.value && !canSet[style.value]}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setBlockOf(editor, style.value)}
+          >
+            {style.label}
+          </button>
+        ))}
+      </div>
+      <div className="de-group" role="group" aria-label="Text formatting">
+        <ToolButton
+          label="Bold"
+          active={state.bold}
+          disabled={!state.canInlineMarks}
+          onClick={run((c) => c.toggleBold().run())}
+        >
+          <BoldIcon />
+        </ToolButton>
+        <ToolButton
+          label="Italic"
+          active={state.italic}
+          disabled={!state.canInlineMarks}
+          onClick={run((c) => c.toggleItalic().run())}
+        >
+          <ItalicIcon />
+        </ToolButton>
+        <ToolButton
+          label="Underline"
+          active={state.underline}
+          disabled={!state.canInlineMarks}
+          onClick={run((c) => c.toggleUnderline().run())}
+        >
+          <UnderlineIcon />
+        </ToolButton>
+        <ToolButton
+          label="Strikethrough"
+          active={state.strike}
+          disabled={!state.canInlineMarks}
+          onClick={run((c) => c.toggleStrike().run())}
+        >
+          <StrikethroughIcon />
+        </ToolButton>
+        <ToolButton
+          label="Highlight"
+          active={state.highlight}
+          disabled={!state.canInlineMarks}
+          onClick={run((c) => c.toggleHighlight().run())}
+        >
+          <HighlighterIcon />
+        </ToolButton>
+        <ToolButton
+          label="Inline code"
+          active={state.code}
+          disabled={!state.canInlineMarks}
+          onClick={run((c) => c.toggleCode().run())}
+        >
+          <CodeIcon />
+        </ToolButton>
+        <ToolButton
+          label="Superscript"
+          active={state.superscript}
+          disabled={!state.canInlineMarks}
+          onClick={run((c) => c.toggleSuperscript().run())}
+        >
+          <SuperscriptIcon />
+        </ToolButton>
+        <ToolButton
+          label="Subscript"
+          active={state.subscript}
+          disabled={!state.canInlineMarks}
+          onClick={run((c) => c.toggleSubscript().run())}
+        >
+          <SubscriptIcon />
+        </ToolButton>
+      </div>
+      <div className="de-group" role="group" aria-label="Blocks">
+        <ToolButton
+          label="Numbered list"
+          active={state.orderedList}
+          disabled={!state.canOrderedList}
+          onClick={run((c) => c.toggleOrderedList().run())}
+        >
+          <ListOrderedIcon />
+        </ToolButton>
+        <ToolButton
+          label="Quote"
+          active={state.blockquote}
+          disabled={!state.canBlockquote}
+          onClick={run((c) => c.toggleBlockquote().run())}
+        >
+          <QuoteIcon />
+        </ToolButton>
+        <ToolButton
+          label="Code block"
+          active={state.codeBlock}
+          disabled={!state.canCodeBlock}
+          onClick={run((c) => c.toggleCodeBlock().run())}
+        >
+          <SquareCodeIcon />
+        </ToolButton>
+        <ToolButton
+          label={state.table ? 'Table tools open' : 'Insert table'}
+          active={state.table}
+          disabled={!state.table && !state.canInsertTable}
+          onClick={() => {
+            if (!state.table) insertTableIn(editor)
+          }}
+        >
+          <TableIcon />
+        </ToolButton>
+        <ToolButton
+          label="Divider"
+          disabled={!state.canInsertRule}
+          onClick={run((c) => c.setHorizontalRule().run())}
+        >
+          <MinusIcon />
+        </ToolButton>
+      </div>
+      <div className="de-group" role="group" aria-label="Alignment and colour">
+        <ToolButton
+          label="Align left"
+          active={!state.align}
+          disabled={!state.canAlign}
+          onClick={run((c) => c.setTextAlign('left').run())}
+        >
+          <AlignLeftIcon />
+        </ToolButton>
+        <ToolButton
+          label="Align centre"
+          active={state.align === 'center'}
+          disabled={!state.canAlign}
+          onClick={run((c) => c.setTextAlign('center').run())}
+        >
+          <AlignCenterIcon />
+        </ToolButton>
+        <ToolButton
+          label="Align right"
+          active={state.align === 'right'}
+          disabled={!state.canAlign}
+          onClick={run((c) => c.setTextAlign('right').run())}
+        >
+          <AlignRightIcon />
+        </ToolButton>
+        <ToolButton
+          label="Justify"
+          active={state.align === 'justify'}
+          disabled={!state.canAlign}
+          onClick={run((c) => c.setTextAlign('justify').run())}
+        >
+          <AlignJustifyIcon />
+        </ToolButton>
+        <ToolButton
+          label="Text colour"
+          active={Boolean(state.colour)}
+          disabled={!state.canInlineMarks}
+          onClick={onColour}
+        >
+          <BaselineIcon />
+        </ToolButton>
+        <ToolButton
+          label="Clear formatting"
+          onClick={run((c) => c.unsetAllMarks().clearNodes().run())}
+        >
+          <RemoveFormattingIcon />
+        </ToolButton>
+      </div>
     </div>
   )
 }
