@@ -1,8 +1,9 @@
-import { Text } from '@/components/typography'
+import { Text, TextInput } from '@/components/typography'
 import { addDays, format, parse, parseISO } from 'date-fns'
 import { CalendarDays, Clock, X } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import type { TextInput as NativeTextInput } from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import type { Observable } from '@legendapp/state'
 import type { ReactNode } from 'react'
@@ -136,25 +137,8 @@ export function DueFields({
             {due.date ? format(value, 'EEE d MMM yyyy') : 'Pick a date'}
           </Text>
         </Picker>
-        {due.date && due.time ? (
-          <Picker
-            mode="time"
-            value={value}
-            onPick={(date) => set({ time: format(date, 'HH:mm') })}
-          >
-            <Clock size={15} color={theme.mutedForeground} />
-            <Text className="font-sans-medium text-[13px] text-foreground">
-              {due.time}
-            </Text>
-          </Picker>
-        ) : due.date ? (
-          <Pressable
-            onPress={() => set({ time: '17:00' })}
-            className="min-h-12 flex-row items-center gap-2 rounded-xl border border-dashed border-border px-3"
-          >
-            <Clock size={15} color={theme.mutedForeground} />
-            <Text className="text-[13px] text-muted-foreground">Add time</Text>
-          </Pressable>
+        {due.date ? (
+          <TimeField value={due.time} onChange={(time) => set({ time })} />
         ) : null}
         {due.date ? (
           <Pressable
@@ -168,6 +152,103 @@ export function DueFields({
           </Pressable>
         ) : null}
       </View>
+    </View>
+  )
+}
+
+const digits = (raw: string) => raw.replace(/\D/g, '').slice(0, 2)
+
+/**
+ * A typed time, as Notes asks for a brainstorming task's: hour and minutes in
+ * their own boxes with a fixed colon. Saved once both read as a time; both
+ * left empty means no time.
+ */
+function TimeField({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (time: string) => void
+}) {
+  const theme = useTheme()
+  const [hh, setHh] = useState(value.slice(0, 2))
+  const [mm, setMm] = useState(value.slice(3, 5))
+  const [error, setError] = useState('')
+  // A time set from outside, like a date found in the title, replaces the boxes.
+  const [shown, setShown] = useState(value)
+  if (value !== shown) {
+    setShown(value)
+    setHh(value.slice(0, 2))
+    setMm(value.slice(3, 5))
+  }
+  const minutesRef = useRef<NativeTextInput>(null)
+
+  const commit = (h = hh, m = mm) => {
+    if (!h && !m) {
+      setError('')
+      if (value) onChange('')
+      return
+    }
+    if (!h || !m) return setError('Enter both the hour and the minutes.')
+    if (Number(h) > 23) return setError('Hours go from 00 to 23.')
+    if (Number(m) > 59) return setError('Minutes go from 00 to 59.')
+    setError('')
+    const time = `${h.padStart(2, '0')}:${m.padStart(2, '0')}`
+    if (time !== value) onChange(time)
+  }
+
+  const boxProps = {
+    onSubmitEditing: () => commit(),
+    placeholderTextColor: theme.mutedForeground,
+    selectionColor: theme.primary,
+    keyboardType: 'number-pad',
+    selectTextOnFocus: true,
+    maxLength: 2,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    className:
+      'h-12 w-14 rounded-xl border bg-card font-sans-medium text-[15px] text-foreground',
+    style: { borderColor: error ? theme.destructive : theme.controlBorder },
+  } as const
+
+  return (
+    <View className="gap-1">
+      <View className="flex-row items-center gap-1.5">
+        <Clock size={15} color={theme.mutedForeground} />
+        <TextInput
+          {...boxProps}
+          value={hh}
+          accessibilityLabel="Hour"
+          placeholder="HH"
+          onChangeText={(text) => {
+            const next = digits(text)
+            setHh(next)
+            setError('')
+            if (next.length === 2) minutesRef.current?.focus()
+          }}
+          onBlur={() => mm && commit()}
+        />
+        <Text className="font-sans-semibold text-muted-foreground">:</Text>
+        <TextInput
+          {...boxProps}
+          ref={minutesRef}
+          value={mm}
+          accessibilityLabel="Minutes"
+          placeholder="MM"
+          onChangeText={(text) => {
+            const next = digits(text)
+            setMm(next)
+            setError('')
+            if (next.length === 2 && hh) commit(hh, next)
+          }}
+          onBlur={() => commit()}
+        />
+      </View>
+      {error ? (
+        <Text className="text-xs" style={{ color: theme.destructive }}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   )
 }
