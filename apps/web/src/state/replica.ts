@@ -272,6 +272,8 @@ export function createReplica(client: ConvexReactClient, userId: string) {
           records$[change.id].set(record)
         }
       })
+      // The record the action made or changed first, e.g. a new todo.
+      return changes[0]?.id
     },
     refresh() {
       if (ready$.peek()) void state$.sync()

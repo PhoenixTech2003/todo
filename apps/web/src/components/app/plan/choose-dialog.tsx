@@ -1,4 +1,5 @@
-import { NotebookPen } from 'lucide-react'
+import { useState } from 'react'
+import { NotebookPen, Plus } from 'lucide-react'
 import { reason } from '@todo/backend/convex/planner/edit'
 import type { Slot } from '@todo/backend/convex/planner/rank'
 import type {
@@ -24,6 +25,7 @@ export function ChooseDialog({
   habits,
   day,
   onPick,
+  onCreate,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -33,8 +35,12 @@ export function ChooseDialog({
   habits: Map<string, HabitOption>
   day: string
   onPick: (key: string) => void
+  /** Makes a todo with this title for the slot. */
+  onCreate?: (title: string) => void
 }) {
   const rest = slot === 'rest'
+  const [search, setSearch] = useState('')
+  const title = search.trim()
   const [best, ...others] = keys
   const item = (key: string) => {
     if (rest) {
@@ -80,9 +86,30 @@ export function ChooseDialog({
       title={rest ? 'Choose a habit' : 'Choose a task'}
       description="The best pick first, then everything else in ranked order."
     >
-      <CommandInput placeholder={rest ? 'Find a habit' : 'Find a task'} />
+      <CommandInput
+        value={search}
+        onValueChange={setSearch}
+        placeholder={
+          rest
+            ? 'Find a habit'
+            : onCreate
+              ? 'Find or create a task'
+              : 'Find a task'
+        }
+      />
       <CommandList>
         <CommandEmpty>Nothing matches.</CommandEmpty>
+        {!rest && onCreate && title && (
+          <CommandGroup forceMount>
+            <CommandItem
+              forceMount
+              value={`create ${title}`}
+              onSelect={() => onCreate(title)}
+            >
+              <Plus /> Create “{title}”
+            </CommandItem>
+          </CommandGroup>
+        )}
         {best && <CommandGroup heading="Best pick">{item(best)}</CommandGroup>}
         {others.length > 0 && (
           <CommandGroup heading="All available">

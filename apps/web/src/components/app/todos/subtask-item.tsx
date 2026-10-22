@@ -21,7 +21,7 @@ export function SubtaskItem({
 }: {
   st: SubTask
   onToggle: (id: string, checked: boolean) => void
-  onDelete: (id: string) => Promise<void>
+  onDelete: (id: string) => Promise<unknown>
 }) {
   const [isOpenUpdate, setIsOpenUpdate] = useState(false)
   const [isOpenDelete, setIsOpenDelete] = useState(false)

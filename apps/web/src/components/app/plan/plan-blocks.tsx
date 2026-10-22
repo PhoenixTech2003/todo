@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { isPastDue } from '@todo/backend/convex/todos/due'
 import {
   ArrowDown,
@@ -118,6 +119,15 @@ export function PlanBlocks({
   const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
   const habits = new Map(plan.habits.map((h) => [h.id, h]))
   const change = (slots: Slots | null) => slots && onChange?.(slots)
+  const createTodo = useLocalMutation('createTodo')
+  /** A todo made for a slot, put there once it syncs and the plan offers it. */
+  const [made, setMade] = useState<{ slot: Slot; index: number; key: string }>()
+  useEffect(() => {
+    if (!made || !plan.candidates.some((c) => c.key === made.key)) return
+    setMade(undefined)
+    change(replaceAt(plan, made.slot, made.index, made.key))
+    // The plan is what changes; `change` reads it afresh each render.
+  }, [made, plan])
 
   const itemsOf = (slot: Slot): Array<Item> =>
     plan[slot].map((key) => {
@@ -283,6 +293,21 @@ export function PlanBlocks({
           onPick={(key) => {
             change(replaceAt(plan, choosing.slot, choosing.index, key))
             setChoosing(null)
+          }}
+          onCreate={(title) => {
+            const { slot, index } = choosing
+            setChoosing(null)
+            // Due on the planned day, at the priority the slot looks for.
+            createTodo({
+              title,
+              dueDate: plan.date,
+              priority: slot === 'deep' ? 'high' : 'medium',
+            })
+              .then((id) => {
+                setMade({ slot, index, key: `todo:${id}` })
+                toast.success('Created. It joins the slot once it syncs.')
+              })
+              .catch((error: Error) => toast.error(error.message))
           }}
         />
       )}
