@@ -108,6 +108,63 @@ describe('offline domain actions', () => {
         .completedToday,
     ).toBe(false)
   })
+  it('logs slips with reasons on a habit to break and keeps them out of check-ins', () => {
+    const { records, act } = local()
+    act(
+      'createHabit',
+      {
+        title: 'Snooze',
+        category: 'health',
+        frequency: 'weekly',
+        goal: 'break',
+      },
+      'quit',
+    )
+    act(
+      'createHabit',
+      { title: 'Walk', category: 'health', frequency: 'daily' },
+      'walk',
+    )
+    records.quit!.createdAt = new Date('2026-09-20T09:00').getTime()
+    expect(records.quit).toMatchObject({ goal: 'break', frequency: 'daily' })
+    act('toggleHabitCompletion', {
+      habitId: 'quit',
+      date: '2026-09-21',
+      completed: true,
+      reason: '  Late   night ',
+    })
+    act('toggleHabitCompletion', {
+      habitId: 'quit',
+      date: '2026-09-22',
+      completed: true,
+      reason: 'late night',
+    })
+    act('toggleHabitCompletion', {
+      habitId: 'walk',
+      date: '2026-09-22',
+      completed: true,
+    })
+    const quit = selectors
+      .getHabitsWithStatus(records, { today: '2026-09-24' })
+      .find((h) => h._id === 'quit')!
+    // Clean on the 20th and 23rd; the 24th is still in play.
+    expect(quit.currentStreak).toBe(1)
+    expect(quit.earnedXp).toBe(20)
+    expect(
+      selectors.getActivityData(records, {
+        startDate: '2026-09-01',
+        endDate: '2026-09-30',
+      }),
+    ).toEqual({
+      '2026-09-22': 1,
+    })
+    expect(
+      selectors.getSlipReasons(records, { habitId: 'quit', query: 'LATE' }),
+    ).toEqual([{ reason: 'late night', count: 2, lastUsed: '2026-09-22' }])
+    expect(() =>
+      act('setHabitFocus', { habitId: 'quit', focus: true }),
+    ).toThrow()
+  })
   it('sets reminders and carries a todo reminder to the next occurrence', () => {
     const { records, act } = local()
     act(

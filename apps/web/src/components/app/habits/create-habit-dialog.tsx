@@ -17,6 +17,11 @@ import {
 } from '@/components/app/todos/entry-slip'
 import { cn } from '@/lib/utils'
 
+const GOALS = [
+  { value: 'build', label: 'Build it' },
+  { value: 'break', label: 'Break it' },
+] as const
+
 const FREQUENCIES = [
   { value: 'daily', label: 'Daily' },
   { value: 'weekly', label: 'Weekly' },
@@ -42,7 +47,7 @@ export function CreateHabitDialog() {
         onOpenChange={setOpen}
         label="New habit"
         destination="Habits"
-        description="Name a habit, say why it matters and how often it is kept."
+        description="Name a habit to build or one to break, and say why it matters."
       >
         <CreateHabitForm onClose={() => setOpen(false)} />
       </EntrySlip>
@@ -55,6 +60,8 @@ function CreateHabitForm({ onClose }: { onClose: () => void }) {
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState<Category>('productivity')
   const [frequency, setFrequency] = useState<'daily' | 'weekly'>('daily')
+  const [goal, setGoal] = useState<'build' | 'break'>('build')
+  const breaking = goal === 'break'
   const [touched, setTouched] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const createHabit = useLocalMutation('createHabit')
@@ -69,13 +76,16 @@ function CreateHabitForm({ onClose }: { onClose: () => void }) {
       description: description.trim() || undefined,
       category,
       frequency,
+      goal,
     }).finally(() => setSubmitting(false))
 
     toast.promise(promise, {
       loading: 'Creating habit…',
       success: () => {
         onClose()
-        return 'Habit created. Day one starts now.'
+        return breaking
+          ? 'Habit to break added. Every clean day counts.'
+          : 'Habit created. Day one starts now.'
       },
       error: 'The habit could not be created. Try again.',
     })
@@ -97,7 +107,9 @@ function CreateHabitForm({ onClose }: { onClose: () => void }) {
             onBlur={() => setTouched(true)}
             aria-label="Habit"
             aria-invalid={touched && !title.trim()}
-            placeholder="Meditate for 10 minutes"
+            placeholder={
+              breaking ? 'Scrolling in bed' : 'Meditate for 10 minutes'
+            }
             autoComplete="off"
             autoFocus
           />
@@ -108,9 +120,27 @@ function CreateHabitForm({ onClose }: { onClose: () => void }) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             aria-label="Why it matters"
-            placeholder="Why does this matter?"
+            placeholder={
+              breaking ? 'What do you want instead?' : 'Why does this matter?'
+            }
           />
         </EntryLine>
+
+        <Band label="Goal">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {GOALS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={goal === option.value}
+                onClick={() => setGoal(option.value)}
+                className={chipClasses(goal === option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </Band>
 
         <Band label="Category">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
@@ -138,25 +168,28 @@ function CreateHabitForm({ onClose }: { onClose: () => void }) {
           </div>
         </Band>
 
-        <Band label="Kept">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {FREQUENCIES.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={frequency === option.value}
-                onClick={() => setFrequency(option.value)}
-                className={chipClasses(frequency === option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </Band>
+        {/* A habit to break is read day by day; there is no weekly version. */}
+        {!breaking && (
+          <Band label="Kept">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {FREQUENCIES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={frequency === option.value}
+                  onClick={() => setFrequency(option.value)}
+                  className={chipClasses(frequency === option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </Band>
+        )}
       </div>
 
       <SlipActions
-        submitLabel="Start habit"
+        submitLabel={breaking ? 'Start breaking it' : 'Start habit'}
         hint="to start"
         onCancel={onClose}
         disabled={submitting}

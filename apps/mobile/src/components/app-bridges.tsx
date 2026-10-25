@@ -67,13 +67,19 @@ function useNotifications() {
         return
       }
       // The evening draft of tomorrow's plan carries only the planned date.
-      if (typeof response.notification.request.content.data?.date === 'string') {
+      if (
+        typeof response.notification.request.content.data?.date === 'string'
+      ) {
         router.push('/plan')
         return
       }
       const habitId = habitIdOf(response.notification)
       if (habitId) {
-        if (response.actionIdentifier === COMPLETE_ACTION)
+        // A habit to break's check-in has no action; a slip needs its reason.
+        if (
+          response.actionIdentifier === COMPLETE_ACTION &&
+          response.notification.request.content.data?.breaking !== 'true'
+        )
           void store
             .act('toggleHabitCompletion', {
               habitId,

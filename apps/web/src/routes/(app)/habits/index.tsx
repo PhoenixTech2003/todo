@@ -2,12 +2,14 @@ import { createFileRoute } from '@tanstack/react-router'
 import { endOfWeek, format, startOfWeek, subDays } from 'date-fns'
 import { AnimatePresence, motion } from 'motion/react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
+import type { HabitWithStatus } from '@/types/global'
 import { HabitsPageSkeleton } from '@/components/app/habits/habits-page-skeleton'
 import { useLocalQuery } from '@/state/hooks'
 import { BackButton } from '@/components/app/back-button'
 import { computeRun } from '@/components/app/habits/habit-helpers'
 import { RunWall } from '@/components/app/habits/run-wall'
 import { HabitRow } from '@/components/app/habits/habit-row'
+import { BreakRow } from '@/components/app/habits/break-row'
 import { StandingLedger } from '@/components/app/habits/standing-ledger'
 import { YearSheet } from '@/components/app/habits/year-sheet'
 import { CreateHabitDialog } from '@/components/app/habits/create-habit-dialog'
@@ -28,9 +30,11 @@ function HabitsPage() {
   const weekEnd = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
   const yearStart = format(subDays(now, 364), 'yyyy-MM-dd')
 
-  const habits = useLocalQuery('getHabitsWithStatus', {
+  const allHabits = useLocalQuery('getHabitsWithStatus', {
     today,
   })
+  const habits = allHabits.filter((h) => h.goal !== 'break')
+  const breaking = allHabits.filter((h) => h.goal === 'break')
   const activityData = useLocalQuery('getActivityData', {
     startDate: yearStart,
     endDate: today,
@@ -42,10 +46,10 @@ function HabitsPage() {
 
   const doneToday = habits.filter((h) => h.completedToday).length
   const totalHabits = habits.length
-  const totalXP = habits.reduce((sum, h) => sum + h.xp, 0)
-  const totalEarned = habits.reduce((sum, h) => sum + h.earnedXp, 0)
-  const totalDecay = habits.reduce((sum, h) => sum + h.decayXp, 0)
-  const decayingHabits = habits.filter(isDecaying)
+  const totalXP = allHabits.reduce((sum, h) => sum + h.xp, 0)
+  const totalEarned = allHabits.reduce((sum, h) => sum + h.earnedXp, 0)
+  const totalDecay = allHabits.reduce((sum, h) => sum + h.decayXp, 0)
+  const decayingHabits = allHabits.filter(isDecaying)
   const run = computeRun(activityData, today)
   const marksThisYear = Object.values(activityData).reduce((s, n) => s + n, 0)
 
@@ -66,7 +70,9 @@ function HabitsPage() {
             </h1>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {totalHabits === 0
-                ? 'One mark a day is the whole method.'
+                ? breaking.length
+                  ? 'Every quiet day counts as a clean one.'
+                  : 'One mark a day is the whole method.'
                 : doneToday === totalHabits
                   ? 'All marked. The day is closed.'
                   : `${totalHabits - doneToday} left to mark today`}
@@ -78,8 +84,12 @@ function HabitsPage() {
         </div>
       </header>
 
-      {totalHabits === 0 ? (
+      {allHabits.length === 0 ? (
         <HabitsEmptyState />
+      ) : totalHabits === 0 ? (
+        <div className="w-full flex-1 pb-8">
+          <BreakingSection habits={breaking} today={today} />
+        </div>
       ) : (
         <div className="w-full flex-1 space-y-6 pb-8">
           <RunWall
@@ -119,6 +129,12 @@ function HabitsPage() {
                   ))}
                 </AnimatePresence>
               </ul>
+
+              {breaking.length > 0 && (
+                <div className="mt-6">
+                  <BreakingSection habits={breaking} today={today} />
+                </div>
+              )}
             </motion.section>
 
             <div className="lg:col-span-4">
@@ -162,5 +178,40 @@ function HabitsPage() {
         </div>
       )}
     </div>
+  )
+}
+
+/** Habits to break: no daily mark, just slips logged and clean days counted. */
+function BreakingSection({
+  habits,
+  today,
+}: {
+  habits: Array<HabitWithStatus>
+  today: string
+}) {
+  const slippedToday = habits.filter((h) => h.completedToday).length
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ ...RISE, delay: 0.09 }}
+      aria-label="Habits to break"
+    >
+      <div className="flex items-baseline justify-between border-b border-hairline-strong pb-2">
+        <h2 className="label-meta text-muted-foreground">Breaking</h2>
+        <span className="font-mono text-[11px] font-semibold text-muted-foreground">
+          {slippedToday
+            ? `${slippedToday} slipped today`
+            : 'Clean so far today'}
+        </span>
+      </div>
+      <ul>
+        <AnimatePresence mode="popLayout">
+          {habits.map((habit, i) => (
+            <BreakRow key={habit._id} habit={habit} index={i} today={today} />
+          ))}
+        </AnimatePresence>
+      </ul>
+    </motion.section>
   )
 }

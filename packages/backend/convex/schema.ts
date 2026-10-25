@@ -10,7 +10,9 @@ import {
   noteCalendarTaskValidator,
   noteListTaskValidator,
 } from './notes/validators'
+import { moneyItemValidator, moneyLogValidator } from './money/validators'
 import { releaseFields } from './releases/validators'
+import { habitGoalValidator } from './sync/validators'
 import { habitCategoryValidator, wrapFields } from './wrapped/validators'
 
 const syncFields = {
@@ -178,6 +180,8 @@ export default defineSchema({
     description: v.optional(v.string()),
     frequency: v.union(v.literal('daily'), v.literal('weekly')),
     category: habitCategoryValidator,
+    /** A habit to break logs slips instead of check-ins. Absent means build. */
+    goal: v.optional(habitGoalValidator),
     /** Daily reminder time, `HH:mm` in `timeZone`. */
     reminderTime: v.optional(v.string()),
     /** Weekdays to remind on, 0 = Sunday. Empty or absent means every day. */
@@ -200,6 +204,8 @@ export default defineSchema({
     ...syncFields,
     habitId: v.id('habits'),
     completedDate: v.string(),
+    /** For a habit to break, what led to the slip. */
+    reason: v.optional(v.string()),
     createdBy: v.string(),
   })
     .index('sync_owner', ['createdBy'])
@@ -239,6 +245,31 @@ export default defineSchema({
     tasks: v.array(noteCalendarTaskValidator),
     /** Missing until a Notes deployment that sends them pushes a snapshot. */
     listTasks: v.optional(v.array(noteListTaskValidator)),
+    syncedAt: v.number(),
+  }).index('by_createdBy', ['createdBy']),
+  /**
+   * A user's connection to the Money app, made the same way as the one to
+   * Notes: Money starts it, To-do approves it with a one-time code.
+   */
+  moneyLinks: defineTable({
+    createdBy: v.string(),
+    state: v.string(),
+    codeHash: v.optional(v.string()),
+    codeExpiresAt: v.optional(v.number()),
+    /** Hash of the token Money sends to To-do. */
+    tokenHash: v.optional(v.string()),
+    /** The token To-do sends to Money. */
+    moneyToken: v.optional(v.string()),
+    connectedAt: v.optional(v.number()),
+  })
+    .index('by_createdBy', ['createdBy'])
+    .index('by_codeHash', ['codeHash'])
+    .index('by_tokenHash', ['tokenHash']),
+  /** Money's bills and loan repayments for the calendar, as Money last sent them. */
+  moneyCalendars: defineTable({
+    createdBy: v.string(),
+    items: v.array(moneyItemValidator),
+    log: v.optional(moneyLogValidator),
     syncedAt: v.number(),
   }).index('by_createdBy', ['createdBy']),
   /** The Android app the website offers, copied from its EAS build; only the newest is kept. */

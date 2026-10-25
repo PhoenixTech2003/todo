@@ -5,6 +5,7 @@ import {
   remindersOf,
   shiftReminder,
 } from '@todo/backend/convex/notifications/reminderTimes'
+import { cleanReason } from '@todo/backend/convex/habits/slips'
 import { allRecords, isLive } from './model'
 import type { Kind, RecordData, Replica } from './model'
 
@@ -59,8 +60,16 @@ export type ActionArgs = {
     description?: string
     frequency: 'daily' | 'weekly'
     category: NonNullable<RecordData['category']>
+    /** A habit to break logs slips instead of check-ins, and is always daily. */
+    goal?: 'build' | 'break'
   }
-  toggleHabitCompletion: { habitId: string; date: string; completed: boolean }
+  /** On a habit to break, `completed` logs a slip; `reason` says what led to it. */
+  toggleHabitCompletion: {
+    habitId: string
+    date: string
+    completed: boolean
+    reason?: string | null
+  }
   /** Daily push reminder for the mobile app; a null time turns it off. */
   setHabitReminder: {
     habitId: string
@@ -313,8 +322,9 @@ export function changesFor<T extends keyof ActionArgs>(
       create('habits', {
         title: title(a.title),
         description: a.description ?? null,
-        frequency: a.frequency,
+        frequency: a.goal === 'break' ? 'daily' : a.frequency,
         category: a.category,
+        ...(a.goal === 'break' && { goal: 'break' }),
       })
       break
     case 'deleteHabit':
@@ -329,6 +339,8 @@ export function changesFor<T extends keyof ActionArgs>(
       break
     case 'setHabitFocus': {
       const habit = get(a.habitId, 'habits')
+      if (a.focus && habit.goal === 'break')
+        throw new Error('A habit to break has nothing to plan time for.')
       const focused = allRecords(records).filter(
         (r) =>
           r.kind === 'habits' &&
@@ -351,11 +363,20 @@ export function changesFor<T extends keyof ActionArgs>(
           r.habitId === a.habitId &&
           r.completedDate === a.date,
       )
-      if (existing) patch(existing, { deleted: !a.completed })
+      const reason =
+        a.completed && a.reason !== undefined
+          ? { reason: cleanReason(a.reason) }
+          : {}
+      if (existing) patch(existing, { deleted: !a.completed, ...reason })
       else
         create(
           'habitCompletions',
-          { habitId: a.habitId, completedDate: a.date, deleted: !a.completed },
+          {
+            habitId: a.habitId,
+            completedDate: a.date,
+            deleted: !a.completed,
+            ...reason,
+          },
           `completion:${a.habitId}:${a.date}`,
         )
       break

@@ -1,4 +1,5 @@
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
+import { tallyReasons } from '../habits/slips'
 import { daysOf, msOf, periodOf } from './period'
 import type { Range } from './period'
 import type { Doc } from '../_generated/dataModel'
@@ -206,7 +207,7 @@ export function computeStats(input: StatsInput): WrapStats {
   )
 
   // ── Habits ──
-  const habits = input.habits.filter((h) => !h.deleted)
+  const habits = input.habits.filter((h) => !h.deleted && h.goal !== 'break')
   const habitsById = new Map<string, Doc<'habits'>>()
   for (const habit of habits) {
     habitsById.set(habit._id, habit)
@@ -290,6 +291,41 @@ export function computeStats(input: StatsInput): WrapStats {
     (s) => s.count,
   )
   const focused = perHabit.filter(({ row }) => row.focus)
+
+  // ── Habits to break ──
+  // A slip is a completion on such a habit; a clean day is a closed day without one.
+  const breakers = input.habits.filter((h) => !h.deleted && h.goal === 'break')
+  const breakerIds = new Set(breakers.flatMap((h) => [h._id as string, localId(h)]))
+  const slips = input.completions.filter((c) => !c.deleted && breakerIds.has(c.habitId))
+  const slipsNow = slips.filter((c) => inRange(c.completedDate))
+  const closedDays = days.filter((d) => d < today)
+  const perBreaker = breakers
+    .map((habit) => {
+      const first = localDay(createdAt(habit))
+      const slipped = new Set(
+        slipsNow.filter((c) => c.habitId === habit._id).map((c) => c.completedDate),
+      )
+      const open = closedDays.filter((d) => d >= first)
+      let best = 0
+      let run = 0
+      for (const day of open) {
+        run = slipped.has(day) ? 0 : run + 1
+        best = Math.max(best, run)
+      }
+      return {
+        title: habit.title,
+        clean: open.filter((d) => !slipped.has(d)).length,
+        possible: open.length,
+        slips: slipped.size,
+        best,
+      }
+    })
+    .filter((h) => h.possible > 0 || h.slips > 0)
+  perBreaker.sort(
+    (a, b) =>
+      (b.possible ? b.clean / b.possible : 0) - (a.possible ? a.clean / a.possible : 0) ||
+      b.clean - a.clean,
+  )
 
   // ── Plans ──
   const plans = input.plans.filter((p) => inRange(p.date))
@@ -405,6 +441,20 @@ export function computeStats(input: StatsInput): WrapStats {
         possible: focused.reduce((sum, { row }) => sum + row.possible, 0),
       },
     },
+    breaking: breakers.length
+      ? {
+          active: breakers.length,
+          cleanDays: perBreaker.reduce((sum, h) => sum + h.clean, 0),
+          slips: slipsNow.length,
+          slipsPrev: slips.filter((c) => inRange(c.completedDate, input.previous)).length,
+          perHabit: perBreaker,
+          reasons: tallyReasons(
+            slipsNow.map((c) => ({ reason: c.reason, date: c.completedDate })),
+          )
+            .slice(0, 5)
+            .map(({ reason, count }) => ({ title: reason, count })),
+        }
+      : undefined,
     plans: {
       accepted: accepted.length,
       denied: plans.filter((p) => p.status === 'denied').length,
@@ -430,5 +480,11 @@ export function computeStats(input: StatsInput): WrapStats {
 }
 
 /** Whether the period had anything in it worth a story. */
-export const hasActivity = ({ tasks, habits, plans }: WrapStats) =>
-  tasks.created + tasks.completed + tasks.deleted + habits.checkIns + plans.accepted > 0
+export const hasActivity = ({ tasks, habits, breaking, plans }: WrapStats) =>
+  tasks.created +
+    tasks.completed +
+    tasks.deleted +
+    habits.checkIns +
+    (breaking ? breaking.cleanDays + breaking.slips : 0) +
+    plans.accepted >
+  0

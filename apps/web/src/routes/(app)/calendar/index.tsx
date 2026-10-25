@@ -18,11 +18,13 @@ import {
   NotebookPen,
   Plus,
   SendHorizontal,
+  Wallet,
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import type { Todo, TodoLocation } from '@/types/global'
+import type { MoneyItem } from '@/hooks/use-money-calendar'
 import type { NoteTask } from '@/hooks/use-note-calendar'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { CreateCalendarTaskDialog } from '@/components/app/calendar/create-calendar-task-dialog'
@@ -38,6 +40,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useMoneyCalendar } from '@/hooks/use-money-calendar'
 import { useNoteCalendar } from '@/hooks/use-note-calendar'
 import {
   dateKey,
@@ -136,6 +139,7 @@ function CalendarDay({
   selectedDate,
   todos,
   noteTasks,
+  moneyItems,
   onSelect,
 }: {
   day: Date
@@ -143,14 +147,15 @@ function CalendarDay({
   selectedDate: Date
   todos: Array<CalendarTodo>
   noteTasks: Array<NoteTask>
+  moneyItems: Array<MoneyItem>
   onSelect: (day: Date) => void
 }) {
   const selected = isSameDay(day, selectedDate)
   const outside = !isSameMonth(day, month)
   const today = isToday(day)
   const counts = getStatusCounts(todos)
-  const open = counts.pending + counts.overdue + noteTasks.length
-  const total = todos.length + noteTasks.length
+  const open = counts.pending + counts.overdue + noteTasks.length + moneyItems.length
+  const total = todos.length + noteTasks.length + moneyItems.length
 
   return (
     <button
@@ -225,6 +230,16 @@ function CalendarDay({
               {task.title}
             </span>
           ))}
+          {moneyItems
+            .slice(0, Math.max(0, 3 - todos.length - noteTasks.length))
+            .map((item) => (
+              <span
+                key={`${item.kind}:${item.id}`}
+                className="block truncate text-[10px] leading-[1.4] text-foreground/60"
+              >
+                {item.title} {item.amount}
+              </span>
+            ))}
           {total > 3 && (
             <span className="label-meta block text-muted-foreground/55">
               +{total - 3}
@@ -499,6 +514,50 @@ function NoteTaskRow({
   )
 }
 
+/** A bill or loan repayment from Money; bills that ask first can be marked paid here. */
+function MoneyItemRow({
+  item,
+  onMarkPaid,
+}: {
+  item: MoneyItem
+  onMarkPaid: (item: MoneyItem) => Promise<unknown>
+}) {
+  const payable = item.kind === 'bill' && !item.autoPost
+  const handlePaid = () => {
+    toast.promise(onMarkPaid(item), {
+      loading: 'Marking paid in Money…',
+      success: `"${item.title}" marked paid in Money`,
+      error: (error: unknown) =>
+        error instanceof Error && 'data' in error && typeof error.data === 'string'
+          ? error.data
+          : 'Money could not mark this bill paid.',
+    })
+  }
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4">
+      <Wallet className="mt-0.5 size-4 text-muted-foreground" aria-hidden />
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium">{item.title}</p>
+        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-[10px] text-muted-foreground">
+          <span data-numeric>
+            {item.income ? '+' : ''}
+            {item.amount}
+          </span>
+          <span className="text-muted-foreground/30">/</span>
+          <span className="truncate">
+            Money / {item.kind === 'bill' ? (item.autoPost ? 'Posts by itself' : 'Bill') : 'Loan'}
+          </span>
+        </div>
+      </div>
+      {payable && (
+        <Button type="button" variant="outline" size="sm" onClick={handlePaid}>
+          Mark paid
+        </Button>
+      )}
+    </div>
+  )
+}
+
 function DayAgenda({
   date,
   todos,
@@ -506,6 +565,8 @@ function DayAgenda({
   onRemoveNoteTask,
   onMoveNoteTask,
   onTransferNoteTask,
+  moneyItems,
+  onMarkPaid,
   onMove,
 }: {
   date: Date
@@ -514,11 +575,13 @@ function DayAgenda({
   onRemoveNoteTask: (task: NoteTask) => Promise<void>
   onMoveNoteTask: (task: NoteTask, dueDate: string) => Promise<void>
   onTransferNoteTask: (task: NoteTask) => Promise<void>
+  moneyItems: Array<MoneyItem>
+  onMarkPaid: (item: MoneyItem) => Promise<unknown>
   onMove: (moving: Moving) => void
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   const counts = getStatusCounts(todos)
-  const total = todos.length + noteTasks.length
+  const total = todos.length + noteTasks.length + moneyItems.length
 
   return (
     <>
@@ -552,7 +615,7 @@ function DayAgenda({
           {total > 0 && (
             <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground">
               <span data-numeric>
-                {counts.pending + noteTasks.length} pending
+                {counts.pending + noteTasks.length + moneyItems.length} pending
               </span>
               <span data-numeric className="text-chart-3">
                 {counts.completed} done
@@ -589,6 +652,13 @@ function DayAgenda({
                 onMoveTo={onMoveNoteTask}
                 onTransfer={onTransferNoteTask}
                 onMove={onMove}
+              />
+            ))}
+            {moneyItems.map((item) => (
+              <MoneyItemRow
+                key={`${item.kind}:${item.id}`}
+                item={item}
+                onMarkPaid={onMarkPaid}
               />
             ))}
           </div>
@@ -644,6 +714,11 @@ function CalendarPage() {
       task,
     ])
   const selectedNoteTasks = notesByDate.get(dateKey(selectedDate)) ?? []
+  const money = useMoneyCalendar(dateKey(monthStart), dateKey(monthEnd))
+  const moneyByDate = new Map<string, Array<MoneyItem>>()
+  for (const item of money.items)
+    moneyByDate.set(item.dueDate, [...(moneyByDate.get(item.dueDate) ?? []), item])
+  const selectedMoneyItems = moneyByDate.get(dateKey(selectedDate)) ?? []
   const monthCounts = getStatusCounts(todos)
 
   const startMove = (next: Moving) => {
@@ -806,6 +881,7 @@ function CalendarPage() {
                     selectedDate={selectedDate}
                     todos={todosByDate.get(dateKey(day)) ?? []}
                     noteTasks={notesByDate.get(dateKey(day)) ?? []}
+                    moneyItems={moneyByDate.get(dateKey(day)) ?? []}
                     onSelect={selectDate}
                   />
                 ))}
@@ -828,6 +904,8 @@ function CalendarPage() {
               onRemoveNoteTask={notes.removeFromDate}
               onMoveNoteTask={notes.moveToDate}
               onTransferNoteTask={notes.transfer}
+              moneyItems={selectedMoneyItems}
+              onMarkPaid={money.markPaid}
               onMove={startMove}
             />
           </div>
@@ -846,6 +924,8 @@ function CalendarPage() {
             onRemoveNoteTask={notes.removeFromDate}
             onMoveNoteTask={notes.moveToDate}
             onTransferNoteTask={notes.transfer}
+            moneyItems={selectedMoneyItems}
+            onMarkPaid={money.markPaid}
             onMove={startMove}
           />
         </DialogContent>

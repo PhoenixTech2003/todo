@@ -175,7 +175,9 @@ export function noteCandidates(notes: Array<NoteTasks>): Array<Candidate> {
 }
 
 export function habitOptions(habits: Array<Doc<'habits'>>): Array<HabitOption> {
+  // The rest block is for doing; a habit to break has nothing to do.
   return habits
+    .filter((habit) => habit.goal !== 'break')
     .sort((a, b) => a._creationTime - b._creationTime)
     .map((habit) => ({
       id: habit.clientId ?? habit._id,

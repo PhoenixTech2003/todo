@@ -214,6 +214,51 @@ describe('wraps', () => {
     expect(storyCards(preview!, true)[0]).toMatchObject({ title: 'Your week so far' })
   })
 
+  it('tells habits to break apart from check-ins, with their slip reasons', async () => {
+    vi.useFakeTimers()
+    const { t, user, write } = setup()
+    await seedWeek(write)
+    at('2026-10-12T06:00:00Z')
+    await write('habits', 'habit-002', {
+      title: 'Doomscrolling',
+      frequency: 'daily',
+      category: 'mindfulness',
+      goal: 'break',
+    })
+    for (const [date, reason] of [
+      ['2026-10-13', 'Bored'],
+      ['2026-10-15', 'bored '],
+      ['2026-10-17', 'Late night'],
+    ])
+      await write('habitCompletions', `completion:habit-002:${date}`, {
+        habitId: 'habit-002',
+        completedDate: date,
+        reason,
+      })
+    at('2026-10-19T08:00:00Z')
+    await t.mutation(internal.wrapped.mutations.generate, { owner: 'owner', timeZone: ZONE })
+    const [wrap] = await user.query(api.wrapped.queries.list, {})
+
+    // Slips are not check-ins.
+    expect(wrap.stats.habits).toMatchObject({ checkIns: 4, active: 1 })
+    expect(wrap.stats.breaking).toEqual({
+      active: 1,
+      cleanDays: 4,
+      slips: 3,
+      slipsPrev: 0,
+      perHabit: [{ title: 'Doomscrolling', clean: 4, possible: 7, slips: 3, best: 1 }],
+      reasons: [
+        { title: 'bored', count: 2 },
+        { title: 'Late night', count: 1 },
+      ],
+    })
+    const cards = storyCards(wrap)
+    expect(cards.map((c) => c.id)).toEqual(expect.arrayContaining(['clean-days', 'breaking', 'triggers']))
+    expect(cards.find((c) => c.id === 'triggers')).toMatchObject({
+      title: 'Most slips came from “bored”',
+    })
+  })
+
   it('keeps one person’s wraps from another', async () => {
     vi.useFakeTimers()
     const { t, write } = setup()

@@ -40,7 +40,9 @@ export default function Habits() {
   const theme = useTheme()
   const now = new Date(useValue(useReplica().clock$))
   const today = format(now, 'yyyy-MM-dd')
-  const habits = useLocalQuery('getHabitsWithStatus', { today })
+  const allHabits = useLocalQuery('getHabitsWithStatus', { today })
+  const habits = allHabits.filter((h) => h.goal !== 'break')
+  const breaking = allHabits.filter((h) => h.goal === 'break')
   const loading = useFirstSync()
   const page = usePaged(habits)
   const activity = useLocalQuery('getActivityData', {
@@ -52,7 +54,7 @@ export default function Habits() {
     endDate: format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
   })
   const doneToday = habits.filter((h) => h.completedToday).length
-  const totalXP = habits.reduce((sum, h) => sum + h.xp, 0)
+  const totalXP = allHabits.reduce((sum, h) => sum + h.xp, 0)
   const level = getLevel(totalXP)
   const run = computeRun(activity, today)
   const weeklyRate = habits.length
@@ -65,7 +67,9 @@ export default function Habits() {
       title="Habits"
       subtitle={
         habits.length === 0
-          ? 'One mark a day is the whole method.'
+          ? breaking.length
+            ? 'Every quiet day counts as a clean one.'
+            : 'One mark a day is the whole method.'
           : doneToday === habits.length
             ? 'All marked. The day is closed.'
             : `${habits.length - doneToday} left to mark today`
@@ -84,13 +88,15 @@ export default function Habits() {
           <DocketHeader label="Today" />
           <RowsSkeleton rows={3} />
         </Docket>
-      ) : habits.length === 0 ? (
+      ) : allHabits.length === 0 ? (
         <EmptyState
           icon={Flame}
           title="No habits yet"
-          body="Pick one small thing you want to do every day or every week, and mark it off."
-          action={<Button label="Build a habit" onPress={create} />}
+          body="Pick one small thing to do every day or every week, or one you want to stop doing."
+          action={<Button label="Add a habit" onPress={create} />}
         />
+      ) : habits.length === 0 ? (
+        <Breaking habits={breaking} today={today} now={now} />
       ) : (
         <>
           {/* The run: consecutive days with at least one mark. */}
@@ -140,6 +146,9 @@ export default function Habits() {
             ))}
             <LoadMore remaining={page.remaining} onPress={page.more} />
           </Docket>
+          {breaking.length > 0 && (
+            <Breaking habits={breaking} today={today} now={now} />
+          )}
           <Caption
             className="text-center"
             style={{ color: theme.mutedForeground }}
@@ -149,6 +158,180 @@ export default function Habits() {
         </>
       )}
     </Screen>
+  )
+}
+
+/** Habits to break: nothing to mark on a good day, a slip logged on a bad one. */
+function Breaking({
+  habits,
+  today,
+  now,
+}: {
+  habits: Array<HabitWithStatus>
+  today: string
+  now: Date
+}) {
+  return (
+    <Docket>
+      <DocketHeader
+        label="Breaking"
+        count={habits.filter((h) => h.completedToday).length}
+      />
+      {habits.map((habit) => (
+        <BreakRow key={habit._id} habit={habit} today={today} now={now} />
+      ))}
+    </Docket>
+  )
+}
+
+function BreakRow({
+  habit,
+  today,
+  now,
+}: {
+  habit: HabitWithStatus
+  today: string
+  now: Date
+}) {
+  const theme = useTheme()
+  const toggle = useLocalMutation('toggleHabitCompletion')
+  const remove = useLocalMutation('deleteHabit')
+  const meta = CATEGORY_META[habit.category]
+  const categoryColor = theme.categories[habit.category]
+  const Icon = meta.icon
+  const decaying = isDecaying(habit)
+  const started = format(new Date(habit._creationTime), 'yyyy-MM-dd')
+  const week = useLocalQuery('getHabitCompletions', {
+    habitId: habit._id,
+    startDate: format(subDays(now, 6), 'yyyy-MM-dd'),
+    endDate: today,
+  })
+  const logSlip = (date: string) =>
+    router.push({ pathname: '/slip', params: { habitId: habit._id, date } })
+  const undo = (date: string) =>
+    toggle({ habitId: habit._id, date, completed: false }).catch(
+      (error: Error) => showToast(error.message, 'error'),
+    )
+
+  return (
+    <Animated.View entering={FadeIn} layout={LinearTransition.duration(220)}>
+      <Pressable
+        onLongPress={() =>
+          showDialog(`Remove ${habit.title}?`, 'Its slips are deleted too.', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Remove',
+              style: 'destructive',
+              onPress: () => void remove({ habitId: habit._id }),
+            },
+          ])
+        }
+        className="gap-4 border-t border-hairline px-5 py-5"
+      >
+        <View className="flex-row items-center gap-3">
+          <View className="min-w-0 flex-1">
+            <Text
+              numberOfLines={1}
+              className="text-[16px] font-sans-semibold text-foreground"
+            >
+              {habit.title}
+            </Text>
+            <View className="mt-0.5 flex-row items-center gap-1">
+              <Icon size={11} color={categoryColor} />
+              <Caption className="text-[10px]">
+                {meta.label} · breaking · {habit.xp} XP
+              </Caption>
+            </View>
+          </View>
+          <Pressable
+            hitSlop={8}
+            onPress={() =>
+              router.push({
+                pathname: '/reminder',
+                params: { kind: 'habit', id: habit._id },
+              })
+            }
+            accessibilityLabel={
+              habit.reminderTime
+                ? `Check-in at ${habit.reminderTime}. Change reminder`
+                : 'Add an evening check-in'
+            }
+            className="flex-row items-center gap-1 rounded-full px-1.5 py-1 active:bg-muted"
+          >
+            {habit.reminderTime ? (
+              <>
+                <BellRing size={14} color={theme.primary} />
+                <Caption className="text-[10px] text-primary">
+                  {habit.reminderTime}
+                </Caption>
+              </>
+            ) : (
+              <Bell size={15} color={theme.mutedForeground} />
+            )}
+          </Pressable>
+          <Text
+            className="font-sans-semibold text-[13px]"
+            style={{ color: decaying ? theme.destructive : theme.foreground }}
+          >
+            {decaying
+              ? `−${habit.missedStreak}d`
+              : `${habit.currentStreak}d clean`}
+          </Text>
+        </View>
+        {/* The last seven days: clean filled, slips in red, today in play.
+            Tap an open day to log a slip on it, a red one to take it back. */}
+        <View className="flex-row gap-1.5">
+          {Array.from({ length: 7 }, (_, i) => {
+            const day = subDays(now, 6 - i)
+            const key = format(day, 'yyyy-MM-dd')
+            const slipped = week.includes(key)
+            const clean = !slipped && key < today && key >= started
+            return (
+              <Pressable
+                key={key}
+                onPress={() => (slipped ? undo(key) : logSlip(key))}
+                accessibilityLabel={`${format(day, 'EEEE')}: ${slipped ? 'slipped. Tap to take it back' : clean ? 'clean' : 'open'}`}
+                className="min-h-11 flex-1 items-center gap-1.5"
+              >
+                <View
+                  className="h-6 w-full rounded-lg"
+                  style={{
+                    backgroundColor: slipped
+                      ? theme.destructive
+                      : clean
+                        ? categoryColor
+                        : theme.sunken,
+                  }}
+                />
+                <Caption
+                  className={cn(
+                    'text-[9px]',
+                    key === today && 'text-foreground',
+                  )}
+                >
+                  {format(day, 'EEEEE')}
+                </Caption>
+              </Pressable>
+            )
+          })}
+        </View>
+        {habit.completedToday ? (
+          <Button
+            label="Slipped today · undo"
+            variant="outline"
+            size="sm"
+            onPress={() => void undo(today)}
+          />
+        ) : (
+          <Button
+            label="Log a slip"
+            variant="outline"
+            size="sm"
+            onPress={() => logSlip(today)}
+          />
+        )}
+      </Pressable>
+    </Animated.View>
   )
 }
 

@@ -1,6 +1,11 @@
 import { v } from 'convex/values'
 import { recurrenceValidator } from '../todos/recurrence'
 
+export const habitGoalValidator = v.union(
+  v.literal('build'),
+  v.literal('break'),
+)
+
 export const kindValidator = v.union(
   v.literal('workspace'),
   v.literal('lists'),
@@ -40,7 +45,9 @@ export const fields = {
   completed: v.optional(v.boolean()),
   focus: v.optional(v.boolean()),
   completedDate: v.optional(v.string()),
+  reason: v.optional(v.union(v.string(), v.null())),
   frequency: v.optional(v.union(v.literal('daily'), v.literal('weekly'))),
+  goal: v.optional(habitGoalValidator),
   category: v.optional(
     v.union(
       v.literal('health'),

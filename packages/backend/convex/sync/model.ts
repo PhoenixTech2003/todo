@@ -6,6 +6,7 @@ import {
   isReminderTime,
   remindersOf,
 } from '../notifications/reminderTimes'
+import { MAX_REASON_LENGTH } from '../habits/slips'
 import type { kindValidator, recordValidator } from './validators'
 import type { Infer } from 'convex/values'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -58,8 +59,9 @@ export const allowed: Record<Kind, Array<string>> = {
     'reminderDays',
     'timeZone',
     'focus',
+    'goal',
   ],
-  habitCompletions: ['habitId', 'completedDate'],
+  habitCompletions: ['habitId', 'completedDate', 'reason'],
 }
 export const parents: Partial<Record<Kind, readonly [string, Kind]>> = {
   lists: ['workspaceId', 'workspace'],
@@ -133,6 +135,7 @@ export async function record(
     'reminders',
     'reminderTime',
     'reminderDays',
+    'reason',
   ]) {
     if (allowed[kind].includes(field) && value[field] === undefined)
       value[field] = null
@@ -213,6 +216,14 @@ export function validate(
     !/^\d{4}-\d{2}-\d{2}$/.test(String(fields.completedDate))
   )
     throw new ConvexError('Invalid completion date')
+  if (
+    fields.reason != null &&
+    (typeof fields.reason !== 'string' ||
+      fields.reason.length > MAX_REASON_LENGTH)
+  )
+    throw new ConvexError(
+      `Keep the reason under ${MAX_REASON_LENGTH} characters`,
+    )
 }
 export async function receipt(
   ctx: MutationCtx,

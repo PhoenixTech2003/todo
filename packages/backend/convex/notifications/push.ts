@@ -51,6 +51,8 @@ export const send = internalAction({
       v.literal('todo'),
       v.literal('subtask'),
       v.literal('habit'),
+      /** A habit to break: no action, a slip is logged in the app. */
+      v.literal('slip'),
       v.literal('plan'),
       v.literal('wrap'),
     ),

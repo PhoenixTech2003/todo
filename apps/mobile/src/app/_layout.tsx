@@ -154,6 +154,10 @@ function RootStack() {
           options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }}
         />
         <Stack.Screen
+          name="slip"
+          options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
+        />
+        <Stack.Screen
           name="name"
           options={{ ...sheet, sheetAllowedDetents: [0.4, 1] }}
         />

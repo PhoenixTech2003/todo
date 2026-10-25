@@ -1,4 +1,10 @@
-import { addDays, format, startOfWeek, subDays } from 'date-fns'
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  startOfWeek,
+  subDays,
+} from 'date-fns'
 
 /** XP granted for every completion. */
 export const XP_PER_COMPLETION = 10
@@ -102,12 +108,18 @@ function chargeMisses(units: Array<boolean>): {
 
 export function computeHabitXp({
   frequency,
+  goal,
   totalCompletions,
   createdAt,
   completionDates,
   today,
 }: {
   frequency: string
+  /**
+   * For a habit to break, completions are slips: every closed clean day earns
+   * XP and a run of slips past the grace drains it. Breaking is daily only.
+   */
+  goal?: 'build' | 'break'
   totalCompletions: number
   /** `_creationTime` of the habit, in ms. */
   createdAt: number
@@ -115,7 +127,7 @@ export function computeHabitXp({
   completionDates: Array<string>
   today: string
 }): HabitXp {
-  const earnedXp = totalCompletions * XP_PER_COMPLETION
+  const breaking = goal === 'break'
   const todayDate = toDate(today)
 
   // Decay is only charged from whichever is later: the habit's birthday, or the
@@ -125,10 +137,21 @@ export function computeHabitXp({
   const start = createdDate > windowStart ? createdDate : windowStart
 
   const done = new Set(completionDates)
-  const units =
-    frequency === 'weekly'
+  const units = breaking
+    ? dailyUnits(done, start, todayDate).map((slipped) => !slipped)
+    : frequency === 'weekly'
       ? weeklyUnits(done, start, todayDate)
       : dailyUnits(done, start, todayDate)
+
+  const createdDay = format(createdDate, DATE_FORMAT)
+  const earnedXp = breaking
+    ? Math.max(
+        0,
+        differenceInCalendarDays(todayDate, createdDate) -
+          [...done].filter((date) => date >= createdDay && date < today)
+            .length,
+      ) * XP_PER_COMPLETION
+    : totalCompletions * XP_PER_COMPLETION
 
   const { decayedUnits, missedStreak } = chargeMisses(units)
 

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { motion } from 'motion/react'
 import {
+  differenceInCalendarDays,
   eachDayOfInterval,
   endOfWeek,
   format,
@@ -9,7 +10,11 @@ import {
   subDays,
 } from 'date-fns'
 import { Trash2, TrendingDown } from 'lucide-react'
-import { DECAY_GRACE_UNITS, isDecaying } from '@todo/backend/convex/habits/xp'
+import {
+  DECAY_GRACE_UNITS,
+  XP_PER_COMPLETION,
+  isDecaying,
+} from '@todo/backend/convex/habits/xp'
 import { CATEGORY_META } from './habit-helpers'
 import { TallyWall, tallySizeFor } from './tally'
 import type { HabitWithStatus } from '@/types/global'
@@ -63,12 +68,20 @@ export function HabitDetailSheet({
 }) {
   const meta = CATEGORY_META[habit.category]
   const Icon = meta.icon
+  const breaking = habit.goal === 'break'
 
   const stripStart = format(subDays(new Date(), 83), 'yyyy-MM-dd')
 
   const completions = useLocalQuery(
     'getHabitCompletions',
     open
+      ? { habitId: habit._id, startDate: stripStart, endDate: today }
+      : 'skip',
+  )
+
+  const slips = useLocalQuery(
+    'getSlips',
+    open && breaking
       ? { habitId: habit._id, startDate: stripStart, endDate: today }
       : 'skip',
   )
@@ -84,10 +97,19 @@ export function HabitDetailSheet({
     habit.frequency === 'weekly'
       ? Math.max(1, Math.ceil(daysActive / 7))
       : daysActive
-  const completionRate = Math.min(
-    100,
-    Math.round((habit.totalCompletions / expectedCompletions) * 100),
+  // A habit to break earns its XP one clean closed day at a time.
+  const closedDays = differenceInCalendarDays(
+    new Date(`${today}T12:00:00`),
+    new Date(habit._creationTime),
   )
+  const completionRate = breaking
+    ? closedDays > 0
+      ? Math.round((habit.earnedXp / XP_PER_COMPLETION / closedDays) * 100)
+      : 100
+    : Math.min(
+        100,
+        Math.round((habit.totalCompletions / expectedCompletions) * 100),
+      )
   const decaying = isDecaying(habit)
   const unitLabel = habit.frequency === 'weekly' ? 'week' : 'day'
   const isNewRecord =
@@ -117,7 +139,9 @@ export function HabitDetailSheet({
             <span aria-hidden="true" className="opacity-40">
               ·
             </span>
-            <span className="label-meta">{habit.frequency}</span>
+            <span className="label-meta">
+              {breaking ? 'breaking' : habit.frequency}
+            </span>
             <span aria-hidden="true" className="opacity-40">
               ·
             </span>
@@ -135,7 +159,7 @@ export function HabitDetailSheet({
           >
             <div className="flex items-baseline justify-between gap-3 pb-3">
               <span className="label-meta text-muted-foreground">
-                Days in a row
+                {breaking ? 'Days clean' : 'Days in a row'}
               </span>
               {isNewRecord && (
                 <span className="label-meta text-primary">Personal best</span>
@@ -144,12 +168,16 @@ export function HabitDetailSheet({
 
             {habit.currentStreak === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No run going. Mark it today to start one.
+                {breaking
+                  ? habit.completedToday
+                    ? 'Slipped today. Tomorrow starts a new run.'
+                    : 'Today counts once it closes without a slip.'
+                  : 'No run going. Mark it today to start one.'}
               </p>
             ) : (
               <TallyWall
                 count={habit.currentStreak}
-                markedToday={habit.completedToday}
+                markedToday={!breaking && habit.completedToday}
                 size={tallySizeFor(habit.currentStreak)}
               />
             )}
@@ -162,7 +190,9 @@ export function HabitDetailSheet({
                 >
                   {habit.currentStreak}
                 </span>
-                <span className="text-xs text-muted-foreground">in a row</span>
+                <span className="text-xs text-muted-foreground">
+                  {breaking ? 'clean in a row' : 'in a row'}
+                </span>
               </p>
               <p className="font-mono text-[11px] text-muted-foreground">
                 longest <span data-numeric>{habit.longestStreak}</span>
@@ -172,8 +202,14 @@ export function HabitDetailSheet({
 
           {/* Figures */}
           <motion.dl {...stagger(1)}>
-            <Line label="Marked" value={String(habit.totalCompletions)} />
-            <Line label="Kept" value={`${completionRate}%`} />
+            <Line
+              label={breaking ? 'Slips' : 'Marked'}
+              value={String(habit.totalCompletions)}
+            />
+            <Line
+              label={breaking ? 'Clean' : 'Kept'}
+              value={`${completionRate}%`}
+            />
             <Line label="XP" value={habit.xp.toLocaleString()} />
           </motion.dl>
 
@@ -182,15 +218,17 @@ export function HabitDetailSheet({
               <span data-numeric>{habit.earnedXp}</span> earned{' '}
               <span className="text-destructive">
                 − <span data-numeric>{habit.decayXp}</span> drained over{' '}
-                <span data-numeric>{habit.decayedUnits}</span> missed{' '}
-                {unitLabel}
+                <span data-numeric>{habit.decayedUnits}</span>{' '}
+                {breaking ? 'slip day' : `missed ${unitLabel}`}
                 {habit.decayedUnits === 1 ? '' : 's'}
               </span>
             </p>
           ) : habit.missedStreak > 0 ? (
             <p className="-mt-3 font-mono text-[11px] text-muted-foreground">
-              <span data-numeric>{habit.missedStreak}</span> {unitLabel}
-              {habit.missedStreak === 1 ? '' : 's'} missed ·{' '}
+              <span data-numeric>{habit.missedStreak}</span>{' '}
+              {breaking ? 'slip day' : unitLabel}
+              {habit.missedStreak === 1 ? '' : 's'}{' '}
+              {breaking ? 'in a row' : 'missed'} ·{' '}
               <span data-numeric>{habit.graceLeft}</span> left before XP drains
             </p>
           ) : null}
@@ -202,8 +240,9 @@ export function HabitDetailSheet({
             >
               <TrendingDown className="mt-0.5 size-3.5 shrink-0 text-destructive/80" />
               <p className="min-w-0 text-[12px] leading-relaxed text-muted-foreground">
-                {DECAY_GRACE_UNITS} missed {unitLabel}s are forgiven — every{' '}
-                {unitLabel} after that costs XP. Mark it once to stop the slide.
+                {breaking
+                  ? `${DECAY_GRACE_UNITS} slip days in a row are forgiven — every one after that costs XP. One clean day stops the slide.`
+                  : `${DECAY_GRACE_UNITS} missed ${unitLabel}s are forgiven — every ${unitLabel} after that costs XP. Mark it once to stop the slide.`}
               </p>
             </motion.div>
           )}
@@ -217,13 +256,52 @@ export function HabitDetailSheet({
               {completions === undefined ? (
                 <Skeleton className="h-[84px] w-full rounded-lg" />
               ) : (
-                <WeeksSheet completions={completions} today={today} />
+                <WeeksSheet
+                  completions={completions}
+                  today={today}
+                  breaking={breaking}
+                  startedOn={format(
+                    new Date(habit._creationTime),
+                    'yyyy-MM-dd',
+                  )}
+                />
               )}
             </div>
           </motion.div>
 
+          {/* Recent slips, with what led to them */}
+          {breaking && !!slips?.length && (
+            <motion.div {...stagger(4)}>
+              <h3 className="label-meta border-b border-hairline-strong pb-2 text-muted-foreground">
+                Recent slips
+              </h3>
+              <ul className="pt-1">
+                {slips.slice(0, 10).map((slip) => (
+                  <li
+                    key={slip.date}
+                    className="flex items-baseline justify-between gap-3 border-b border-hairline py-2 last:border-b-0"
+                  >
+                    <span className="min-w-0 truncate text-[13px]">
+                      {slip.reason ?? (
+                        <span className="text-muted-foreground/70">
+                          No reason given
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      data-numeric
+                      className="shrink-0 font-mono text-[11px] text-muted-foreground"
+                    >
+                      {format(new Date(slip.date + 'T12:00:00'), 'd MMM')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          )}
+
           {/* Recent marks */}
-          {completions !== undefined && completions.length > 0 && (
+          {!breaking && completions !== undefined && completions.length > 0 && (
             <motion.div {...stagger(4)}>
               <h3 className="label-meta border-b border-hairline-strong pb-2 text-muted-foreground">
                 Recent marks
@@ -245,27 +323,29 @@ export function HabitDetailSheet({
             </motion.div>
           )}
 
-          <motion.div
-            {...stagger(5)}
-            className="flex items-start justify-between gap-4 border-t border-hairline pt-4"
-          >
-            <label htmlFor="habit-focus" className="min-w-0">
-              <span className="block text-sm font-semibold">In focus</span>
-              <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">
-                Up to three focus habits fill the last three hours of each
-                day’s 3-3-3 plan.
-              </span>
-            </label>
-            <Switch
-              id="habit-focus"
-              checked={!!habit.focus}
-              onCheckedChange={(focus) =>
-                Promise.resolve()
-                  .then(() => setFocus({ habitId: habit._id, focus }))
-                  .catch((error: Error) => toast.error(error.message))
-              }
-            />
-          </motion.div>
+          {!breaking && (
+            <motion.div
+              {...stagger(5)}
+              className="flex items-start justify-between gap-4 border-t border-hairline pt-4"
+            >
+              <label htmlFor="habit-focus" className="min-w-0">
+                <span className="block text-sm font-semibold">In focus</span>
+                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">
+                  Up to three focus habits fill the last three hours of each
+                  day’s 3-3-3 plan.
+                </span>
+              </label>
+              <Switch
+                id="habit-focus"
+                checked={!!habit.focus}
+                onCheckedChange={(focus) =>
+                  Promise.resolve()
+                    .then(() => setFocus({ habitId: habit._id, focus }))
+                    .catch((error: Error) => toast.error(error.message))
+                }
+              />
+            </motion.div>
+          )}
 
           <motion.div {...stagger(5)}>
             <HabitReminderEditor habit={habit} />
@@ -299,13 +379,21 @@ function Line({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** Twelve weeks in the page's two inks: kept days in graphite, today in terracotta. */
+/**
+ * Twelve weeks in the page's two inks: kept days in graphite, today in
+ * terracotta. For a habit to break the marks are slips, drawn in red, and the
+ * clean days between them take the graphite.
+ */
 function WeeksSheet({
   completions,
   today,
+  breaking,
+  startedOn,
 }: {
   completions: Array<string>
   today: string
+  breaking: boolean
+  startedOn: string
 }) {
   const kept = useMemo(() => new Set(completions), [completions])
 
@@ -347,8 +435,11 @@ function WeeksSheet({
           <div key={wi} className="flex flex-col" style={{ gap: GAP }}>
             {week.map((date) => {
               const dateStr = format(date, 'yyyy-MM-dd')
-              const isKept = kept.has(dateStr)
+              const isMarked = kept.has(dateStr)
               const isToday = dateStr === today
+              const isKept = breaking
+                ? !isMarked && !isToday && dateStr >= startedOn
+                : isMarked
 
               if (dateStr > today) {
                 return (
@@ -364,13 +455,16 @@ function WeeksSheet({
                         width: CELL,
                         height: CELL,
                         borderRadius: 1.5,
-                        background: isToday
-                          ? isKept
-                            ? 'var(--primary)'
-                            : 'color-mix(in srgb, var(--foreground) 6%, transparent)'
-                          : isKept
-                            ? 'color-mix(in srgb, var(--foreground) 72%, transparent)'
-                            : 'color-mix(in srgb, var(--foreground) 6%, transparent)',
+                        background:
+                          breaking && isMarked
+                            ? 'var(--destructive)'
+                            : isToday
+                              ? isKept
+                                ? 'var(--primary)'
+                                : 'color-mix(in srgb, var(--foreground) 6%, transparent)'
+                              : isKept
+                                ? 'color-mix(in srgb, var(--foreground) 72%, transparent)'
+                                : 'color-mix(in srgb, var(--foreground) 6%, transparent)',
                         boxShadow: isToday
                           ? '0 0 0 1px var(--primary)'
                           : undefined,
@@ -378,7 +472,18 @@ function WeeksSheet({
                     />
                   </TooltipTrigger>
                   <TooltipContent side="top" className="font-mono text-[11px]">
-                    {isKept ? 'Marked' : 'Missed'} · {format(date, 'd MMM')}
+                    {breaking
+                      ? isMarked
+                        ? 'Slipped'
+                        : isKept
+                          ? 'Clean'
+                          : isToday
+                            ? 'In play'
+                            : 'Before it began'
+                      : isKept
+                        ? 'Marked'
+                        : 'Missed'}{' '}
+                    · {format(date, 'd MMM')}
                   </TooltipContent>
                 </Tooltip>
               )

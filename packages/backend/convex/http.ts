@@ -1,5 +1,6 @@
 import { httpRouter } from 'convex/server'
 import { authComponent, createAuth } from './auth'
+import * as money from './money/http'
 import * as notes from './notes/http'
 import { easBuild } from './releases/http'
 
@@ -27,6 +28,14 @@ http.route({
   method: 'POST',
   handler: notes.calendarMirror,
 })
+// Called by the Money app's backend.
+http.route({ path: '/money/exchange', method: 'POST', handler: money.exchange })
+http.route({
+  path: '/money/calendar-mirror',
+  method: 'POST',
+  handler: money.calendarMirror,
+})
+http.route({ path: '/money/disconnect', method: 'POST', handler: money.disconnect })
 // Called by EAS when a build finishes.
 http.route({ path: '/eas/build', method: 'POST', handler: easBuild })
 

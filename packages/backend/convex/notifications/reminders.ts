@@ -162,16 +162,23 @@ export const fireHabit = internalMutation({
       .filter((q) => q.neq(q.field('deleted'), true))
       .collect()
     const done = marks.some((mark) => dates.includes(mark.completedDate))
+    const breaking = habit.goal === 'break'
+    // A habit to break is checked in on by staying quiet; a slip already
+    // logged today needs no nudge either.
     if (!done)
       await ctx.scheduler.runAfter(0, internal.notifications.push.send, {
         owner: habit.createdBy,
         title: habit.title,
-        body:
-          habit.frequency === 'weekly'
+        body: breaking
+          ? 'Still clean today? Log it if you slipped.'
+          : habit.frequency === 'weekly'
             ? 'Not marked this week yet.'
             : 'Time to mark it for today.',
-        categoryId: 'habit',
-        data: { habitId: habit.clientId ?? habitId },
+        categoryId: breaking ? 'slip' : 'habit',
+        data: {
+          habitId: habit.clientId ?? habitId,
+          ...(breaking && { breaking: 'true' }),
+        },
       })
     await scheduleHabitReminder(ctx, habit)
   },

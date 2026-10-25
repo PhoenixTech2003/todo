@@ -7,6 +7,8 @@ export type Popup = {
   /** Present when the message is about a todo the user can act on. */
   todoId?: string
   habitId?: string
+  /** A habit to break: the pop-up offers to log a slip, never "Mark done". */
+  breaking?: boolean
   /** A subtask reminder also carries its parent `todoId`. */
   subTaskId?: string
   /** A finished week's or month's wrap, opened as its story. */

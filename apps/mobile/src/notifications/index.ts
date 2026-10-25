@@ -99,6 +99,7 @@ export function showPopup(notification: Notifications.Notification) {
     body: body ?? '',
     todoId: todoIdOf(notification),
     habitId: habitIdOf(notification),
+    breaking: notification.request.content.data?.breaking === 'true',
     subTaskId: subTaskIdOf(notification),
     wrapId: wrapIdOf(notification),
   })

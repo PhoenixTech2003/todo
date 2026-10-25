@@ -9,6 +9,7 @@ import {
   NotebookPen,
   Plus,
   SendHorizontal,
+  Wallet,
 } from 'lucide-react-native'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -25,6 +26,8 @@ import { useReplica } from '@/state/provider'
 import type { Todo } from '@/types/global'
 import { useNoteCalendar } from '@/components/calendar/use-note-calendar'
 import type { NoteTask } from '@/components/calendar/use-note-calendar'
+import { useMoneyCalendar } from '@/components/calendar/use-money-calendar'
+import type { MoneyItem } from '@/components/calendar/use-money-calendar'
 import { CalendarDialog } from '@/components/calendar/calendar-dialog'
 import { errorText } from '@/components/plan/use-plan'
 import { showToast } from '@/state/ui'
@@ -40,12 +43,13 @@ type Moving = { title: string; move: (dueDate: string) => Promise<unknown> }
 type Row =
   | { kind: 'todo'; todo: Todo }
   | { kind: 'note'; task: NoteTask }
+  | { kind: 'money'; item: MoneyItem }
   | { kind: 'label'; label: string; count: number }
   | { kind: 'empty' }
 type Day = { date: string; count: number; data: Array<Row> }
 
 /** One day of the timeline: its todos, then its Notes tasks, labelled once both are there. */
-function rowsFor(todos: Array<Todo>, notes: Array<NoteTask>): Array<Row> {
+function rowsFor(todos: Array<Todo>, notes: Array<NoteTask>, money: Array<MoneyItem>): Array<Row> {
   const both = todos.length > 0 && notes.length > 0
   return [
     ...(both
@@ -56,7 +60,13 @@ function rowsFor(todos: Array<Todo>, notes: Array<NoteTask>): Array<Row> {
       ? [{ kind: 'label', label: 'From Notes', count: notes.length } as const]
       : []),
     ...notes.map((task) => ({ kind: 'note', task }) as const),
-    ...(todos.length + notes.length === 0 ? [{ kind: 'empty' } as const] : []),
+    ...(money.length
+      ? [{ kind: 'label', label: 'From Money', count: money.length } as const]
+      : []),
+    ...money.map((item) => ({ kind: 'money', item }) as const),
+    ...(todos.length + notes.length + money.length === 0
+      ? [{ kind: 'empty' } as const]
+      : []),
   ]
 }
 
@@ -80,6 +90,7 @@ export default function Calendar() {
     endDate: '9999-12-31',
   })
   const notes = useNoteCalendar('0000-01-01', '9999-12-31')
+  const money = useMoneyCalendar()
   const moveTodo = useLocalMutation('moveTodoToDate')
   const loading = useFirstSync()
   const [dialog, setDialog] = useState<
@@ -89,12 +100,14 @@ export default function Calendar() {
   const marked = new Set([
     ...todos.flatMap((todo) => (todo.dueDate ? [todo.dueDate] : [])),
     ...notes.tasks.map((task) => task.dueDate),
+    ...money.items.map((item) => item.dueDate),
   ])
-  const byDay = new Map<string, { todos: Array<Todo>; notes: Array<NoteTask> }>(
-    [[from, { todos: [], notes: [] }]],
-  )
+  const byDay = new Map<
+    string,
+    { todos: Array<Todo>; notes: Array<NoteTask>; money: Array<MoneyItem> }
+  >([[from, { todos: [], notes: [], money: [] }]])
   const dayOf = (date: string) => {
-    const day = byDay.get(date) ?? { todos: [], notes: [] }
+    const day = byDay.get(date) ?? { todos: [], notes: [], money: [] }
     byDay.set(date, day)
     return day
   }
@@ -103,12 +116,14 @@ export default function Calendar() {
     if (shown(todo.dueDate)) dayOf(todo.dueDate!).todos.push(todo)
   for (const task of notes.tasks)
     if (shown(task.dueDate)) dayOf(task.dueDate).notes.push(task)
+  for (const item of money.items)
+    if (shown(item.dueDate)) dayOf(item.dueDate).money.push(item)
   const days: Array<Day> = [...byDay]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, day]) => ({
       date,
-      count: day.todos.length + day.notes.length,
-      data: rowsFor(day.todos, day.notes),
+      count: day.todos.length + day.notes.length + day.money.length,
+      data: rowsFor(day.todos, day.notes, day.money),
     }))
 
   const startMove = (moving: Moving) => {
@@ -171,6 +186,20 @@ export default function Calendar() {
                 <Caption className="px-3 pb-5 text-[13px]">
                   Nothing due. Tap + to plan something.
                 </Caption>
+              ) : item.kind === 'money' ? (
+                <MoneyItemRow
+                  item={item.item}
+                  onMarkPaid={() =>
+                    money
+                      .markPaid(item.item)
+                      .then(() =>
+                        showToast(`“${item.item.title}” marked paid in Money`),
+                      )
+                      .catch((error: unknown) =>
+                        showToast(errorText(error), 'error'),
+                      )
+                  }
+                />
               ) : item.kind === 'todo' ? (
                 <TodoRow
                   todo={item.todo}
@@ -400,6 +429,44 @@ function MoveButton({
     >
       <Move size={18} color={theme.mutedForeground} />
     </Pressable>
+  )
+}
+
+/** A bill or loan repayment from Money; bills that ask first can be marked paid here. */
+function MoneyItemRow({
+  item,
+  onMarkPaid,
+}: {
+  item: MoneyItem
+  onMarkPaid: () => void
+}) {
+  const theme = useTheme()
+  return (
+    <View
+      className="mx-3 mb-3 flex-row items-center gap-3 rounded-2xl border px-4 py-3"
+      style={{ backgroundColor: theme.taskBackground, borderColor: theme.hairline }}
+    >
+      <Wallet size={18} color={theme.mutedForeground} />
+      <View className="min-w-0 flex-1">
+        <Text numberOfLines={1} className="text-[15px] font-sans-medium text-foreground">
+          {item.title}
+        </Text>
+        <Caption numberOfLines={1}>
+          {item.income ? '+' : ''}
+          {item.amount} · Money / {item.kind === 'bill' ? (item.autoPost ? 'Posts by itself' : 'Bill') : 'Loan'}
+        </Caption>
+      </View>
+      {item.kind === 'bill' && !item.autoPost && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Mark ${item.title} paid in Money`}
+          onPress={onMarkPaid}
+          className="h-9 items-center justify-center rounded-full border border-control-border px-3 active:opacity-70"
+        >
+          <Text className="text-[13px] font-sans-medium text-foreground">Mark paid</Text>
+        </Pressable>
+      )}
+    </View>
   )
 }
 

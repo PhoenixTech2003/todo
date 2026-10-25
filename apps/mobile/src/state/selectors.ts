@@ -1,6 +1,11 @@
 import { format, subDays } from 'date-fns'
 import { isPastDue } from '@todo/backend/convex/todos/due'
 import { computeHabitXp } from '@todo/backend/convex/habits/xp'
+import {
+  cleanRun,
+  searchReasons,
+  tallyReasons,
+} from '@todo/backend/convex/habits/slips'
 import { allRecords, isLive } from './model'
 import type { Kind, RecordData, Replica } from './model'
 import type { Doc } from '@todo/backend/convex/_generated/dataModel'
@@ -123,6 +128,11 @@ const listTodos = (
 ) =>
   todos(r, args).filter((t) => t.listId === args.listId && t.status === status)
 const completionRows = (r: Replica) => rows(r, 'habitCompletions')
+const breaks = (r: Replica, habitId?: string | null) =>
+  !!habitId && r[habitId]?.goal === 'break'
+/** Marks on habits to build; a slip on a habit to break is not a check-in. */
+const checkInRows = (r: Replica) =>
+  completionRows(r).filter((row) => !breaks(r, row.habitId))
 export const selectors = {
   getUserWorkspaces: (r: Replica, a: Search) =>
     rows(r, 'workspace')
@@ -227,6 +237,28 @@ export const selectors = {
         ),
       ].sort()
       const done = new Set(dates)
+      if (row.goal === 'break') {
+        const run = cleanRun({
+          createdAt: row.createdAt,
+          slipDates: dates,
+          today: a.today,
+        })
+        return {
+          ...doc<'habits'>(row),
+          totalCompletions: dates.length,
+          currentStreak: run.current,
+          longestStreak: run.longest,
+          completedToday: done.has(a.today),
+          ...computeHabitXp({
+            frequency: 'daily',
+            goal: 'break',
+            totalCompletions: dates.length,
+            createdAt: row.createdAt,
+            completionDates: dates,
+            today: a.today,
+          }),
+        }
+      }
       let currentStreak = 0
       let day = new Date(`${a.today}T12:00:00`)
       if (!done.has(a.today)) day = subDays(day, 1)
@@ -263,13 +295,13 @@ export const selectors = {
     }),
   getActivityData: (r: Replica, a: { startDate: string; endDate: string }) => {
     const result: Record<string, number> = {}
-    for (const row of completionRows(r))
+    for (const row of checkInRows(r))
       if (row.completedDate! >= a.startDate && row.completedDate! <= a.endDate)
         result[row.completedDate!] = (result[row.completedDate!] ?? 0) + 1
     return result
   },
   getWeekCompletions: (r: Replica, a: { startDate: string; endDate: string }) =>
-    completionRows(r).filter(
+    checkInRows(r).filter(
       (row) =>
         row.completedDate! >= a.startDate && row.completedDate! <= a.endDate,
     ).length,
@@ -285,4 +317,40 @@ export const selectors = {
           row.completedDate! <= a.endDate,
       )
       .map((row) => row.completedDate!),
+  /** A habit to break's slips in a range, newest first. */
+  getSlips: (
+    r: Replica,
+    a: { habitId: string; startDate: string; endDate: string },
+  ) =>
+    completionRows(r)
+      .filter(
+        (row) =>
+          row.habitId === a.habitId &&
+          row.completedDate! >= a.startDate &&
+          row.completedDate! <= a.endDate,
+      )
+      .map((row) => ({ date: row.completedDate!, reason: row.reason ?? null }))
+      .sort((x, y) => y.date.localeCompare(x.date)),
+  /**
+   * Reasons already given for slips, matching `query`: this habit's own
+   * first, then those logged on the user's other habits to break.
+   */
+  getSlipReasons: (r: Replica, a: { habitId: string; query: string }) => {
+    const slips = completionRows(r).filter((row) => breaks(r, row.habitId))
+    const tally = (own: boolean) =>
+      tallyReasons(
+        slips
+          .filter((row) => (row.habitId === a.habitId) === own)
+          .map((row) => ({ reason: row.reason, date: row.completedDate! })),
+      )
+    const mine = tally(true)
+    const seen = new Set(mine.map((t) => t.reason.toLocaleLowerCase()))
+    return searchReasons(
+      [
+        ...mine,
+        ...tally(false).filter((t) => !seen.has(t.reason.toLocaleLowerCase())),
+      ],
+      a.query,
+    )
+  },
 }

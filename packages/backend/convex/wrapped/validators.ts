@@ -102,6 +102,28 @@ export const statsValidator = v.object({
     mostImproved: v.optional(named),
     focus: v.object({ done: v.number(), possible: v.number() }),
   }),
+  /** Habits to break. Absent when there are none, and on older wraps. */
+  breaking: v.optional(
+    v.object({
+      active: v.number(),
+      /** Closed days in the period without a slip, across every such habit. */
+      cleanDays: v.number(),
+      slips: v.number(),
+      slipsPrev: v.number(),
+      /** Cleanest first; `best` is the longest clean run inside the period. */
+      perHabit: v.array(
+        v.object({
+          title: v.string(),
+          clean: v.number(),
+          possible: v.number(),
+          slips: v.number(),
+          best: v.number(),
+        }),
+      ),
+      /** The reasons given for slips, most common first. */
+      reasons: v.array(named),
+    }),
+  ),
   plans: v.object({
     accepted: v.number(),
     denied: v.number(),

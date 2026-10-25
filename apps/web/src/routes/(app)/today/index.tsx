@@ -19,6 +19,7 @@ import {
   DocketRowsSkeleton,
 } from '@/components/app/docket'
 import { TodoSectionHeading } from '@/components/app/todos/section-heading'
+import { MoneyToday } from '@/components/app/todos/money-today'
 import { NoteTasksSection } from '@/components/app/todos/note-tasks-section'
 import { useNoteListTasks } from '@/hooks/use-note-list-tasks'
 import { CreateCalendarTaskDialog } from '@/components/app/calendar/create-calendar-task-dialog'
@@ -191,6 +192,7 @@ function TodayPage() {
 
       <ScrollArea className="w-full flex-1">
         <div className="space-y-4 pb-8">
+          <MoneyToday today={deps.today} />
           <NoteTasksSection
             notes={notes}
             dueDate={deps.today}

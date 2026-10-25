@@ -32,7 +32,7 @@ export function NotificationPopup() {
 
   if (!popup) return null
   const dismiss = () => ui$.popup.set(null)
-  const { todoId, habitId, subTaskId, wrapId } = popup
+  const { todoId, habitId, subTaskId, wrapId, breaking } = popup
   const markDone = () => {
     dismiss()
     const done = habitId
@@ -118,12 +118,30 @@ export function NotificationPopup() {
                 else router.navigate('/habits')
               }}
             />
-            <Button
-              label="Mark done"
-              size="sm"
-              className="flex-1"
-              onPress={markDone}
-            />
+            {breaking && habitId ? (
+              <Button
+                label="Log a slip"
+                size="sm"
+                className="flex-1"
+                onPress={() => {
+                  dismiss()
+                  router.push({
+                    pathname: '/slip',
+                    params: {
+                      habitId,
+                      date: format(new Date(), 'yyyy-MM-dd'),
+                    },
+                  })
+                }}
+              />
+            ) : (
+              <Button
+                label="Mark done"
+                size="sm"
+                className="flex-1"
+                onPress={markDone}
+              />
+            )}
           </View>
         )}
       </View>

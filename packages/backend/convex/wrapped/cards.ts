@@ -140,13 +140,15 @@ function versus(now: number, before: number, period: Period) {
 }
 
 /** One line for the push and the list: the period's biggest numbers. */
-export function teaser({ tasks, habits }: WrapStats) {
+export function teaser({ tasks, habits, breaking }: WrapStats) {
   const parts = []
   if (tasks.completed) parts.push(`finished ${plural(tasks.completed, 'task')}`)
   if (habits.checkIns)
     parts.push(`checked in ${plural(habits.checkIns, 'time')}`)
   if (habits.bestStreak && habits.bestStreak.count > 2)
     parts.push(`kept a ${habits.bestStreak.count}-day streak`)
+  if (breaking?.cleanDays)
+    parts.push(`stayed clean for ${plural(breaking.cleanDays, 'day')}`)
   if (!parts.length) return 'Tap to see how it went.'
   const last = parts.pop()
   return `You ${parts.length ? `${parts.join(', ')} and ${last}` : last}. Tap to unwrap it.`
@@ -202,7 +204,7 @@ export function persona({ tasks, habits, plans }: WrapStats) {
 }
 
 export function storyCards(wrap: WrapLike, live = false): Array<Card> {
-  const { tasks, habits, plans, notes } = wrap.stats
+  const { tasks, habits, breaking, plans, notes } = wrap.stats
   const { period } = wrap
   const noun = nounOf(wrap)
   const during = duringOf(wrap)
@@ -546,6 +548,53 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       line: `${habits.focus.done} of ${habits.focus.possible} for the habits your plan's rest block uses.`,
     })
 
+  // ── Habits to break ──
+  if (breaking?.perHabit.length) {
+    add({
+      id: 'clean-days',
+      kind: 'stat',
+      tone: 'moss',
+      kicker: 'Breaking habits',
+      value: breaking.cleanDays.toLocaleString('en'),
+      label: breaking.cleanDays === 1 ? 'clean day' : 'clean days',
+      line: breaking.slips
+        ? `${plural(breaking.slips, 'slip')} across ${plural(breaking.active, 'habit')} to break, ${versus(breaking.slips, breaking.slipsPrev, period)}.`
+        : `Not one slip across ${plural(breaking.active, 'habit')} to break.`,
+    })
+    const best = breaking.perHabit[0]
+    add({
+      id: 'breaking',
+      kind: 'rank',
+      tone: 'ink',
+      kicker: 'Holding the line',
+      title:
+        best.possible && !best.slips
+          ? `${best.title}: not one slip`
+          : `${best.title} held best, ${plural(best.best, 'day')} clean in a row`,
+      rows: breaking.perHabit.slice(0, 5).map((h) => ({
+        title: h.title,
+        detail: `${h.clean} of ${plural(h.possible, 'day')} clean`,
+        ratio: h.possible ? h.clean / h.possible : 0,
+      })),
+    })
+  }
+  if (breaking?.reasons.length) {
+    const lead = breaking.reasons[0]
+    add({
+      id: 'triggers',
+      kind: 'rank',
+      tone: 'plum',
+      kicker: 'What tripped you up',
+      title: `Most slips came from “${lead.title}”`,
+      line: 'Knowing the trigger is half of beating it.',
+      rows: breaking.reasons.map((r) => ({
+        title: r.title,
+        detail: plural(r.count, 'slip'),
+        ratio: r.count / lead.count,
+      })),
+    })
+  }
+
   // ── Plans ──
   if (plans.accepted + plans.denied + plans.ignored) {
     const skipped = plans.denied + plans.ignored
@@ -622,6 +671,8 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       label: 'Best streak',
       value: plural(habits.bestStreak.count, 'day'),
     })
+  if (breaking?.perHabit.length)
+    rows.push({ label: 'Clean days', value: String(breaking.cleanDays) })
   if (tasks.completed >= 2)
     rows.push({ label: 'Power day', value: WEEKDAYS[peakOf(tasks.byWeekday)] })
   if (plans.accepted)
