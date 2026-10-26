@@ -78,21 +78,29 @@ export const ensureSettings = mutation({
 export const saveSettings = mutation({
   args: { time: v.string(), timeZone: v.string() },
   returns: v.null(),
-  handler: async (ctx, { time, timeZone }) => {
+  handler: async (ctx, args) => {
     const user = await authComponent.getAuthUser(ctx)
-    if (!TIME.test(time)) throw new ConvexError('Choose a time like 20:00')
-    if (!isTimeZone(timeZone)) throw new ConvexError('Unknown time zone')
-    const fields = {
-      time,
-      timeZone,
-      nextRunAt: await firstRunAt(ctx, user._id, time, timeZone),
-    }
-    const settings = await settingsOf(ctx, user._id)
-    if (settings) await ctx.db.patch(settings._id, fields)
-    else await ctx.db.insert('planSettings', { createdBy: user._id, ...fields })
+    await saveSettingsFor(ctx, user._id, args)
     return null
   },
 })
+
+export async function saveSettingsFor(
+  ctx: MutationCtx,
+  owner: string,
+  { time, timeZone }: { time: string; timeZone: string },
+) {
+  if (!TIME.test(time)) throw new ConvexError('Choose a time like 20:00')
+  if (!isTimeZone(timeZone)) throw new ConvexError('Unknown time zone')
+  const fields = {
+    time,
+    timeZone,
+    nextRunAt: await firstRunAt(ctx, owner, time, timeZone),
+  }
+  const settings = await settingsOf(ctx, owner)
+  if (settings) await ctx.db.patch(settings._id, fields)
+  else await ctx.db.insert('planSettings', { createdBy: owner, ...fields })
+}
 
 /** Every 15 minutes: start the drafts whose evening time has come. */
 export const runDue = internalMutation({
@@ -164,15 +172,14 @@ export const saveDraft = internalMutation({
   },
 })
 
-async function ownedPlan(ctx: MutationCtx, planId: Id<'plans'>) {
-  const user = await authComponent.getAuthUser(ctx)
+async function ownedPlan(ctx: MutationCtx, owner: string, planId: Id<'plans'>) {
   const plan = await ctx.db.get(planId)
-  if (!plan || plan.createdBy !== user._id) throw new ConvexError('Plan not found')
+  if (!plan || plan.createdBy !== owner) throw new ConvexError('Plan not found')
   return plan
 }
 
-async function ownedDraft(ctx: MutationCtx, planId: Id<'plans'>) {
-  const plan = await ownedPlan(ctx, planId)
+async function ownedDraft(ctx: MutationCtx, owner: string, planId: Id<'plans'>) {
+  const plan = await ownedPlan(ctx, owner, planId)
   if (plan.status !== 'draft')
     throw new ConvexError('Only a draft can be changed')
   return plan
@@ -236,37 +243,47 @@ export const updateSlots = mutation({
   args: { planId: v.id('plans'), ...slotsArgs },
   returns: v.null(),
   handler: async (ctx, { planId, ...slots }) => {
-    const plan = await withLiveTodos(ctx, await ownedPlan(ctx, planId))
-    if (plan.status === 'denied')
-      throw new ConvexError('A discarded plan can’t be changed')
-    const accepted = plan.status === 'accepted'
-    checkSlots(plan, slots, accepted)
-    await ctx.db.patch(plan._id, { ...slots, candidates: plan.candidates })
-    if (accepted) {
-      const before = new Set([...plan.deep, ...plan.important])
-      const settings = await settingsOf(ctx, plan.createdBy)
-      await dueOnPlanDay(
-        ctx,
-        plan.createdBy,
-        [...slots.deep, ...slots.important].filter((key) => !before.has(key)),
-        plan.date,
-        settings?.timeZone,
-      )
-      await bumpHead(ctx, plan.createdBy)
-    }
+    const user = await authComponent.getAuthUser(ctx)
+    await updateSlotsFor(ctx, user._id, planId, slots)
     return null
   },
 })
+
+export async function updateSlotsFor(ctx: MutationCtx, owner: string, planId: Id<'plans'>, slots: Slots) {
+  const plan = await withLiveTodos(ctx, await ownedPlan(ctx, owner, planId))
+  if (plan.status === 'denied')
+    throw new ConvexError('A discarded plan can’t be changed')
+  const accepted = plan.status === 'accepted'
+  checkSlots(plan, slots, accepted)
+  await ctx.db.patch(plan._id, { ...slots, candidates: plan.candidates })
+  if (accepted) {
+    const before = new Set([...plan.deep, ...plan.important])
+    const settings = await settingsOf(ctx, plan.createdBy)
+    await dueOnPlanDay(
+      ctx,
+      plan.createdBy,
+      [...slots.deep, ...slots.important].filter((key) => !before.has(key)),
+      plan.date,
+      settings?.timeZone,
+    )
+    await bumpHead(ctx, plan.createdBy)
+  }
+}
 
 export const discard = mutation({
   args: { planId: v.id('plans') },
   returns: v.null(),
   handler: async (ctx, { planId }) => {
-    const plan = await ownedDraft(ctx, planId)
-    await ctx.db.patch(plan._id, { status: 'denied' })
+    const user = await authComponent.getAuthUser(ctx)
+    await discardFor(ctx, user._id, planId)
     return null
   },
 })
+
+export async function discardFor(ctx: MutationCtx, owner: string, planId: Id<'plans'>) {
+  const plan = await ownedDraft(ctx, owner, planId)
+  await ctx.db.patch(plan._id, { status: 'denied' })
+}
 
 const noteTransferValidator = v.object({
   noteId: v.string(),

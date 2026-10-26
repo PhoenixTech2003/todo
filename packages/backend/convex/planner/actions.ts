@@ -4,6 +4,8 @@ import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
 import { callNotes } from '../notes/actions'
 import type { FunctionArgs } from 'convex/server'
+import type { Infer } from 'convex/values'
+import type { Id } from '../_generated/dataModel'
 import type { ActionCtx } from '../_generated/server'
 import type { NoteTasks } from './model'
 
@@ -20,7 +22,7 @@ async function noteTasks(ctx: ActionCtx, owner: string): Promise<Array<NoteTasks
   }
 }
 
-async function draft(
+export async function draft(
   ctx: ActionCtx,
   args: { owner: string; date: string; notify: boolean },
 ) {
@@ -97,6 +99,8 @@ async function commit(ctx: ActionCtx, args: CommitArgs) {
 }
 
 const listsValidator = v.array(v.object({ noteId: v.string(), listId: v.string() }))
+type Lists = Infer<typeof listsValidator>
+type Slots = { deep: Array<string>; important: Array<string>; rest: Array<string> }
 
 export const accept = action({
   args: {
@@ -108,25 +112,33 @@ export const accept = action({
   returns: v.null(),
   handler: async (ctx, args) => {
     const user = await authComponent.getAuthUser(ctx)
-    const plan = await ctx.runQuery(internal.planner.queries.planById, {
-      owner: user._id,
-      planId: args.planId,
-    })
-    if (!plan) throw new ConvexError('Plan not found')
-    await commit(ctx, {
-      owner: user._id,
-      planId: args.planId,
-      timeZone: args.timeZone,
-      notes: await noteTransfers(
-        ctx,
-        user._id,
-        [...plan.deep, ...plan.important],
-        args.lists,
-      ),
-    })
+    await acceptPlan(ctx, user._id, args)
     return null
   },
 })
+
+export async function acceptPlan(
+  ctx: ActionCtx,
+  owner: string,
+  args: { planId: Id<'plans'>; timeZone: string; lists: Lists },
+) {
+  const plan = await ctx.runQuery(internal.planner.queries.planById, {
+    owner,
+    planId: args.planId,
+  })
+  if (!plan) throw new ConvexError('Plan not found')
+  await commit(ctx, {
+    owner,
+    planId: args.planId,
+    timeZone: args.timeZone,
+    notes: await noteTransfers(
+      ctx,
+      owner,
+      [...plan.deep, ...plan.important],
+      args.lists,
+    ),
+  })
+}
 
 /**
  * Saves new slots for an accepted plan that take tasks from Notes: they move
@@ -142,20 +154,28 @@ export const updateAccepted = action({
     lists: listsValidator,
   },
   returns: v.null(),
-  handler: async (ctx, { planId, timeZone, lists, ...slots }) => {
+  handler: async (ctx, args) => {
     const user = await authComponent.getAuthUser(ctx)
-    await commit(ctx, {
-      owner: user._id,
-      planId,
-      timeZone,
-      slots,
-      notes: await noteTransfers(
-        ctx,
-        user._id,
-        [...slots.deep, ...slots.important],
-        lists,
-      ),
-    })
+    await updateAcceptedPlan(ctx, user._id, args)
     return null
   },
 })
+
+export async function updateAcceptedPlan(
+  ctx: ActionCtx,
+  owner: string,
+  { planId, timeZone, lists, ...slots }: { planId: Id<'plans'>; timeZone: string; lists: Lists } & Slots,
+) {
+  await commit(ctx, {
+    owner,
+    planId,
+    timeZone,
+    slots,
+    notes: await noteTransfers(
+      ctx,
+      owner,
+      [...slots.deep, ...slots.important],
+      lists,
+    ),
+  })
+}

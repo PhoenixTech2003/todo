@@ -5,6 +5,8 @@ export const env = createEnv({
   clientPrefix: 'VITE_',
   client: {
     VITE_CONVEX_URL: z.url(),
+    /** Convex HTTP actions, where the MCP server lives. */
+    VITE_CONVEX_SITE_URL: z.url().optional(),
   },
 
   runtimeEnv: import.meta.env,

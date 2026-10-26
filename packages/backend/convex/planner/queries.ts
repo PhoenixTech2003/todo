@@ -4,6 +4,7 @@ import { authComponent } from '../auth'
 import schema from '../schema'
 import { linkFor } from '../notes/model'
 import { planFor, todoCandidates, withLiveTodos } from './model'
+import type { QueryCtx } from '../_generated/server'
 
 const planValidator = schema.tables.plans.validator.extend({
   _id: v.id('plans'),
@@ -30,26 +31,26 @@ export const overview = query({
   ),
   handler: async (ctx, { today, tomorrow }) => {
     const user = await authComponent.safeGetAuthUser(ctx)
-    if (!user) return null
-    const settings = await ctx.db
-      .query('planSettings')
-      .withIndex('by_createdBy', (q) => q.eq('createdBy', user._id))
-      .unique()
-    const todos = await todoCandidates(ctx, user._id)
-    return {
-      settings: settings
-        ? { time: settings.time, timeZone: settings.timeZone }
-        : null,
-      connected: !!(await linkFor(ctx, user._id)),
-      today: await withLiveTodos(ctx, await planFor(ctx, user._id, today), todos),
-      tomorrow: await withLiveTodos(
-        ctx,
-        await planFor(ctx, user._id, tomorrow),
-        todos,
-      ),
-    }
+    return user ? planOverview(ctx, user._id, today, tomorrow) : null
   },
 })
+
+/** The plan page for `owner`; also what MCP agents read. */
+export async function planOverview(ctx: QueryCtx, owner: string, today: string, tomorrow: string) {
+  const settings = await ctx.db
+    .query('planSettings')
+    .withIndex('by_createdBy', (q) => q.eq('createdBy', owner))
+    .unique()
+  const todos = await todoCandidates(ctx, owner)
+  return {
+    settings: settings
+      ? { time: settings.time, timeZone: settings.timeZone }
+      : null,
+    connected: !!(await linkFor(ctx, owner)),
+    today: await withLiveTodos(ctx, await planFor(ctx, owner, today), todos),
+    tomorrow: await withLiveTodos(ctx, await planFor(ctx, owner, tomorrow), todos),
+  }
+}
 
 export const planById = internalQuery({
   args: { owner: v.string(), planId: v.id('plans') },

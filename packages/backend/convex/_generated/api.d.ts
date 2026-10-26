@@ -8,6 +8,10 @@
  * @module
  */
 
+import type * as agent_actions from "../agent/actions.js";
+import type * as agent_model from "../agent/model.js";
+import type * as agent_mutations from "../agent/mutations.js";
+import type * as agent_queries from "../agent/queries.js";
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 import type * as descriptions_model from "../descriptions/model.js";
@@ -16,6 +20,7 @@ import type * as descriptions_queries from "../descriptions/queries.js";
 import type * as habits_slips from "../habits/slips.js";
 import type * as habits_xp from "../habits/xp.js";
 import type * as http from "../http.js";
+import type * as mcp from "../mcp.js";
 import type * as money_actions from "../money/actions.js";
 import type * as money_http from "../money/http.js";
 import type * as money_model from "../money/model.js";
@@ -46,9 +51,11 @@ import type * as releases_http from "../releases/http.js";
 import type * as releases_mutations from "../releases/mutations.js";
 import type * as releases_queries from "../releases/queries.js";
 import type * as releases_validators from "../releases/validators.js";
+import type * as sync_changes from "../sync/changes.js";
 import type * as sync_model from "../sync/model.js";
 import type * as sync_mutations from "../sync/mutations.js";
 import type * as sync_queries from "../sync/queries.js";
+import type * as sync_replica from "../sync/replica.js";
 import type * as sync_validators from "../sync/validators.js";
 import type * as todos_due from "../todos/due.js";
 import type * as todos_marks from "../todos/marks.js";
@@ -70,6 +77,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "agent/actions": typeof agent_actions;
+  "agent/model": typeof agent_model;
+  "agent/mutations": typeof agent_mutations;
+  "agent/queries": typeof agent_queries;
   auth: typeof auth;
   crons: typeof crons;
   "descriptions/model": typeof descriptions_model;
@@ -78,6 +89,7 @@ declare const fullApi: ApiFromModules<{
   "habits/slips": typeof habits_slips;
   "habits/xp": typeof habits_xp;
   http: typeof http;
+  mcp: typeof mcp;
   "money/actions": typeof money_actions;
   "money/http": typeof money_http;
   "money/model": typeof money_model;
@@ -108,9 +120,11 @@ declare const fullApi: ApiFromModules<{
   "releases/mutations": typeof releases_mutations;
   "releases/queries": typeof releases_queries;
   "releases/validators": typeof releases_validators;
+  "sync/changes": typeof sync_changes;
   "sync/model": typeof sync_model;
   "sync/mutations": typeof sync_mutations;
   "sync/queries": typeof sync_queries;
+  "sync/replica": typeof sync_replica;
   "sync/validators": typeof sync_validators;
   "todos/due": typeof todos_due;
   "todos/marks": typeof todos_marks;
@@ -154,4 +168,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   betterAuth: import("../betterAuth/_generated/component.js").ComponentApi<"betterAuth">;
+  mcp: import("@convex-dev/mcp/_generated/component.js").ComponentApi<"mcp">;
 };

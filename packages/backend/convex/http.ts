@@ -3,10 +3,13 @@ import { authComponent, createAuth } from './auth'
 import * as money from './money/http'
 import * as notes from './notes/http'
 import { easBuild } from './releases/http'
+import { mcp } from './mcp'
 
 const http = httpRouter()
 
 authComponent.registerRoutes(http, createAuth)
+// AI agents: `/mcp`, `/mcp/oauth/*` and the OAuth `/.well-known/*` documents.
+mcp.registerRoutes(http)
 
 // Called by the Notes app's backend.
 http.route({ path: '/notes/exchange', method: 'POST', handler: notes.exchange })

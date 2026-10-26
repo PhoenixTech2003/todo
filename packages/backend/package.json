@@ -10,6 +10,7 @@
   "dependencies": {
     "@better-auth/expo": "~1.6.15",
     "@convex-dev/better-auth": "^0.12.5",
+    "@convex-dev/mcp": "0.1.0-alpha.7",
     "better-auth": "~1.6.15",
     "convex": "^1.46.0",
     "date-fns": "^4.4.0",

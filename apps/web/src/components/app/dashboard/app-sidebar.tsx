@@ -1,4 +1,5 @@
 import {
+  Bot,
   CalendarDays,
   CheckCircleIcon,
   Flame,
@@ -30,6 +31,7 @@ const appNavItems = [
   { title: 'Calendar', url: '/calendar', icon: CalendarDays },
   { title: 'Habits', url: '/habits', icon: Flame },
   { title: 'Wrapped', url: '/wrapped', icon: GalleryVerticalEnd },
+  { title: 'AI agents', url: '/connect/agent', icon: Bot },
 ] satisfies Array<NavItem>
 
 type NavItem = {

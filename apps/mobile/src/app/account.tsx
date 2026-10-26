@@ -4,6 +4,7 @@ import { format } from 'date-fns'
 import Constants from 'expo-constants'
 import * as Updates from 'expo-updates'
 import {
+  Bot,
   Download,
   LayoutGrid,
   LogOut,
@@ -11,7 +12,7 @@ import {
   RefreshCw,
   Volume2,
 } from 'lucide-react-native'
-import { Platform, View } from 'react-native'
+import { Platform, Share, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { api } from '@todo/backend/convex/_generated/api'
 import {
@@ -32,6 +33,9 @@ import { useTheme } from '@/lib/theme'
 import { fetchLatestUpdate, updatesActive } from '@/updates'
 import { signedOutProps } from '@/widgets/agenda'
 import { pinTodayWidget, publishTodayWidget } from '@/widgets/today'
+
+/** The MCP server AI agents connect to; see packages/backend/convex/mcp.ts. */
+const MCP_URL = `${process.env.EXPO_PUBLIC_CONVEX_SITE_URL}/mcp`
 
 const STATUS_COPY = {
   synced: 'Everything is saved to the cloud.',
@@ -176,6 +180,27 @@ export default function Account() {
               }
             />
           )}
+        </View>
+      </Docket>
+
+      <Docket>
+        <DocketHeader label="AI agents" />
+        <View className="gap-3 p-4">
+          <Text className="text-sm leading-5 text-muted-foreground">
+            Add this URL as a connector in Claude, ChatGPT or Cursor to let it
+            run your tasks, habits and plans. You approve it in your browser,
+            and can disconnect it there under AI agents.
+          </Text>
+          <Text selectable className="text-sm text-foreground">
+            {MCP_URL}
+          </Text>
+          <Button
+            label="Share URL"
+            icon={Bot}
+            variant="outline"
+            size="sm"
+            onPress={() => void Share.share({ message: MCP_URL })}
+          />
         </View>
       </Docket>
 

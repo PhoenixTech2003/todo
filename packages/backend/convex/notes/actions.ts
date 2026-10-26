@@ -149,14 +149,16 @@ const noteTaskValidator = v.object({
 export const noteCalendar = action({
   args: { from: v.string(), to: v.string() },
   returns: v.array(noteTaskValidator),
-  handler: async (ctx, args) => {
-    const user = await authComponent.getAuthUser(ctx)
-    const body = (await callNotes(ctx, user._id, '/todo/calendar', args)) as {
-      tasks?: Array<Infer<typeof noteTaskValidator>>
-    } | null
-    return body?.tasks ?? []
-  },
+  handler: async (ctx, args) =>
+    noteCalendarFor(ctx, (await authComponent.getAuthUser(ctx))._id, args),
 })
+
+export async function noteCalendarFor(ctx: ActionCtx, owner: string, args: { from: string; to: string }) {
+  const body = (await callNotes(ctx, owner, '/todo/calendar', args)) as {
+    tasks?: Array<Infer<typeof noteTaskValidator>>
+  } | null
+  return body?.tasks ?? []
+}
 
 /** Moves a brainstorming task to another day, or off the calendar with an empty day. */
 export const rescheduleNoteTask = action({
@@ -169,17 +171,25 @@ export const rescheduleNoteTask = action({
   returns: v.null(),
   handler: async (ctx, args) => {
     const user = await authComponent.getAuthUser(ctx)
-    try {
-      const body = await callNotes(ctx, user._id, '/todo/reschedule', args)
-      if (!body) throw new ConvexError('Connect Notes first')
-    } catch (error) {
-      if (error instanceof ConvexError) throw error
-      console.error('Unable to move a Notes task', error)
-      throw new ConvexError('Notes could not move this task. Try again.')
-    }
+    await rescheduleNoteTaskFor(ctx, user._id, args)
     return null
   },
 })
+
+export async function rescheduleNoteTaskFor(
+  ctx: ActionCtx,
+  owner: string,
+  args: { noteId: string; entryId: string; dueDate: string; dueTime: string },
+) {
+  try {
+    const body = await callNotes(ctx, owner, '/todo/reschedule', args)
+    if (!body) throw new ConvexError('Connect Notes first')
+  } catch (error) {
+    if (error instanceof ConvexError) throw error
+    console.error('Unable to move a Notes task', error)
+    throw new ConvexError('Notes could not move this task. Try again.')
+  }
+}
 
 /** Sends Notes a snapshot of the todos due from last month on, for its calendar. */
 export const pushCalendar = internalAction({
@@ -269,40 +279,48 @@ export function noteListTasks(tasks: Array<Record<string, unknown>>) {
 export const transferNoteTask = action({
   args: { noteId: v.string(), entryId: v.string(), timeZone: v.string() },
   returns: v.null(),
-  handler: async (ctx, { noteId, entryId, timeZone }) => {
+  handler: async (ctx, args) => {
     const user = await authComponent.getAuthUser(ctx)
-    // Read now, so the todo gets the task as it is, subtasks and all.
-    let notes: Array<NoteTasks> = []
-    try {
-      const body = (await callNotes(ctx, user._id, '/todo/tasks', {})) as {
-        notes?: Array<NoteTasks>
-      } | null
-      if (!body) throw new ConvexError('Connect Notes first')
-      notes = body.notes ?? []
-    } catch (error) {
-      if (error instanceof ConvexError) throw error
-      console.error('Unable to read tasks from Notes', error)
-      throw new ConvexError('Notes could not be reached. Try again.')
-    }
-    const note = notes.find((n) => n.noteId === noteId)
-    const task = note?.tasks.find((t) => t.entryId === entryId)
-    if (!note || !task) throw new ConvexError('That task is no longer open in Notes')
-    const items = await ctx.runMutation(internal.notes.mutations.transfer, {
-      owner: user._id,
-      noteId,
-      listId: note.link?.listId ?? '',
-      timeZone,
-      tasks: [task],
-    })
-    await ctx.scheduler.runAfter(0, internal.notes.actions.pushTransferred, {
-      owner: user._id,
-      noteId,
-      items,
-      attempt: 0,
-    })
+    await transferNoteTaskFor(ctx, user._id, args)
     return null
   },
 })
+
+export async function transferNoteTaskFor(
+  ctx: ActionCtx,
+  owner: string,
+  { noteId, entryId, timeZone }: { noteId: string; entryId: string; timeZone: string },
+) {
+  // Read now, so the todo gets the task as it is, subtasks and all.
+  let notes: Array<NoteTasks> = []
+  try {
+    const body = (await callNotes(ctx, owner, '/todo/tasks', {})) as {
+      notes?: Array<NoteTasks>
+    } | null
+    if (!body) throw new ConvexError('Connect Notes first')
+    notes = body.notes ?? []
+  } catch (error) {
+    if (error instanceof ConvexError) throw error
+    console.error('Unable to read tasks from Notes', error)
+    throw new ConvexError('Notes could not be reached. Try again.')
+  }
+  const note = notes.find((n) => n.noteId === noteId)
+  const task = note?.tasks.find((t) => t.entryId === entryId)
+  if (!note || !task) throw new ConvexError('That task is no longer open in Notes')
+  const items = await ctx.runMutation(internal.notes.mutations.transfer, {
+    owner,
+    noteId,
+    listId: note.link?.listId ?? '',
+    timeZone,
+    tasks: [task],
+  })
+  await ctx.scheduler.runAfter(0, internal.notes.actions.pushTransferred, {
+    owner,
+    noteId,
+    items,
+    attempt: 0,
+  })
+}
 
 /** Ticks a brainstorming task off in its note, or reopens it. */
 export const completeNoteTask = action({
@@ -310,14 +328,22 @@ export const completeNoteTask = action({
   returns: v.null(),
   handler: async (ctx, args) => {
     const user = await authComponent.getAuthUser(ctx)
-    try {
-      const body = await callNotes(ctx, user._id, '/todo/completed', args)
-      if (!body) throw new ConvexError('Connect Notes first')
-    } catch (error) {
-      if (error instanceof ConvexError) throw error
-      console.error('Unable to complete a Notes task', error)
-      throw new ConvexError('Notes could not update this task. Try again.')
-    }
+    await completeNoteTaskFor(ctx, user._id, args)
     return null
   },
 })
+
+export async function completeNoteTaskFor(
+  ctx: ActionCtx,
+  owner: string,
+  args: { noteId: string; entryId: string; completed: boolean },
+) {
+  try {
+    const body = await callNotes(ctx, owner, '/todo/completed', args)
+    if (!body) throw new ConvexError('Connect Notes first')
+  } catch (error) {
+    if (error instanceof ConvexError) throw error
+    console.error('Unable to complete a Notes task', error)
+    throw new ConvexError('Notes could not update this task. Try again.')
+  }
+}

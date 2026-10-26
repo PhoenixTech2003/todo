@@ -14,6 +14,7 @@ import { Route as appRouteRouteImport } from './routes/(app)/route'
 import { Route as appConnectRouteImport } from './routes/(app)/connect'
 import { Route as authSignupRouteImport } from './routes/(auth)/signup'
 import { Route as appCalendarIndexRouteImport } from './routes/(app)/calendar/index'
+import { Route as appConnectAgentRouteImport } from './routes/(app)/connect_.agent'
 import { Route as appDashboardIndexRouteImport } from './routes/(app)/dashboard/index'
 import { Route as appHabitsIndexRouteImport } from './routes/(app)/habits/index'
 import { Route as appInboxIndexRouteImport } from './routes/(app)/inbox/index'
@@ -47,6 +48,11 @@ const authSignupRoute = authSignupRouteImport.update({
 const appCalendarIndexRoute = appCalendarIndexRouteImport.update({
   id: '/calendar/',
   path: '/calendar/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appConnectAgentRoute = appConnectAgentRouteImport.update({
+  id: '/connect_/agent',
+  path: '/connect/agent',
   getParentRoute: () => appRouteRoute,
 } as any)
 const appDashboardIndexRoute = appDashboardIndexRouteImport.update({
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/connect': typeof appConnectRoute
   '/signup': typeof authSignupRoute
+  '/connect/agent': typeof appConnectAgentRoute
   '/todos/$todoId': typeof appTodosTodoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/calendar/': typeof appCalendarIndexRoute
@@ -122,6 +129,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/connect': typeof appConnectRoute
   '/signup': typeof authSignupRoute
+  '/connect/agent': typeof appConnectAgentRoute
   '/todos/$todoId': typeof appTodosTodoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/calendar': typeof appCalendarIndexRoute
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/(app)': typeof appRouteRouteWithChildren
   '/(app)/connect': typeof appConnectRoute
   '/(auth)/signup': typeof authSignupRoute
+  '/(app)/connect_/agent': typeof appConnectAgentRoute
   '/(app)/todos/$todoId': typeof appTodosTodoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/(app)/calendar/': typeof appCalendarIndexRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
     | '/'
     | '/connect'
     | '/signup'
+    | '/connect/agent'
     | '/todos/$todoId'
     | '/api/auth/$'
     | '/calendar/'
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/'
     | '/connect'
     | '/signup'
+    | '/connect/agent'
     | '/todos/$todoId'
     | '/api/auth/$'
     | '/calendar'
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/(app)'
     | '/(app)/connect'
     | '/(auth)/signup'
+    | '/(app)/connect_/agent'
     | '/(app)/todos/$todoId'
     | '/api/auth/$'
     | '/(app)/calendar/'
@@ -246,6 +258,13 @@ declare module '@tanstack/react-router' {
       path: '/calendar'
       fullPath: '/calendar/'
       preLoaderRoute: typeof appCalendarIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/connect_/agent': {
+      id: '/(app)/connect_/agent'
+      path: '/connect/agent'
+      fullPath: '/connect/agent'
+      preLoaderRoute: typeof appConnectAgentRouteImport
       parentRoute: typeof appRouteRoute
     }
     '/(app)/dashboard/': {
@@ -323,6 +342,7 @@ declare module '@tanstack/react-router' {
 
 interface appRouteRouteChildren {
   appConnectRoute: typeof appConnectRoute
+  appConnectAgentRoute: typeof appConnectAgentRoute
   appTodosTodoIdRoute: typeof appTodosTodoIdRoute
   appCalendarIndexRoute: typeof appCalendarIndexRoute
   appDashboardIndexRoute: typeof appDashboardIndexRoute
@@ -337,6 +357,7 @@ interface appRouteRouteChildren {
 
 const appRouteRouteChildren: appRouteRouteChildren = {
   appConnectRoute: appConnectRoute,
+  appConnectAgentRoute: appConnectAgentRoute,
   appTodosTodoIdRoute: appTodosTodoIdRoute,
   appCalendarIndexRoute: appCalendarIndexRoute,
   appDashboardIndexRoute: appDashboardIndexRoute,

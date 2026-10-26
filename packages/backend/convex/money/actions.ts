@@ -70,14 +70,18 @@ export const disconnect = action({
 export const markBillPaid = action({
   args: { billId: v.string(), dueDate: v.string() },
   returns: v.null(),
-  handler: async (ctx, { billId, dueDate }) => {
+  handler: async (ctx, args) => {
     const user = await authComponent.getAuthUser(ctx)
-    const result = await callMoney(ctx, user._id, '/todo/bill-paid', { billId, date: dueDate })
-    if (!result) throw new ConvexError('Connect Money first')
-    await ctx.runMutation(internal.money.mutations.dropItem, { owner: user._id, id: billId, dueDate })
+    await markBillPaidFor(ctx, user._id, args)
     return null
   },
 })
+
+export async function markBillPaidFor(ctx: ActionCtx, owner: string, { billId, dueDate }: { billId: string; dueDate: string }) {
+  const result = await callMoney(ctx, owner, '/todo/bill-paid', { billId, date: dueDate })
+  if (!result) throw new ConvexError('Connect Money first')
+  await ctx.runMutation(internal.money.mutations.dropItem, { owner, id: billId, dueDate })
+}
 
 /** Fills the first snapshot for a connection, or refreshes a stale one. */
 export const syncMoneyCalendar = action({
