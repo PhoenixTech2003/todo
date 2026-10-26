@@ -41,7 +41,7 @@ export function ListCard({ listTitle, listItem }: ListCardProps) {
       linkProps={{
         to: '/dashboard/workspace/$workspaceId/lists/$listId/todos',
         params: { workspaceId: listItem.workspaceId, listId: listItem._id },
-        search: { view: 'list' },
+        search: {},
       }}
       onEdit={() => setIsUpdateDialogOpen(true)}
       onDelete={() => setIsOpenDeleteDialog(true)}

@@ -249,7 +249,7 @@ function Location({ location }: { location: TodoLocation }) {
     <Link
       to="/dashboard/workspace/$workspaceId/lists/$listId/todos"
       params={{ workspaceId: location.workspaceId, listId: location.listId }}
-      search={{ view: 'list' }}
+      search={{}}
       className={cn(chip, 'hover:text-foreground')}
     >
       <span className="truncate">{location.workspaceTitle}</span>

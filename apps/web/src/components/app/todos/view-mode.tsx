@@ -11,9 +11,16 @@ interface ViewModeProps {
   workspaceId: string
   listId: string
   mode: 'list' | 'kanban'
+  /** Remembers the view picked, for the next list opened. */
+  onPick: (mode: 'list' | 'kanban') => void
 }
 
-export function ViewModeTrigger({ mode, workspaceId, listId }: ViewModeProps) {
+export function ViewModeTrigger({
+  mode,
+  workspaceId,
+  listId,
+  onPick,
+}: ViewModeProps) {
   return (
     <div className="hidden sm:flex gap-2 items-center">
       <Tooltip>
@@ -26,6 +33,7 @@ export function ViewModeTrigger({ mode, workspaceId, listId }: ViewModeProps) {
             }}
             search={(prev) => ({ ...prev, view: 'list' })}
             replace
+            onClick={() => onPick('list')}
           >
             <Button variant={mode === 'list' ? 'secondary' : 'ghost'}>
               <List />
@@ -46,6 +54,7 @@ export function ViewModeTrigger({ mode, workspaceId, listId }: ViewModeProps) {
             }}
             search={(prev) => ({ ...prev, view: 'kanban' })}
             replace
+            onClick={() => onPick('kanban')}
           >
             <Button variant={mode === 'kanban' ? 'secondary' : 'ghost'}>
               <KanbanSquare />

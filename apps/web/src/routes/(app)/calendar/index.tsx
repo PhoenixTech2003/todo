@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import {
+  addDays,
   addMonths,
   format,
   getISOWeek,
@@ -8,12 +9,16 @@ import {
   isSameMonth,
   isThisWeek,
   isToday,
+  parseISO,
 } from 'date-fns'
 import {
+  CalendarDays,
   CalendarMinus,
   ChevronLeft,
   ChevronRight,
+  Grid3x3,
   Inbox,
+  ListTree,
   Move,
   NotebookPen,
   Plus,
@@ -23,6 +28,7 @@ import {
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import type { ReactNode } from 'react'
 import type { Todo, TodoLocation } from '@/types/global'
 import type { MoneyItem } from '@/hooks/use-money-calendar'
 import type { NoteTask } from '@/hooks/use-note-calendar'
@@ -33,6 +39,7 @@ import { Docket, DocketEmpty } from '@/components/app/docket'
 import { PRIORITY_SPINE } from '@/components/app/todos/entry-fields'
 import { TodoCheckInput } from '@/components/app/todos/todo-check-input'
 import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import {
   Tooltip,
@@ -42,6 +49,7 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useMoneyCalendar } from '@/hooks/use-money-calendar'
 import { useNoteCalendar } from '@/hooks/use-note-calendar'
+import { useStoredChoice } from '@/hooks/use-stored-choice'
 import {
   dateKey,
   getMonthGrid,
@@ -275,7 +283,7 @@ function TaskLocation({ location }: { location: TodoLocation }) {
         workspaceId: location.workspaceId,
         listId: location.listId,
       }}
-      search={{ view: 'list' }}
+      search={{}}
       className="truncate hover:text-foreground"
       title={`${location.workspaceTitle} / ${location.listTitle}`}
     >
@@ -675,7 +683,57 @@ function DayAgenda({
   )
 }
 
+/** How far ahead of the first day the timeline reaches. */
+const HORIZON_DAYS = 365
+
 function CalendarPage() {
+  // The view picked last opens the calendar next time too.
+  const [view, setView] = useStoredChoice('calendar-view', [
+    'month',
+    'timeline',
+  ])
+  const toggle = <CalendarViewToggle view={view} onChange={setView} />
+  return view === 'timeline' ? (
+    <TimelineView toggle={toggle} />
+  ) : (
+    <MonthLedger toggle={toggle} />
+  )
+}
+
+function CalendarViewToggle({
+  view,
+  onChange,
+}: {
+  view: 'month' | 'timeline'
+  onChange: (view: 'month' | 'timeline') => void
+}) {
+  const options = [
+    { value: 'month', label: 'Month view', icon: Grid3x3 },
+    { value: 'timeline', label: 'Timeline view', icon: ListTree },
+  ] as const
+  return (
+    <div className="mr-1 flex items-center gap-1">
+      {options.map(({ value, label, icon: Icon }) => (
+        <Tooltip key={value}>
+          <TooltipTrigger asChild>
+            <Button
+              variant={view === value ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              onClick={() => onChange(value)}
+              aria-label={label}
+              aria-pressed={view === value}
+            >
+              <Icon className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
+      ))}
+    </div>
+  )
+}
+
+function MonthLedger({ toggle }: { toggle: ReactNode }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const isMobile = useIsMobile()
@@ -808,6 +866,7 @@ function CalendarPage() {
         </div>
 
         <div className="flex items-center gap-1 self-end sm:self-auto">
+          {toggle}
           <Button variant="outline" size="sm" onClick={goToToday}>
             Today
           </Button>
@@ -931,5 +990,301 @@ function CalendarPage() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+type TimelineDay = {
+  date: string
+  todos: Array<CalendarTodo>
+  notes: Array<NoteTask>
+  money: Array<MoneyItem>
+}
+
+/**
+ * The days ahead as one timeline, as on mobile: a rail runs down the left with
+ * a bubble at each date, and each date heading pins to the top while its
+ * tasks scroll by. "Go to a date" starts the timeline from any day.
+ */
+function TimelineView({ toggle }: { toggle: ReactNode }) {
+  const today = dateKey(new Date())
+  // The first day on the timeline: today, or the day picked.
+  const [from, setFrom] = useState(today)
+  const to = dateKey(addDays(parseISO(from), HORIZON_DAYS))
+  const [dialog, setDialog] = useState<
+    { kind: 'jump' } | { kind: 'move'; moving: Moving } | null
+  >(null)
+  const [creating, setCreating] = useState<string | null>(null)
+
+  const { todos } = useLocalQuery('getTodosForDateRange', {
+    startDate: from,
+    endDate: to,
+  })
+  const notes = useNoteCalendar(from, to)
+  const money = useMoneyCalendar(from, to)
+
+  const byDay = new Map<string, TimelineDay>()
+  const dayOf = (date: string) => {
+    const day = byDay.get(date) ?? { date, todos: [], notes: [], money: [] }
+    byDay.set(date, day)
+    return day
+  }
+  dayOf(from)
+  for (const todo of todos) if (todo.dueDate) dayOf(todo.dueDate).todos.push(todo)
+  for (const task of notes.tasks) dayOf(task.dueDate).notes.push(task)
+  for (const item of money.items) dayOf(item.dueDate).money.push(item)
+  const days = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date))
+
+  const pick = (date: Date | undefined) => {
+    const current = dialog
+    setDialog(null)
+    if (!date) return
+    const key = dateKey(date)
+    if (current?.kind === 'jump') return setFrom(key)
+    if (current?.kind !== 'move') return
+    toast.promise(current.moving.move(key), {
+      loading: 'Moving task…',
+      success: `"${current.moving.title}" moved to ${format(date, 'd MMMM')}`,
+      error: 'Task could not be moved.',
+    })
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="mb-5 flex shrink-0 flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 items-start gap-4">
+          <BackButton />
+          <div className="min-w-0">
+            <p className="label-meta text-muted-foreground">Timeline</p>
+            <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
+              {from === today ? 'From today' : format(parseISO(from), 'd MMMM')}{' '}
+              <span className="font-normal text-muted-foreground">
+                {format(parseISO(from), 'yyyy')}
+              </span>
+            </h1>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 self-end sm:self-auto">
+          {toggle}
+          {from !== today && (
+            <Button variant="outline" size="sm" onClick={() => setFrom(today)}>
+              Back to today
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setDialog({ kind: 'jump' })}>
+            <CalendarDays className="size-4" />
+            Go to a date
+          </Button>
+        </div>
+      </header>
+
+      <div
+        // A new first day starts the timeline from its top.
+        key={from}
+        className="min-h-0 flex-1 overflow-y-auto pb-16"
+      >
+        {days.map((day, index) => (
+          <section key={day.date} aria-label={format(parseISO(day.date), 'EEEE d MMMM')}>
+            <DayHeading
+              date={day.date}
+              today={today}
+              count={day.todos.length + day.notes.length + day.money.length}
+              first={index === 0}
+              onAdd={() => setCreating(day.date)}
+            />
+            <TimelineRows
+              day={day}
+              notes={notes}
+              onMarkPaid={money.markPaid}
+              onMove={(moving) => setDialog({ kind: 'move', moving })}
+            />
+          </section>
+        ))}
+      </div>
+
+      <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+        <DialogContent className="w-auto p-4">
+          <DialogTitle>
+            {dialog?.kind === 'move'
+              ? `Move “${dialog.moving.title}” to…`
+              : 'Go to a date'}
+          </DialogTitle>
+          <Calendar
+            mode="single"
+            selected={parseISO(from)}
+            defaultMonth={parseISO(from)}
+            onSelect={pick}
+            disabled={
+              dialog?.kind === 'move' ? { before: parseISO(today) } : undefined
+            }
+            modifiers={{ marked: days.slice(1).map((day) => parseISO(day.date)) }}
+            modifiersClassNames={{
+              marked: 'font-bold underline decoration-primary underline-offset-4',
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {creating && (
+        <CreateCalendarTaskDialog
+          key={creating}
+          date={parseISO(creating)}
+          open
+          onOpenChange={(open) => !open && setCreating(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+/** The rail's column: the line that joins one day to the next. */
+const RAIL = 'flex w-7 shrink-0 flex-col items-center'
+
+/** A row of the timeline, with the rail running past it on the left. */
+function Railed({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex">
+      <div className={RAIL}>
+        <div className="w-0.5 flex-1 bg-border" />
+      </div>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  )
+}
+
+/** A date on the timeline: its bubble sits on the rail, and the heading pins to the top. */
+function DayHeading({
+  date,
+  today,
+  count,
+  first,
+  onAdd,
+}: {
+  date: string
+  today: string
+  count: number
+  /** The rail starts at the first day's bubble. */
+  first: boolean
+  onAdd: () => void
+}) {
+  const day = parseISO(date)
+  const onToday = date === today
+  const relative = onToday
+    ? 'Today'
+    : date === dateKey(addDays(parseISO(today), 1))
+      ? 'Tomorrow'
+      : null
+  return (
+    <div className="sticky top-0 z-10 flex items-stretch bg-background">
+      <div className={RAIL}>
+        <div className={cn('h-[26px] w-0.5', first ? 'bg-transparent' : 'bg-border')} />
+        <div
+          className={cn(
+            'size-3.5 shrink-0 rounded-full border-2',
+            date < today ? 'border-muted-foreground' : 'border-primary',
+            onToday ? 'bg-primary' : 'bg-background',
+          )}
+        />
+        <div className="w-0.5 flex-1 bg-border" />
+      </div>
+      <div className="flex min-w-0 flex-1 items-center gap-3 pt-4 pr-3 pb-3 pl-1">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-semibold">
+            {relative ?? format(day, 'EEEE d MMMM')}
+          </h2>
+          <p className="font-mono text-[11px] text-muted-foreground">
+            {relative ? format(day, 'EEEE d MMMM') : format(day, 'yyyy')}
+            {count > 0 ? ` · ${count} ${count === 1 ? 'task' : 'tasks'}` : ''}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onAdd}
+          aria-label={`Add a todo on ${format(day, 'EEEE d MMMM')}`}
+          className="rounded-xl bg-primary/10 text-primary hover:bg-primary/15"
+        >
+          <Plus className="size-4" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** One day's tasks: its todos, then its Notes and Money tasks, labelled once there is more than one kind. */
+function TimelineRows({
+  day,
+  notes,
+  onMarkPaid,
+  onMove,
+}: {
+  day: TimelineDay
+  notes: ReturnType<typeof useNoteCalendar>
+  onMarkPaid: (item: MoneyItem) => Promise<unknown>
+  onMove: (moving: Moving) => void
+}) {
+  const date = parseISO(day.date)
+  const total = day.todos.length + day.notes.length + day.money.length
+  if (total === 0)
+    return (
+      <Railed>
+        <p className="px-3 pb-5 text-[13px] text-muted-foreground">
+          Nothing due. Click + to plan something.
+        </p>
+      </Railed>
+    )
+  const groups = [
+    {
+      label: 'To-do',
+      count: day.todos.length,
+      // Todos alone need no label, as on mobile.
+      labelled: day.notes.length > 0,
+      rows: day.todos.map((todo) => (
+        <CalendarTaskRow key={todo._id} todo={todo} selectedDate={date} onMove={onMove} />
+      )),
+    },
+    {
+      label: 'From Notes',
+      count: day.notes.length,
+      labelled: true,
+      rows: day.notes.map((task) => (
+        <NoteTaskRow
+          key={`${task.noteId}:${task.entryId}`}
+          task={task}
+          selectedDate={date}
+          onRemove={notes.removeFromDate}
+          onMoveTo={notes.moveToDate}
+          onTransfer={notes.transfer}
+          onMove={onMove}
+        />
+      )),
+    },
+    {
+      label: 'From Money',
+      count: day.money.length,
+      labelled: true,
+      rows: day.money.map((item) => (
+        <MoneyItemRow key={`${item.kind}:${item.id}`} item={item} onMarkPaid={onMarkPaid} />
+      )),
+    },
+  ].filter((group) => group.count > 0)
+
+  return (
+    <Railed>
+      <div className="space-y-3 px-3 pb-5">
+        {groups.map((group) => (
+          <div key={group.label}>
+            {group.labelled && (
+              <div className="label-meta flex items-center justify-between pb-2 text-muted-foreground">
+                <span>{group.label}</span>
+                <span data-numeric>{group.count}</span>
+              </div>
+            )}
+            <div className="overflow-hidden rounded-lg border border-hairline [&>*+*]:border-t [&>*+*]:border-hairline">
+              {group.rows}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Railed>
   )
 }

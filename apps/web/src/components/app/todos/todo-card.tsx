@@ -67,7 +67,7 @@ function TodoLocationChip({ location }: { location: TodoLocation }) {
     <Link
       to="/dashboard/workspace/$workspaceId/lists/$listId/todos"
       params={{ workspaceId: location.workspaceId, listId: location.listId }}
-      search={{ view: 'list' }}
+      search={{}}
       onClick={(e) => e.stopPropagation()}
       title={`${location.workspaceTitle} / ${location.listTitle}`}
       className={cn(

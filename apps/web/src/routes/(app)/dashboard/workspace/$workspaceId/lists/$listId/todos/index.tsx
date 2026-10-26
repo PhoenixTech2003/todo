@@ -18,11 +18,12 @@ import { useNoteListTasks } from '@/hooks/use-note-list-tasks'
 import { KanbanBoard } from '@/components/app/kanban-board'
 import { ViewModeTrigger } from '@/components/app/todos/view-mode'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useStoredChoice } from '@/hooks/use-stored-choice'
 import { SearchInput } from '@/components/app/search-box'
 import { Button } from '@/components/ui/button'
 
 const viewModeSchema = z.object({
-  view: z.enum(['list', 'kanban']).default('list'),
+  view: z.enum(['list', 'kanban']).optional(),
   searchTerm: z.string().optional(),
   priority: z.enum(['all', 'high', 'medium', 'low', 'none']).optional(),
   status: z.enum(['all', 'pending', 'overdue', 'completed']).optional(),
@@ -42,7 +43,12 @@ function RouteComponent() {
   const { view: searchView, searchTerm, priority, status } = Route.useSearch()
   const navigate = Route.useNavigate()
   const isMobile = useIsMobile()
-  const view = isMobile ? 'list' : searchView
+  // The view picked last opens every list, unless the link names one.
+  const [storedView, setStoredView] = useStoredChoice('todos-view', [
+    'list',
+    'kanban',
+  ])
+  const view = isMobile ? 'list' : (searchView ?? storedView)
   const data = useLocalQuery('GetListDetails', {
     listId,
   })
@@ -147,6 +153,7 @@ function RouteComponent() {
             mode={view}
             listId={listId}
             workspaceId={workspaceId}
+            onPick={setStoredView}
           />
           <CreateTodoDialog
             listId={listId as Id<'lists'>}
