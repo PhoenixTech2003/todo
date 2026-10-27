@@ -12,6 +12,7 @@ import { initTabSafeTimers } from '@vorthain/tab-safe-timers'
 import { ThemeProvider } from 'next-themes'
 import { createServerFn } from '@tanstack/react-start'
 import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react'
+import { waitOutOffline } from '@todo/backend/client'
 
 import { hotkeysDevtoolsPlugin } from '@tanstack/react-hotkeys-devtools'
 import appCss from '../styles.css?url'
@@ -26,6 +27,10 @@ import { getLocalUserId } from '@/state/session'
 const getAuth = createServerFn({ method: 'GET' }).handler(async () => {
   return await getToken()
 })
+
+// With better-auth 1.6 the provider's AuthClient union types the session
+// as never; at runtime it only needs the session and Convex token.
+const convexAuthClient = waitOutOffline(authClient as unknown as AuthClient)
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -128,9 +133,7 @@ function RootComponent() {
   return (
     <ConvexBetterAuthProvider
       client={context.convexQueryClient.convexClient}
-      // With better-auth 1.6 the provider's AuthClient union types the session
-      // as never; at runtime it only needs the session and Convex token.
-      authClient={authClient as unknown as AuthClient}
+      authClient={convexAuthClient}
       initialToken={context.token}
     >
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>

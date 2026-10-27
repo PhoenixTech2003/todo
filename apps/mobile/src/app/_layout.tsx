@@ -1,6 +1,7 @@
 import '../global.css'
 
 import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react'
+import { waitOutOffline } from '@todo/backend/client'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 import type { AuthClient } from '@convex-dev/better-auth/react'
 import {
@@ -27,6 +28,9 @@ import { setLocalUserId, useLocalUserId } from '@/state/session'
 
 void SplashScreen.preventAutoHideAsync()
 startThemePreference()
+// The provider's AuthClient union does not account for the Expo plugin's
+// client type; at runtime it only needs the session and Convex token.
+const convexAuthClient = waitOutOffline(authClient as unknown as AuthClient)
 
 export default function RootLayout() {
   const scheme = useAppColorScheme()
@@ -44,9 +48,7 @@ export default function RootLayout() {
     <KeyboardProvider>
       <ConvexBetterAuthProvider
         client={convex}
-        // The provider's AuthClient union does not account for the Expo plugin's
-        // client type; at runtime it only needs the session and Convex token.
-        authClient={authClient as unknown as AuthClient}
+        authClient={convexAuthClient}
       >
         <ThemeProvider
           value={{
