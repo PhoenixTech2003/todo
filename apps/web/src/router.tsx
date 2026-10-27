@@ -37,6 +37,12 @@ export const getRouter = () => {
     ),
     defaultNotFoundComponent: () => <p>not found</p>,
     scrollRestoration: true,
+    // Pages scroll in the app shell's content area, not the window; a new
+    // page starts at its top, and going back restores where it was.
+    scrollToTopSelectors: [
+      'window',
+      '[data-scroll-restoration-id="app-content"]',
+    ],
     defaultViewTransition: true,
     defaultPreloadStaleTime: 0,
   })

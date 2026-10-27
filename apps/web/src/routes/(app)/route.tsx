@@ -131,7 +131,10 @@ export function DashboardLayout() {
               </TooltipContent>
             </Tooltip>
           </header>
-          <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 sm:p-6 pb-20 sm:pb-6">
+          <div
+            data-scroll-restoration-id="app-content"
+            className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 sm:p-6 pb-20 sm:pb-6"
+          >
             <Outlet />
           </div>
         </SidebarInset>
