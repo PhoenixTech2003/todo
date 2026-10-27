@@ -471,10 +471,18 @@ function EntryCard({
           >
             {day && todo ? (
               <TodoLink todo={todo} className="hover:underline">
-                {item.title}
+                {todo.title}
               </TodoLink>
+            ) : day && item.habitId ? (
+              <Link
+                to="/habits/$habitId"
+                params={{ habitId: item.habitId }}
+                className="hover:underline"
+              >
+                {item.title}
+              </Link>
             ) : (
-              item.title
+              (todo?.title ?? item.title)
             )}
           </p>
           <Meta item={item} />

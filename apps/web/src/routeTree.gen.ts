@@ -21,6 +21,7 @@ import { Route as appInboxIndexRouteImport } from './routes/(app)/inbox/index'
 import { Route as appPlanIndexRouteImport } from './routes/(app)/plan/index'
 import { Route as appTodayIndexRouteImport } from './routes/(app)/today/index'
 import { Route as appTodosTodoIdRouteImport } from './routes/(app)/todos/$todoId'
+import { Route as appHabitsHabitIdRouteImport } from './routes/(app)/habits/$habitId'
 import { Route as appWrappedIndexRouteImport } from './routes/(app)/wrapped/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as appDashboardWorkspaceWorkspaceIdListsIndexRouteImport } from './routes/(app)/dashboard/workspace/$workspaceId/lists/index'
@@ -85,6 +86,11 @@ const appTodosTodoIdRoute = appTodosTodoIdRouteImport.update({
   path: '/todos/$todoId',
   getParentRoute: () => appRouteRoute,
 } as any)
+const appHabitsHabitIdRoute = appHabitsHabitIdRouteImport.update({
+  id: '/habits/$habitId',
+  path: '/habits/$habitId',
+  getParentRoute: () => appRouteRoute,
+} as any)
 const appWrappedIndexRoute = appWrappedIndexRouteImport.update({
   id: '/wrapped/',
   path: '/wrapped/',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof authSignupRoute
   '/connect/agent': typeof appConnectAgentRoute
   '/todos/$todoId': typeof appTodosTodoIdRoute
+  '/habits/$habitId': typeof appHabitsHabitIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/calendar/': typeof appCalendarIndexRoute
   '/dashboard/': typeof appDashboardIndexRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/signup': typeof authSignupRoute
   '/connect/agent': typeof appConnectAgentRoute
   '/todos/$todoId': typeof appTodosTodoIdRoute
+  '/habits/$habitId': typeof appHabitsHabitIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/calendar': typeof appCalendarIndexRoute
   '/dashboard': typeof appDashboardIndexRoute
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/(auth)/signup': typeof authSignupRoute
   '/(app)/connect_/agent': typeof appConnectAgentRoute
   '/(app)/todos/$todoId': typeof appTodosTodoIdRoute
+  '/(app)/habits/$habitId': typeof appHabitsHabitIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/(app)/calendar/': typeof appCalendarIndexRoute
   '/(app)/dashboard/': typeof appDashboardIndexRoute
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/connect/agent'
     | '/todos/$todoId'
+    | '/habits/$habitId'
     | '/api/auth/$'
     | '/calendar/'
     | '/dashboard/'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/connect/agent'
     | '/todos/$todoId'
+    | '/habits/$habitId'
     | '/api/auth/$'
     | '/calendar'
     | '/dashboard'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/(auth)/signup'
     | '/(app)/connect_/agent'
     | '/(app)/todos/$todoId'
+    | '/(app)/habits/$habitId'
     | '/api/auth/$'
     | '/(app)/calendar/'
     | '/(app)/dashboard/'
@@ -309,6 +321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appTodosTodoIdRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/habits/$habitId': {
+      id: '/(app)/habits/$habitId'
+      path: '/habits/$habitId'
+      fullPath: '/habits/$habitId'
+      preLoaderRoute: typeof appHabitsHabitIdRouteImport
+      parentRoute: typeof appRouteRoute
+    }
     '/(app)/wrapped/': {
       id: '/(app)/wrapped/'
       path: '/wrapped'
@@ -344,6 +363,7 @@ interface appRouteRouteChildren {
   appConnectRoute: typeof appConnectRoute
   appConnectAgentRoute: typeof appConnectAgentRoute
   appTodosTodoIdRoute: typeof appTodosTodoIdRoute
+  appHabitsHabitIdRoute: typeof appHabitsHabitIdRoute
   appCalendarIndexRoute: typeof appCalendarIndexRoute
   appDashboardIndexRoute: typeof appDashboardIndexRoute
   appHabitsIndexRoute: typeof appHabitsIndexRoute
@@ -359,6 +379,7 @@ const appRouteRouteChildren: appRouteRouteChildren = {
   appConnectRoute: appConnectRoute,
   appConnectAgentRoute: appConnectAgentRoute,
   appTodosTodoIdRoute: appTodosTodoIdRoute,
+  appHabitsHabitIdRoute: appHabitsHabitIdRoute,
   appCalendarIndexRoute: appCalendarIndexRoute,
   appDashboardIndexRoute: appDashboardIndexRoute,
   appHabitsIndexRoute: appHabitsIndexRoute,

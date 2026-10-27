@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { motion } from 'motion/react'
@@ -5,7 +6,6 @@ import { format, subDays } from 'date-fns'
 import { Trash2 } from 'lucide-react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
 import { CATEGORY_FILL, CATEGORY_META } from './habit-helpers'
-import { HabitDetailSheet } from './habit-detail-sheet'
 import { SlipLogger } from './slip-logger'
 import type { HabitWithStatus } from '@/types/global'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
@@ -27,7 +27,6 @@ export function BreakRow({
 }) {
   const toggle = useLocalMutation('toggleHabitCompletion')
   const deleteHabit = useLocalMutation('deleteHabit')
-  const [sheetOpen, setSheetOpen] = useState(false)
   const [logging, setLogging] = useState(false)
   const meta = CATEGORY_META[habit.category]
   const Icon = meta.icon
@@ -79,8 +78,9 @@ export function BreakRow({
           </SlipLogger>
         )}
 
-        <button
-          onClick={() => setSheetOpen(true)}
+        <Link
+          to="/habits/$habitId"
+          params={{ habitId: habit._id }}
           className="flex min-w-0 flex-1 items-baseline gap-2.5 rounded-sm text-left sm:gap-3"
           aria-label={`Open ${habit.title}`}
         >
@@ -97,7 +97,7 @@ export function BreakRow({
               {meta.label}
             </span>
           </span>
-        </button>
+        </Link>
 
         <CleanStrip habit={habit} today={today} />
 
@@ -133,13 +133,6 @@ export function BreakRow({
           </button>
         </div>
       </motion.li>
-
-      <HabitDetailSheet
-        habit={habit}
-        today={today}
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-      />
     </>
   )
 }

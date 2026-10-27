@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { motion } from 'motion/react'
 import { format, subDays } from 'date-fns'
 import { Trash2 } from 'lucide-react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
 import { CATEGORY_FILL, CATEGORY_META } from './habit-helpers'
-import { HabitDetailSheet } from './habit-detail-sheet'
 import { MarkSlot } from './tally'
 import type { HabitWithStatus } from '@/types/global'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
@@ -28,7 +27,6 @@ export function HabitRow({
   const toggle = useLocalMutation('toggleHabitCompletion')
   const deleteHabit = useLocalMutation('deleteHabit')
   const completedToday = habit.completedToday
-  const [sheetOpen, setSheetOpen] = useState(false)
   const meta = CATEGORY_META[habit.category]
   const Icon = meta.icon
   const decaying = isDecaying(habit)
@@ -70,8 +68,9 @@ export function HabitRow({
           <MarkSlot marked={completedToday} />
         </button>
 
-        <button
-          onClick={() => setSheetOpen(true)}
+        <Link
+          to="/habits/$habitId"
+          params={{ habitId: habit._id }}
           className="flex min-w-0 flex-1 items-baseline gap-2.5 rounded-sm text-left sm:gap-3"
           aria-label={`Open ${habit.title}`}
         >
@@ -101,7 +100,7 @@ export function HabitRow({
               {meta.label}
             </span>
           </span>
-        </button>
+        </Link>
 
         <WeekStrip habit={habit} today={today} />
 
@@ -124,13 +123,6 @@ export function HabitRow({
           </button>
         </div>
       </motion.li>
-
-      <HabitDetailSheet
-        habit={{ ...habit, completedToday }}
-        today={today}
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-      />
     </>
   )
 }

@@ -279,6 +279,43 @@ describe('3-3-3 drafts', () => {
     expect(todo?.dueDate).toBe('2026-10-17')
   })
 
+  it('shows a planned task and habit as they are edited', async () => {
+    const { t, user, write } = setup()
+    await seedList(write)
+    for (const id of ['todo-aaa', 'todo-bbb'])
+      await write('todos', id, {
+        title: id,
+        priority: 'medium',
+        status: 'pending',
+        listId: 'list-0001',
+      })
+    await write('habits', 'habit-one', {
+      title: 'Walk',
+      frequency: 'daily',
+      category: 'health',
+    })
+    await t.mutation(internal.planner.mutations.saveDraft, {
+      owner: 'owner',
+      date: '2026-10-17',
+      notify: false,
+      notes: [],
+    })
+    await write('todos', 'todo-aaa', { title: 'Renamed', priority: 'high' })
+    await write('todos', 'todo-bbb', { title: 'Finished', status: 'completed' })
+    await write('habits', 'habit-one', { title: 'Run' })
+    const plan = (await user.query(api.planner.queries.overview, {
+      today: '2026-10-17',
+      tomorrow: '2026-10-18',
+    }))!.today!
+    const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
+    expect(byKey.get('todo:todo-aaa')).toMatchObject({
+      title: 'Renamed',
+      priority: 'high',
+    })
+    expect(byKey.get('todo:todo-bbb')?.title).toBe('Finished')
+    expect(plan.habits.find((h) => h.id === 'habit-one')?.title).toBe('Run')
+  })
+
   it('drops a deleted todo from the plan and its choices', async () => {
     const { t, user, write } = setup()
     await seedList(write)

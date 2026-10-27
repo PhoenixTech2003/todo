@@ -329,7 +329,11 @@ export const selectors = {
           row.completedDate! >= a.startDate &&
           row.completedDate! <= a.endDate,
       )
-      .map((row) => ({ date: row.completedDate!, reason: row.reason ?? null }))
+      .map((row) => ({
+        date: row.completedDate!,
+        reason: row.reason ?? null,
+        loggedAt: row.createdAt,
+      }))
       .sort((x, y) => y.date.localeCompare(x.date)),
   /**
    * Reasons already given for slips, matching `query`: this habit's own

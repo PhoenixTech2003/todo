@@ -423,16 +423,24 @@ function EntryCard({
         : null
     write?.catch((error: Error) => showToast(error.message, 'error'))
   }
-  // On a day under way, a todo's card opens its sheet; a long press changes it.
-  const open =
+  // On a day under way, a todo's or habit's card opens its sheet; a long
+  // press changes it.
+  const page =
     day && todo
       ? () => router.push({ pathname: '/todo/[id]', params: { id: todo._id } })
-      : onPress
+      : day && item.habitId
+        ? () =>
+            router.push({
+              pathname: '/habit/[id]',
+              params: { id: item.habitId! },
+            })
+        : undefined
+  const open = page ?? onPress
   return (
     <Pressable
       disabled={!open}
       onPress={open}
-      onLongPress={day && todo ? onPress : undefined}
+      onLongPress={page ? onPress : undefined}
       accessibilityRole={open ? 'button' : undefined}
       accessibilityHint={
         day && todo
@@ -479,7 +487,7 @@ function EntryCard({
               textDecorationLine: item.done ? 'line-through' : 'none',
             }}
           >
-            {item.title}
+            {todo?.title ?? item.title}
           </Text>
           <Meta item={item} />
         </View>

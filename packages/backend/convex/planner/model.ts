@@ -196,7 +196,8 @@ export async function planFor(ctx: QueryCtx, owner: string, date: string) {
 }
 
 /**
- * The plan as To-do stands now: todos made since its draft join its
+ * The plan as To-do stands now: its tasks and habits read as they are, not
+ * as they were at draft time, todos made since its draft join its
  * candidates, so an open slot can take them, and deleted todos leave its
  * candidates and its slots. Done todos stay where the plan uses them. Pass
  * `todos` to share one read across plans.
@@ -208,29 +209,51 @@ export async function withLiveTodos<P extends Doc<'plans'> | null>(
 ): Promise<P> {
   if (!plan || plan.status === 'denied') return plan
   const open = todos ?? (await todoCandidates(ctx, plan.createdBy))
-  const openKeys = new Set(open.map((c) => c.key))
+  const live = new Map(open.map((c) => [c.key, c]))
   const used = new Set([...plan.deep, ...plan.important])
   const gone = new Set<string>()
+  /** Done todos the plan uses, with their current title, priority and date. */
+  const done = new Map<string, Doc<'todos'>>()
   for (const key of used) {
-    if (!key.startsWith('todo:') || openKeys.has(key)) continue
+    if (!key.startsWith('todo:') || live.has(key)) continue
     const todo = await find(ctx, 'todos', plan.createdBy, key.slice(5))
     if (!todo || (await deletedAncestor(ctx, 'todos', todo))) gone.add(key)
+    else done.set(key, todo as Doc<'todos'>)
   }
   const known = new Set(plan.candidates.map((c) => c.key))
-  const stays = (key: string) =>
-    !key.startsWith('todo:') ||
-    openKeys.has(key) ||
-    (used.has(key) && !gone.has(key))
+  const current = (c: Candidate): Candidate | undefined => {
+    if (!c.key.startsWith('todo:')) return c
+    const fresh = live.get(c.key)
+    if (fresh) return fresh
+    const todo = done.get(c.key)
+    if (!todo) return undefined
+    return {
+      ...c,
+      title: todo.title,
+      priority: todo.priority,
+      dueDate: todo.dueDate,
+    }
+  }
   const keep = (keys: Array<string>) => keys.filter((key) => !gone.has(key))
+  const habits = new Map(
+    (await allLive(ctx, 'habits', plan.createdBy)).map((h) => [
+      h.clientId ?? h._id,
+      h,
+    ]),
+  )
   return {
     ...plan,
     candidates: rank(
       [
-        ...plan.candidates.filter((c) => stays(c.key)),
+        ...plan.candidates.flatMap((c) => current(c) ?? []),
         ...open.filter((c) => !known.has(c.key)),
       ],
       plan.date,
     ),
+    habits: plan.habits.map((h) => {
+      const habit = habits.get(h.id)
+      return habit ? { ...h, title: habit.title, focus: !!habit.focus } : h
+    }),
     deep: keep(plan.deep),
     important: keep(plan.important),
   }

@@ -153,7 +153,7 @@ export default function Habits() {
             className="text-center"
             style={{ color: theme.mutedForeground }}
           >
-            Long-press a habit to remove it.
+            Tap a habit for its details; long-press to remove it.
           </Caption>
         </>
       )}
@@ -216,6 +216,10 @@ function BreakRow({
   return (
     <Animated.View entering={FadeIn} layout={LinearTransition.duration(220)}>
       <Pressable
+        onPress={() =>
+          router.push({ pathname: '/habit/[id]', params: { id: habit._id } })
+        }
+        accessibilityHint="Opens the habit"
         onLongPress={() =>
           showDialog(`Remove ${habit.title}?`, 'Its slips are deleted too.', [
             { text: 'Cancel', style: 'cancel' },
@@ -410,6 +414,10 @@ function HabitRow({
   return (
     <Animated.View entering={FadeIn} layout={LinearTransition.duration(220)}>
       <Pressable
+        onPress={() =>
+          router.push({ pathname: '/habit/[id]', params: { id: habit._id } })
+        }
+        accessibilityHint="Opens the habit"
         onLongPress={() =>
           showDialog(`Remove ${habit.title}?`, 'Its history is deleted too.', [
             { text: 'Cancel', style: 'cancel' },
