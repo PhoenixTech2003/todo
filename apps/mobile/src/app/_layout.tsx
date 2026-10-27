@@ -135,7 +135,8 @@ function RootStack() {
         />
         <Stack.Screen
           name="habit/[id]"
-          options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
+          // A habit's own page: open at full height, from its top.
+          options={{ ...sheet, sheetAllowedDetents: [1] }}
         />
         <Stack.Screen
           name="todo/description"
