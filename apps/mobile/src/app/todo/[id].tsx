@@ -134,6 +134,7 @@ export default function TodoDetail() {
         icon={Timer}
         variant="outline"
         size="sm"
+        disabled={todo.status === 'completed'}
         onPress={() => startFocus({ id: todo._id, title: todo.title })}
       />
       <DescriptionCard todoId={todo._id} legacy={todo.description} />

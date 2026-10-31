@@ -2,10 +2,11 @@ import { format } from 'date-fns'
 import { useValue } from '@legendapp/state/react'
 import { createMMKV } from 'react-native-mmkv'
 import { keepClockOffset, usePomodoro } from '@todo/backend/pomodoro'
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { router } from 'expo-router'
 import type { TimerTask, Phase } from '@todo/backend/convex/pomodoro/timer'
 import type { Palette } from '@/lib/theme'
+import { useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
 import { showDialog, showToast } from '@/state/ui'
 
@@ -20,6 +21,20 @@ export function useFocus() {
   // The replica's clock ticks every 30s, so the day rolls over at midnight.
   const today = format(new Date(useValue(store.clock$)), 'yyyy-MM-dd')
   return { today, ...usePomodoro(today) }
+}
+
+/**
+ * Ends the timer's run as soon as this device knows its task is done, finished
+ * here or elsewhere, without waiting for that news to reach the server.
+ */
+export function useEndFinishedTask() {
+  const { timer, endTask } = useFocus()
+  const taskId = timer?.task?.id
+  const todo = useLocalQuery('getTodo', taskId ? { todoId: taskId } : 'skip')
+  const done = todo?.status === 'completed'
+  useEffect(() => {
+    if (taskId && done) void endTask(taskId).catch(() => {})
+  }, [taskId, done, endTask])
 }
 
 export const phaseInk = (theme: Palette, phase: Phase) =>

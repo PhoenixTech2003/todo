@@ -303,6 +303,19 @@ describe('across devices', () => {
     await complete()
     expect(await t.run((ctx) => ctx.db.query('pomodoroSessions').collect())).toHaveLength(1)
   })
+  it('won’t focus on a task already finished elsewhere', async () => {
+    const { user } = setup()
+    const complete = await focusOnTask(user)
+    await complete()
+    const task = { id: 'task-one', title: 'Essay' }
+    await user.mutation(api.pomodoro.mutations.start, { at: T0, task, planDate: TODAY })
+    const started = await timerOf(user)
+    expect(started.status).toBe('running')
+    expect(started.task).toBeUndefined()
+    expect(started.planDate).toBeUndefined()
+    await user.mutation(api.pomodoro.mutations.assign, { task })
+    expect((await timerOf(user)).task).toBeUndefined()
+  })
   it('leaves the timer alone when a different task is finished', async () => {
     const { user } = setup()
     await focusOnTask(user)

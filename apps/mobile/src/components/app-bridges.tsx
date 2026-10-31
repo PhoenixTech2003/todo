@@ -5,6 +5,7 @@ import { format } from 'date-fns'
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import { api } from '@todo/backend/convex/_generated/api'
+import { useEndFinishedTask } from '@/components/focus/use-focus'
 import { NotificationPopup } from '@/components/notification-popup'
 import {
   COMPLETE_ACTION,
@@ -24,7 +25,18 @@ import { useTodayWidget } from '@/widgets/use-today-widget'
 export function AppBridges() {
   useTodayWidget()
   useNotifications()
-  return <NotificationPopup />
+  return (
+    <>
+      <FinishedTaskBridge />
+      <NotificationPopup />
+    </>
+  )
+}
+
+/** On its own, since the timer it watches redraws it every second. */
+function FinishedTaskBridge() {
+  useEndFinishedTask()
+  return null
 }
 
 function useNotifications() {

@@ -208,7 +208,7 @@ export function usePomodoro(today: string) {
   )
 
   const endTask = useCallback(
-    (taskId: string) => endTaskMutation({ at: stamp(), taskId }),
+    (taskId: string) => endTaskMutation({ ...seen(), taskId }),
     [endTaskMutation],
   )
 

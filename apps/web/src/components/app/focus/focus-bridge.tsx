@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react'
 import { api } from '@todo/backend/convex/_generated/api'
 import { serverTime } from '@todo/backend/pomodoro'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
-import { PHASE_INK, useFocus } from './use-focus'
+import { PHASE_INK, useEndFinishedTask, useFocus } from './use-focus'
 import type { Phase } from '@todo/backend/convex/pomodoro/timer'
 import { announce } from '@/lib/chime'
 import { desktop } from '@/lib/desktop'
@@ -21,6 +21,7 @@ const SEEN_ALERT = 'desktop-alert-seen'
  */
 export function FocusBridge() {
   const { timer, settings, remainingMs, pause, resume, stop } = useFocus()
+  useEndFinishedTask()
   const running = timer?.status === 'running'
   const endsAt = timer?.endsAt
   const phase = timer?.phase

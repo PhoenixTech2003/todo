@@ -6,6 +6,7 @@ import {
   deepProgress,
   endTimerOnTask,
   logSession,
+  openTask,
   saveTimer,
   settingsOf,
   settingsRow,
@@ -97,7 +98,7 @@ export const start = mutation({
       ctx,
       owner,
       row,
-      startTimer(state, settings, at, { task, planDate }),
+      startTimer(state, settings, at, await openTask(ctx, owner, { task, planDate })),
       { at, device: command.device },
     )
   },
@@ -157,12 +158,13 @@ export const stop = mutation({
   },
 })
 
-/** The task was marked done from the timer: shows at once, even offline. */
+/** A device saw the timer's task done: shows at once there, even offline. */
 export const endTask = mutation({
-  args: { at: v.optional(v.number()), taskId: v.string() },
-  handler: async (ctx, { at, taskId }) => {
+  args: { ...seen, taskId: v.string() },
+  handler: async (ctx, { taskId, ...command }) => {
     const { owner, row } = await load(ctx)
-    await endTimerOnTask(ctx, owner, [taskId], whenOf(at, row))
+    if (outdated(row, command)) return
+    await endTimerOnTask(ctx, owner, [taskId], whenOf(command.at, row))
   },
 })
 
@@ -174,7 +176,12 @@ export const assign = mutation({
   },
   handler: async (ctx, { task, planDate }) => {
     const { owner, row, state } = await load(ctx)
-    await saveTimer(ctx, owner, row, { ...state, task, planDate })
+    await saveTimer(ctx, owner, row, {
+      ...state,
+      task: undefined,
+      planDate: undefined,
+      ...(await openTask(ctx, owner, { task, planDate })),
+    })
   },
 })
 

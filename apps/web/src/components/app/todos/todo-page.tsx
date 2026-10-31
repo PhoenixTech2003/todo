@@ -111,14 +111,16 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
           <Location location={todo.location} />
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            className="h-8 gap-1.5 text-xs"
-            onClick={() => startFocus({ id: todo._id, title: todo.title })}
-          >
-            <Timer className="size-3.5" />
-            Focus
-          </Button>
+          {todo.status !== 'completed' && (
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => startFocus({ id: todo._id, title: todo.title })}
+            >
+              <Timer className="size-3.5" />
+              Focus
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

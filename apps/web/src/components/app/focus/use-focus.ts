@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { format } from 'date-fns'
 import { useValue } from '@legendapp/state/react'
 import { keepClockOffset, usePomodoro } from '@todo/backend/pomodoro'
+import { useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
 
 const CLOCK_OFFSET = 'focus-clock-offset'
@@ -16,6 +18,20 @@ export function useFocus() {
   // The replica's clock ticks every 30s, so the day rolls over at midnight.
   const today = format(new Date(useValue(store.clock$)), 'yyyy-MM-dd')
   return { today, ...usePomodoro(today) }
+}
+
+/**
+ * Ends the timer's run as soon as this device knows its task is done, finished
+ * here or elsewhere, without waiting for that news to reach the server.
+ */
+export function useEndFinishedTask() {
+  const { timer, endTask } = useFocus()
+  const taskId = timer?.task?.id
+  const todo = useLocalQuery('getTodo', taskId ? { todoId: taskId } : 'skip')
+  const done = todo?.status === 'completed'
+  useEffect(() => {
+    if (taskId && done) void endTask(taskId).catch(() => {})
+  }, [taskId, done, endTask])
 }
 
 /** Each phase's ink, the same everywhere the timer is drawn. */

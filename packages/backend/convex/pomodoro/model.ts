@@ -11,7 +11,7 @@ import {
 } from './timer'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Doc } from '../_generated/dataModel'
-import type { PomodoroSettings, TimerState } from './timer'
+import type { PomodoroSettings, TimerState, TimerTask } from './timer'
 
 export const settingsRow = (ctx: QueryCtx, owner: string) =>
   ctx.db
@@ -91,6 +91,16 @@ async function todoOf(ctx: QueryCtx, owner: string, id: string) {
   const normalized = ctx.db.normalizeId('todos', id)
   const row = normalized ? await ctx.db.get(normalized) : null
   return row?.createdBy === owner ? row : null
+}
+
+/** What a timer may be pointed at: a task finished elsewhere doesn't count. */
+export async function openTask(
+  ctx: QueryCtx,
+  owner: string,
+  link: { task?: TimerTask; planDate?: string },
+) {
+  const todo = link.task ? await todoOf(ctx, owner, link.task.id) : null
+  return todo?.status === 'completed' ? {} : link
 }
 
 /** Records a focus block's time. False starts and breaks leave no trace. */
