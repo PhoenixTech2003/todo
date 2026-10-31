@@ -68,11 +68,16 @@ export function TodoRow({
   todo,
   showLocation = true,
   trailing,
+  onPress,
+  accessibilityHint = 'Opens the full todo details',
 }: {
   todo: Todo
   showLocation?: boolean
   /** An action at the card's end, e.g. moving it to another day. */
   trailing?: ReactNode
+  /** In place of opening the todo. */
+  onPress?: () => void
+  accessibilityHint?: string
 }) {
   const theme = useTheme()
   const done = todo.status === 'completed'
@@ -91,10 +96,12 @@ export function TodoRow({
       title={todo.title}
       done={done}
       due={gutterTime(todo.dueDate, todo.dueTime, todo.status)}
-      onPress={() =>
-        router.push({ pathname: '/todo/[id]', params: { id: todo._id } })
+      onPress={
+        onPress ??
+        (() =>
+          router.push({ pathname: '/todo/[id]', params: { id: todo._id } }))
       }
-      accessibilityHint="Opens the full todo details"
+      accessibilityHint={accessibilityHint}
       trailing={trailing}
       extra={
         todo.recurrence ? (

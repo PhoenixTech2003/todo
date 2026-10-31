@@ -7,6 +7,7 @@ import { Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api } from '@todo/backend/convex/_generated/api'
 import { useFocus } from '@/components/focus/use-focus'
+import { TodoRow } from '@/components/todos/todo-row'
 import { Caption, SearchBar, SheetBody } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { focusTask$ } from '@/state/focus'
@@ -90,11 +91,21 @@ export default function FocusTask() {
             {name}
           </Caption>
           {rows.map((todo) => (
-            <Row
+            <TodoRow
               key={todo._id}
-              title={todo.title}
-              selected={current?.id === todo._id}
+              todo={todo}
+              showLocation={false}
+              accessibilityHint="Focuses on this task"
               onPress={() => pick({ id: todo._id, title: todo.title })}
+              trailing={
+                current?.id === todo._id ? (
+                  <Check
+                    size={16}
+                    color={theme.primary}
+                    accessibilityLabel="Selected"
+                  />
+                ) : undefined
+              }
             />
           ))}
         </View>

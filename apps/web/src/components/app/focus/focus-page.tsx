@@ -22,6 +22,7 @@ import { FocusDial, PomoBeads } from './focus-dial'
 import { FocusTimeline, TodayCards } from './focus-record'
 import { FocusSettings } from './focus-settings'
 import { useChooseTask } from './start-focus'
+import { TaskFacts } from './task-facts'
 import { useFocus } from './use-focus'
 import type { TimerTask } from '@todo/backend/convex/pomodoro/timer'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { PRIORITY_SPINE } from '@/components/app/todos/entry-fields'
 import { EntrySlip } from '@/components/app/todos/entry-slip'
 import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
@@ -86,6 +88,7 @@ export function FocusPage() {
   const running = timer.status === 'running'
   const task = idle ? chosen : timer.task
   const isDeep = !!task && task.id === deep?.taskId
+  const taskTodo = openTodos.find((todo) => todo._id === task?.id)
   const apply = (next?: TimerTask, planDate?: string) => {
     if (idle) setPicked(next && { ...next, planDate })
     // A running block goes wholly to the task it ends on.
@@ -238,10 +241,11 @@ export function FocusPage() {
                 <span
                   className={`min-w-0 flex-1 truncate text-sm font-semibold ${task ? '' : 'text-muted-foreground'}`}
                 >
-                  {task?.title ?? 'Choose a task'}
+                  {taskTodo?.title ?? task?.title ?? 'Choose a task'}
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </span>
+              {taskTodo && <TaskFacts todo={taskTodo} showLocation />}
               {isDeep && (
                 <span className="flex flex-col items-center gap-2">
                   <span className="text-xs text-muted-foreground">
@@ -384,7 +388,17 @@ function TaskPicker({
                     onPick({ id: todo._id, title: todo.title })
                   }}
                 >
-                  <span className="min-w-0 flex-1 truncate">{todo.title}</span>
+                  <span
+                    className="spine flex min-w-0 flex-1 flex-col gap-1 pl-3"
+                    style={
+                      {
+                        '--spine': PRIORITY_SPINE[todo.priority],
+                      } as React.CSSProperties
+                    }
+                  >
+                    <span className="truncate font-medium">{todo.title}</span>
+                    <TaskFacts todo={todo} />
+                  </span>
                   {current === todo._id && (
                     <Check className="size-4 text-primary" />
                   )}

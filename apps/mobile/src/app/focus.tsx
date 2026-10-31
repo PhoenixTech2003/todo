@@ -11,6 +11,8 @@ import {
   Play,
   PanelRightClose,
   PanelRightOpen,
+  Repeat,
+  ListChecks,
   Settings2,
   SkipForward,
   Square,
@@ -23,8 +25,14 @@ import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
 import { useFocus } from '@/components/focus/use-focus'
 import { FocusTimeline, TodayCards } from '@/components/focus/focus-record'
 import { FocusDial, PomoBeads } from '@/components/focus/focus-dial'
+import {
+  PriorityChip,
+  TaskChip,
+  gutterColor,
+} from '@/components/todos/todo-row'
 import { Button, IconButton } from '@/components/ui'
-import { useTheme } from '@/lib/theme'
+import { gutterTime } from '@/lib/todo-time'
+import { priorityColor, useTheme } from '@/lib/theme'
 import { focusTask$ } from '@/state/focus'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { showToast } from '@/state/ui'
@@ -37,6 +45,8 @@ const MIN_DIAL = 140
 /** The room under the dial for the buttons and task, without and with tomatoes. */
 const BELOW = 170
 const DEEP_BELOW = 250
+/** The extra room a task's details take. */
+const FACTS = 36
 
 /** The clock, fixed in place, with what you're focusing on beneath it. */
 export default function Focus() {
@@ -82,7 +92,12 @@ export default function Focus() {
   const isDeep = !!task && task.id === deep?.taskId
   // Side by side when wide, so the task button is never pushed off the screen.
   const wide = body.width > body.height
-  const below = isDeep ? DEEP_BELOW : BELOW
+  const taskTodo = openTodos.find((todo) => todo._id === task?.id)
+  const priority = taskTodo?.priority ?? 'none'
+  const below = (isDeep ? DEEP_BELOW : BELOW) + (taskTodo ? FACTS : 0)
+  const due = taskTodo?.dueDate
+    ? gutterTime(taskTodo.dueDate, taskTodo.dueTime, taskTodo.status)
+    : undefined
   const dial = Math.max(
     MIN_DIAL,
     wide
@@ -248,10 +263,49 @@ export default function Focus() {
                         color: task ? theme.foreground : theme.mutedForeground,
                       }}
                     >
-                      {task?.title ?? 'Choose a task'}
+                      {taskTodo?.title ?? task?.title ?? 'Choose a task'}
                     </Text>
                     <ChevronRight size={16} color={theme.mutedForeground} />
                   </View>
+                  {taskTodo && (
+                    <View className="min-h-7 flex-row items-center gap-2">
+                      {priority !== 'none' && (
+                        <PriorityChip
+                          priority={priority}
+                          accent={priorityColor(theme, priority)}
+                        />
+                      )}
+                      <TaskChip
+                        label={taskTodo.location.listTitle ?? 'Inbox'}
+                        maxWidth={120}
+                      />
+                      {taskTodo.subTasks.total > 0 && (
+                        <TaskChip
+                          icon={ListChecks}
+                          label={`${taskTodo.subTasks.done}/${taskTodo.subTasks.total}`}
+                          accessibilityLabel={`${taskTodo.subTasks.done} of ${taskTodo.subTasks.total} subtasks completed`}
+                          maxWidth={80}
+                        />
+                      )}
+                      {taskTodo.recurrence && (
+                        <Repeat
+                          size={13}
+                          color={theme.mutedForeground}
+                          accessibilityLabel="Repeating task"
+                        />
+                      )}
+                      {due && (
+                        <Text
+                          numberOfLines={1}
+                          className="ml-auto shrink-0 text-[12px] font-sans-medium"
+                          style={{ color: gutterColor(theme, due.tone) }}
+                          accessibilityLabel={due.long}
+                        >
+                          {due.short}
+                        </Text>
+                      )}
+                    </View>
+                  )}
                   {isDeep && deep && (
                     <View className="gap-2">
                       <Text className="text-center text-[12px] text-muted-foreground">
