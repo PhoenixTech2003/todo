@@ -7,6 +7,7 @@ import {
 } from '../notifications/reminders'
 import { queueSubTaskCompletion, queueTodoCompletion } from '../notes/model'
 import { capFocus } from '../planner/model'
+import { endTimerOnTask } from '../pomodoro/model'
 import { scheduleTodo } from '../todos/schedule'
 import { todoMarks } from '../todos/marks'
 import {
@@ -155,6 +156,11 @@ export async function writeRecord(
     if (creating) await carryDescription(ctx, owner, row as Doc<'todos'>)
     if (args.fields.status !== undefined)
       await queueTodoCompletion(ctx, todoId, previous?.status)
+    // Finished anywhere, by any device or agent, the timer stops working on it.
+    if (args.fields.status === 'completed' && previous?.status !== 'completed') {
+      const { clientId } = row as Doc<'todos'>
+      await endTimerOnTask(ctx, owner, [args.id, row._id, clientId], Date.now())
+    }
   }
   if (args.kind === 'subTasks') {
     const subTask = await ctx.db.get(ctx.db.normalizeId('subTasks', row._id)!)

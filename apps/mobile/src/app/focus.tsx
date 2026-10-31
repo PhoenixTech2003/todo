@@ -3,6 +3,7 @@ import { useKeepAwake } from 'expo-keep-awake'
 import { router } from 'expo-router'
 import {
   BarChart3,
+  Check,
   ChevronLeft,
   ChevronRight,
   Crosshair,
@@ -25,6 +26,8 @@ import { FocusDial, PomoBeads } from '@/components/focus/focus-dial'
 import { Button, IconButton } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { focusTask$ } from '@/state/focus'
+import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { showToast } from '@/state/ui'
 
 const GAP = 24
 const SIDEBAR_WIDTH = 300
@@ -58,9 +61,20 @@ export default function Focus() {
     resume,
     skip,
     stop,
+    endTask,
     today,
   } = useFocus()
-  const chosen = useValue(focusTask$)
+  const picked = useValue(focusTask$)
+  const openTodos = useLocalQuery('GetOpenTodos', {})
+  // A task finished since it was picked is no longer the next one up.
+  const chosen = openTodos.some((todo) => todo._id === picked?.id)
+    ? picked
+    : undefined
+  const toggleTodo = useLocalMutation('toggleTodoStatus')
+  const markDone = (id: string) =>
+    toggleTodo({ todoId: id, status: 'completed' })
+      .then(() => endTask(id))
+      .catch((error: Error) => showToast(error.message, 'error'))
   // The timer stays in view through a long block; the alert still sounds.
   useKeepAwake()
   const idle = timer?.status === 'idle'
@@ -211,51 +225,60 @@ export default function Focus() {
                 )}
               </View>
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  task
-                    ? `Focusing on ${task.title}. Change the task`
-                    : 'Choose a task'
-                }
-                onPress={() => router.push('/focus-task')}
-                className="min-h-14 justify-center gap-3 rounded-[18px] border border-hairline bg-card px-4 py-3 active:bg-muted"
-              >
-                <View className="flex-row items-center gap-3">
-                  <Crosshair
-                    size={16}
-                    color={task ? theme.primary : theme.mutedForeground}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    className="min-w-0 flex-1 font-sans-semibold text-[15px]"
-                    style={{
-                      color: task ? theme.foreground : theme.mutedForeground,
-                    }}
-                  >
-                    {task?.title ?? 'Choose a task'}
-                  </Text>
-                  <ChevronRight size={16} color={theme.mutedForeground} />
-                </View>
-                {isDeep && deep && (
-                  <View className="gap-2">
-                    <Text className="text-center text-[12px] text-muted-foreground">
-                      First 3 hours ·{' '}
-                      {deep.left
-                        ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
-                        : 'done'}
-                    </Text>
-                    <PomoBeads
-                      done={deep.done}
-                      total={deep.target}
-                      active={
-                        timer.status === 'running' && timer.phase === 'focus'
-                      }
-                      label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
+              <View className="flex-row items-start gap-3">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    task
+                      ? `Focusing on ${task.title}. Change the task`
+                      : 'Choose a task'
+                  }
+                  onPress={() => router.push('/focus-task')}
+                  className="min-h-14 min-w-0 flex-1 justify-center gap-3 rounded-[18px] border border-hairline bg-card px-4 py-3 active:bg-muted"
+                >
+                  <View className="flex-row items-center gap-3">
+                    <Crosshair
+                      size={16}
+                      color={task ? theme.primary : theme.mutedForeground}
                     />
+                    <Text
+                      numberOfLines={1}
+                      className="min-w-0 flex-1 font-sans-semibold text-[15px]"
+                      style={{
+                        color: task ? theme.foreground : theme.mutedForeground,
+                      }}
+                    >
+                      {task?.title ?? 'Choose a task'}
+                    </Text>
+                    <ChevronRight size={16} color={theme.mutedForeground} />
                   </View>
+                  {isDeep && deep && (
+                    <View className="gap-2">
+                      <Text className="text-center text-[12px] text-muted-foreground">
+                        First 3 hours ·{' '}
+                        {deep.left
+                          ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
+                          : 'done'}
+                      </Text>
+                      <PomoBeads
+                        done={deep.done}
+                        total={deep.target}
+                        active={
+                          timer.status === 'running' && timer.phase === 'focus'
+                        }
+                        label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
+                      />
+                    </View>
+                  )}
+                </Pressable>
+                {task && (
+                  <IconButton
+                    icon={Check}
+                    label={`Mark ${task.title} done`}
+                    onPress={() => void markDone(task.id)}
+                  />
                 )}
-              </Pressable>
+              </View>
             </View>
           </View>
         ) : null}

@@ -258,6 +258,62 @@ describe('across devices', () => {
     const data = await user.query(api.pomodoro.queries.current, { today: TODAY })
     expect(data?.timer.endsAt).toBe(T0 + 25 * MINUTE)
   })
+  const focusOnTask = async (user: ReturnType<typeof setup>['user']) => {
+    const write = (id: string, fields: Record<string, unknown>) =>
+      user.mutation(api.sync.mutations.write, {
+        kind: 'todos',
+        id,
+        fields,
+        writeId: crypto.randomUUID(),
+        createdAt: T0,
+      })
+    await write('task-one', { title: 'Essay', status: 'pending', priority: 'none' })
+    await user.mutation(api.pomodoro.mutations.start, {
+      at: T0,
+      task: { id: 'task-one', title: 'Essay' },
+    })
+    return () => write('task-one', { status: 'completed' })
+  }
+  const timerOf = async (user: ReturnType<typeof setup>['user']) =>
+    (await user.query(api.pomodoro.queries.current, { today: TODAY }))!.timer
+  it('ends the block when its task is finished anywhere, keeping the time', async () => {
+    const { t, user } = setup()
+    const complete = await focusOnTask(user)
+    vi.setSystemTime(T0 + 10 * MINUTE)
+    await complete()
+    expect((await timerOf(user)).status).toBe('idle')
+    const sessions = await t.run((ctx) => ctx.db.query('pomodoroSessions').collect())
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0].focusedMs).toBe(10 * MINUTE)
+  })
+  it('logs once when the timer and the sync both report the task done', async () => {
+    const { t, user } = setup()
+    const complete = await focusOnTask(user)
+    vi.setSystemTime(T0 + 10 * MINUTE)
+    await user.mutation(api.pomodoro.mutations.endTask, {
+      at: T0 + 10 * MINUTE,
+      taskId: 'task-one',
+    })
+    await complete()
+    expect(await t.run((ctx) => ctx.db.query('pomodoroSessions').collect())).toHaveLength(1)
+  })
+  it('leaves the timer alone when a different task is finished', async () => {
+    const { user } = setup()
+    await focusOnTask(user)
+    await user.mutation(api.pomodoro.mutations.endTask, { taskId: 'other-task' })
+    expect((await timerOf(user)).status).toBe('running')
+  })
+  it('lets a break run on when its task is finished, without the task', async () => {
+    const { user } = setup()
+    const complete = await focusOnTask(user)
+    await user.mutation(api.pomodoro.mutations.skip, { at: T0 })
+    await user.mutation(api.pomodoro.mutations.resume, { at: T0 })
+    await complete()
+    const timer = await timerOf(user)
+    expect(timer.phase).toBe('shortBreak')
+    expect(timer.status).toBe('running')
+    expect(timer.task).toBeUndefined()
+  })
   it('honours when an offline command was made, within reason', async () => {
     const { user } = setup()
     await user.mutation(api.pomodoro.mutations.start, { at: T0 - 5 * MINUTE })

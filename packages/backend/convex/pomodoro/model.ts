@@ -2,7 +2,13 @@ import { formatInTimeZone } from 'date-fns-tz'
 import { internal } from '../_generated/api'
 import { timeZoneOf } from '../wrapped/model'
 import { planFor } from '../planner/model'
-import { DEFAULT_SETTINGS, MIN_SESSION_MS, firstHoursPomos, focusedMs } from './timer'
+import {
+  DEFAULT_SETTINGS,
+  MIN_SESSION_MS,
+  firstHoursPomos,
+  focusedMs,
+  taskDone,
+} from './timer'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Doc } from '../_generated/dataModel'
 import type { PomodoroSettings, TimerState } from './timer'
@@ -118,6 +124,21 @@ export async function logSession(
     focusedMs: worked,
     outcome,
   })
+}
+
+/** Ends the timer's run on a finished task, whichever ID it knows it by. */
+export async function endTimerOnTask(
+  ctx: MutationCtx,
+  owner: string,
+  taskIds: Array<string | undefined>,
+  at: number,
+) {
+  const row = await timerRow(ctx, owner)
+  if (!row?.task || !taskIds.includes(row.task.id)) return
+  const settings = settingsOf(await settingsRow(ctx, owner))
+  const state = stateOf(row)
+  await logSession(ctx, owner, state, settings, 'stoppedEarly', at)
+  await saveTimer(ctx, owner, row, taskDone(state, settings), at)
 }
 
 const MAX_DAY_SESSIONS = 200

@@ -4,6 +4,7 @@ import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
 import {
   deepProgress,
+  endTimerOnTask,
   logSession,
   saveTimer,
   settingsOf,
@@ -116,6 +117,15 @@ export const stop = mutation({
     const when = whenOf(at, row)
     await logSession(ctx, owner, state, settings, 'stoppedEarly', when)
     await saveTimer(ctx, owner, row, idleTimer(settings), when)
+  },
+})
+
+/** The task was marked done from the timer: shows at once, even offline. */
+export const endTask = mutation({
+  args: { at: v.optional(v.number()), taskId: v.string() },
+  handler: async (ctx, { at, taskId }) => {
+    const { owner, row } = await load(ctx)
+    await endTimerOnTask(ctx, owner, [taskId], whenOf(at, row))
   },
 })
 

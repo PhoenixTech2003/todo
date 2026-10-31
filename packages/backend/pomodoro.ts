@@ -9,6 +9,7 @@ import {
   skip as skipTimer,
   start as startTimer,
   syncedOffset,
+  taskDone,
   idleTimer,
 } from './convex/pomodoro/timer'
 import type { OptimisticLocalStore } from 'convex/browser'
@@ -147,6 +148,17 @@ export function usePomodoro(today: string) {
       })
   })
 
+  const endTaskMutation = useMutation(
+    api.pomodoro.mutations.endTask,
+  ).withOptimisticUpdate((store, { taskId }) => {
+    const value = store.getQuery(current, { today })
+    if (value?.timer.task?.id === taskId)
+      store.setQuery(current, { today }, {
+        ...value,
+        timer: taskDone(value.timer, value.settings),
+      })
+  })
+
   const start = useCallback(
     (link: { task?: TimerTask; planDate?: string } = {}) =>
       startMutation({ at: stamp(), ...link }),
@@ -169,6 +181,11 @@ export function usePomodoro(today: string) {
     [stopMutation],
   )
 
+  const endTask = useCallback(
+    (taskId: string) => endTaskMutation({ at: stamp(), taskId }),
+    [endTaskMutation],
+  )
+
   const timer = data && settings ? settled(data.timer, settings, now) : undefined
   return {
     loading: data === undefined,
@@ -181,5 +198,6 @@ export function usePomodoro(today: string) {
     resume,
     skip,
     stop,
+    endTask,
   }
 }

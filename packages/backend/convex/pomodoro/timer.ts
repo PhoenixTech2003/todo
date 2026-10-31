@@ -168,6 +168,20 @@ export const skip = (
   at: number,
 ): TimerState => move(state, settings, at, state.cycleCount, false)
 
+/**
+ * The task the timer is on got done. Its focus block ends there, keeping the
+ * row of pomodoros; a break runs on, with nothing left to go back to.
+ */
+export function taskDone(
+  state: TimerState,
+  settings: PomodoroSettings,
+): TimerState {
+  if (state.phase === 'focus')
+    return { ...idleTimer(settings), cycleCount: state.cycleCount }
+  const { task, planDate, ...rest } = state
+  return rest
+}
+
 /** The time left at `at`, never below zero. */
 export function remainingAt(state: TimerState, at: number) {
   if (state.status === 'running' && state.endsAt !== undefined)

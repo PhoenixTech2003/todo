@@ -15,6 +15,7 @@ import {
   Square,
 } from 'lucide-react'
 import { useMutation } from 'convex/react'
+import { toast } from 'sonner'
 import { api } from '@todo/backend/convex/_generated/api'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
 import { FocusDial, PomoBeads } from './focus-dial'
@@ -35,7 +36,7 @@ import {
 } from '@/components/ui/command'
 import { EntrySlip } from '@/components/app/todos/entry-slip'
 import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
-import { useLocalQuery } from '@/state/hooks'
+import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { useIsMobile } from '@/hooks/use-mobile'
 import {
   Sheet,
@@ -56,7 +57,13 @@ export function FocusPage() {
   const assign = useMutation(api.pomodoro.mutations.assign)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [chosen, setChosen] = useState<Chosen>()
+  const [picked, setPicked] = useState<Chosen>()
+  const openTodos = useLocalQuery('GetOpenTodos', {})
+  // A task finished since it was picked is no longer the next one up.
+  const chosen = openTodos.some((todo) => todo._id === picked?.id)
+    ? picked
+    : undefined
+  const toggleTodo = useLocalMutation('toggleTodoStatus')
   const isMobile = useIsMobile()
   const [minimized, setMinimized] = useState(
     () => localStorage.getItem(SIDEBAR_KEY) === 'true',
@@ -80,10 +87,14 @@ export function FocusPage() {
   const task = idle ? chosen : timer.task
   const isDeep = !!task && task.id === deep?.taskId
   const apply = (next?: TimerTask, planDate?: string) => {
-    if (idle) setChosen(next && { ...next, planDate })
+    if (idle) setPicked(next && { ...next, planDate })
     // A running block goes wholly to the task it ends on.
     else void assign({ task: next, planDate })
   }
+  const markDone = (id: string) =>
+    toggleTodo({ todoId: id, status: 'completed' })
+      .then(() => focus.endTask(id))
+      .catch((error: Error) => toast.error(error.message))
   return (
     <div className="flex min-h-0 flex-1 gap-6">
       <div className="mx-auto flex min-h-0 w-full max-w-xl min-w-0 flex-1 flex-col">
@@ -209,44 +220,57 @@ export function FocusPage() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setPickerOpen(true)}
-            aria-label={
-              task
-                ? `Focusing on ${task.title}. Change the task`
-                : 'Choose a task'
-            }
-            className="flex w-full flex-col gap-3 rounded-xl border border-hairline bg-card px-4 py-3 text-left shadow-elev-1 transition-colors hover:bg-muted/60"
-          >
-            <span className="flex items-center gap-3">
-              <Crosshair
-                className={`size-4 shrink-0 ${task ? 'text-primary' : 'text-muted-foreground'}`}
-              />
-              <span
-                className={`min-w-0 flex-1 truncate text-sm font-semibold ${task ? '' : 'text-muted-foreground'}`}
-              >
-                {task?.title ?? 'Choose a task'}
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </span>
-            {isDeep && (
-              <span className="flex flex-col items-center gap-2">
-                <span className="text-xs text-muted-foreground">
-                  First 3 hours ·{' '}
-                  {deep.left
-                    ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
-                    : 'done'}
-                </span>
-                <PomoBeads
-                  done={deep.done}
-                  total={deep.target}
-                  active={running && timer.phase === 'focus'}
-                  label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
+          <div className="flex items-start gap-3">
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              aria-label={
+                task
+                  ? `Focusing on ${task.title}. Change the task`
+                  : 'Choose a task'
+              }
+              className="flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-hairline bg-card px-4 py-3 text-left shadow-elev-1 transition-colors hover:bg-muted/60"
+            >
+              <span className="flex items-center gap-3">
+                <Crosshair
+                  className={`size-4 shrink-0 ${task ? 'text-primary' : 'text-muted-foreground'}`}
                 />
+                <span
+                  className={`min-w-0 flex-1 truncate text-sm font-semibold ${task ? '' : 'text-muted-foreground'}`}
+                >
+                  {task?.title ?? 'Choose a task'}
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </span>
+              {isDeep && (
+                <span className="flex flex-col items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    First 3 hours ·{' '}
+                    {deep.left
+                      ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
+                      : 'done'}
+                  </span>
+                  <PomoBeads
+                    done={deep.done}
+                    total={deep.target}
+                    active={running && timer.phase === 'focus'}
+                    label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
+                  />
+                </span>
+              )}
+            </button>
+            {task && (
+              <Button
+                size="icon-lg"
+                variant="outline"
+                aria-label={`Mark ${task.title} done`}
+                title="Mark this task done"
+                onClick={() => void markDone(task.id)}
+              >
+                <Check className="size-4" />
+              </Button>
             )}
-          </button>
+          </div>
         </div>
 
         <TaskPicker
