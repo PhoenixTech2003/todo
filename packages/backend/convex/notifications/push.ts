@@ -15,6 +15,8 @@ import { internal } from '../_generated/api'
  */
 const CHANNEL_ID = 'alerts'
 const SOUND = 'todo_alert.wav'
+/** A phase's end is old news soon after: dropped, not delivered hours later. */
+const POMODORO_TTL_SECONDS = 300
 
 export const tokensFor = internalQuery({
   args: { owner: v.string() },
@@ -111,6 +113,7 @@ export const send = internalAction({
           channelId: CHANNEL_ID,
           categoryId: args.categoryId,
           priority: 'high',
+          ...(args.categoryId === 'pomodoro' && { ttl: POMODORO_TTL_SECONDS }),
           data: args.data,
         })),
       ),
