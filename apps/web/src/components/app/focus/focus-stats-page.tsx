@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '@todo/backend/convex/_generated/api'
 import { hoursAndMinutes } from '@todo/backend/convex/pomodoro/timer'
 import { rangeLabel } from '@todo/backend/convex/wrapped/cards'
+import { FocusTimeline, TodayCards } from './focus-record'
 import { useFocus } from './use-focus'
 import type { Period } from '@todo/backend/convex/wrapped/validators'
 import type { ReactNode } from 'react'
@@ -67,6 +68,8 @@ export function FocusStatsPage() {
           ))}
         </div>
       </header>
+
+      <TodayCards today={today} />
 
       <div className="flex items-center justify-between">
         <Button variant="ghost" size="icon-sm" aria-label="Earlier" onClick={() => step(-1)}>
@@ -169,6 +172,10 @@ export function FocusStatsPage() {
           </div>
         </>
       )}
+
+      <Section title="Focus record">
+        <FocusTimeline today={today} />
+      </Section>
     </div>
   )
 }

@@ -11,6 +11,7 @@ import { rangeLabel } from '@todo/backend/convex/wrapped/cards'
 import type { Period } from '@todo/backend/convex/wrapped/validators'
 import type { ReactNode } from 'react'
 import { useFocus } from '@/components/focus/use-focus'
+import { FocusTimeline, TodayCards } from '@/components/focus/focus-record'
 import { EmptyState, IconButton, Screen, Segmented } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 
@@ -50,6 +51,7 @@ export default function FocusStats() {
   return (
     <Screen back title="Focus statistics">
       <View className="gap-5 pb-10">
+        <TodayCards today={today} />
         <Segmented
           value$={period$}
           options={[
@@ -146,6 +148,9 @@ export default function FocusStats() {
             />
           )
         ) : null}
+        <Section title="Focus record">
+          <FocusTimeline today={today} />
+        </Section>
       </View>
     </Screen>
   )

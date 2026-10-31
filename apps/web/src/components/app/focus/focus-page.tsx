@@ -5,6 +5,8 @@ import {
   Check,
   ChevronRight,
   Crosshair,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
   Plus,
@@ -16,6 +18,7 @@ import { useMutation } from 'convex/react'
 import { api } from '@todo/backend/convex/_generated/api'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
 import { FocusDial, PomoBeads } from './focus-dial'
+import { FocusTimeline, TodayCards } from './focus-record'
 import { FocusSettings } from './focus-settings'
 import { useChooseTask } from './start-focus'
 import { useFocus } from './use-focus'
@@ -33,6 +36,15 @@ import {
 import { EntrySlip } from '@/components/app/todos/entry-slip'
 import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
 import { useLocalQuery } from '@/state/hooks'
+import { useIsMobile } from '@/hooks/use-mobile'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+
+const SIDEBAR_KEY = 'focus-sidebar-minimized'
 
 type Chosen = TimerTask & { planDate?: string }
 
@@ -45,6 +57,16 @@ export function FocusPage() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [chosen, setChosen] = useState<Chosen>()
+  const isMobile = useIsMobile()
+  const [minimized, setMinimized] = useState(
+    () => localStorage.getItem(SIDEBAR_KEY) === 'true',
+  )
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const toggleSidebar = () => {
+    if (isMobile) return setSheetOpen(true)
+    localStorage.setItem(SIDEBAR_KEY, String(!minimized))
+    setMinimized(!minimized)
+  }
 
   if (!timer || !settings)
     return (
@@ -63,156 +85,208 @@ export function FocusPage() {
     else void assign({ task: next, planDate })
   }
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col">
-      <header className="flex shrink-0 items-center justify-end gap-1">
-        <Button variant="ghost" size="sm" className="gap-1.5" asChild>
-          <Link to="/focus/stats">
-            <BarChart3 className="size-4" /> Statistics
-          </Link>
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Pomodoro settings"
-          onClick={() => setSettingsOpen(true)}
-        >
-          <Settings2 className="size-4" />
-        </Button>
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col justify-center gap-6">
-        <div className="mx-auto w-full max-w-[min(340px,48vh)]">
-          <FocusDial
-            phase={timer.phase}
-            durationMs={timer.durationMs}
-            remainingMs={remainingMs}
-            running={running}
+    <div className="flex min-h-0 flex-1 gap-6">
+      <div className="mx-auto flex min-h-0 w-full max-w-xl min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center justify-end gap-1">
+          <Button variant="ghost" size="sm" className="gap-1.5" asChild>
+            <Link to="/focus/stats">
+              <BarChart3 className="size-4" /> Statistics
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Pomodoro settings"
+            onClick={() => setSettingsOpen(true)}
           >
-            <span className="text-xs font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-              {timer.status === 'paused' ? 'Paused' : PHASE_LABEL[timer.phase]}
-            </span>
-            <span
-              data-numeric
-              role="timer"
-              className="my-1 text-6xl font-bold tracking-tight tabular-nums"
-            >
-              {clock(remainingMs)}
-            </span>
-          </FocusDial>
-        </div>
+            <Settings2 className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={
+              !isMobile && !minimized
+                ? 'Minimize the sidebar'
+                : 'Show the sidebar'
+            }
+            title={
+              !isMobile && !minimized
+                ? 'Minimize the sidebar'
+                : 'Show the sidebar'
+            }
+            onClick={toggleSidebar}
+          >
+            {!isMobile && !minimized ? (
+              <PanelRightClose className="size-4" />
+            ) : (
+              <PanelRightOpen className="size-4" />
+            )}
+          </Button>
+        </header>
 
-        <div className="flex items-center justify-center gap-3">
-          {idle ? (
-            <Button
-              size="lg"
-              className="min-w-40 gap-2"
-              onClick={() =>
-                void focus.start(
-                  chosen
-                    ? {
-                        task: { id: chosen.id, title: chosen.title },
-                        planDate: chosen.planDate,
-                      }
-                    : {},
-                )
-              }
+        <div className="flex min-h-0 flex-1 flex-col justify-center gap-6">
+          <div className="mx-auto w-full max-w-[min(340px,48vh)]">
+            <FocusDial
+              phase={timer.phase}
+              durationMs={timer.durationMs}
+              remainingMs={remainingMs}
+              running={running}
             >
-              <Play className="size-4" /> Start focus
-            </Button>
-          ) : running ? (
-            <Button
-              size="lg"
-              className="min-w-40 gap-2"
-              onClick={() => void focus.pause()}
-            >
-              <Pause className="size-4" /> Pause
-            </Button>
-          ) : (
-            <Button
-              size="lg"
-              className="min-w-40 gap-2"
-              onClick={() => void focus.resume()}
-            >
-              <Play className="size-4" />
-              {timer.status === 'paused'
-                ? 'Resume'
-                : `Start ${PHASE_LABEL[timer.phase].toLowerCase()}`}
-            </Button>
-          )}
-          {!idle && (
-            <>
-              <Button
-                size="icon-lg"
-                variant="outline"
-                aria-label="Skip this phase"
-                title="Skip this phase"
-                onClick={() => void focus.skip()}
-              >
-                <SkipForward className="size-4" />
-              </Button>
-              <Button
-                size="icon-lg"
-                variant="outline"
-                aria-label="Stop the timer"
-                title="Stop the timer"
-                onClick={() => void focus.stop()}
-              >
-                <Square className="size-4" />
-              </Button>
-            </>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setPickerOpen(true)}
-          aria-label={
-            task ? `Focusing on ${task.title}. Change the task` : 'Choose a task'
-          }
-          className="flex w-full flex-col gap-3 rounded-xl border border-hairline bg-card px-4 py-3 text-left shadow-elev-1 transition-colors hover:bg-muted/60"
-        >
-          <span className="flex items-center gap-3">
-            <Crosshair
-              className={`size-4 shrink-0 ${task ? 'text-primary' : 'text-muted-foreground'}`}
-            />
-            <span
-              className={`min-w-0 flex-1 truncate text-sm font-semibold ${task ? '' : 'text-muted-foreground'}`}
-            >
-              {task?.title ?? 'Choose a task'}
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </span>
-          {isDeep && (
-            <span className="flex flex-col items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                First 3 hours ·{' '}
-                {deep.left
-                  ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
-                  : 'done'}
+              <span className="text-xs font-semibold tracking-[0.2em] text-muted-foreground uppercase">
+                {timer.status === 'paused'
+                  ? 'Paused'
+                  : PHASE_LABEL[timer.phase]}
               </span>
-              <PomoBeads
-                done={deep.done}
-                total={deep.target}
-                active={running && timer.phase === 'focus'}
-                label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
-              />
-            </span>
-          )}
-        </button>
-      </div>
+              <span
+                data-numeric
+                role="timer"
+                className="my-1 text-6xl font-bold tracking-tight tabular-nums"
+              >
+                {clock(remainingMs)}
+              </span>
+            </FocusDial>
+          </div>
 
-      <TaskPicker
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        current={task?.id}
-        onClear={task ? () => apply(undefined) : undefined}
-        onPick={(next) => chooseTask(next, (planDate) => apply(next, planDate))}
-      />
-      <FocusSettings
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        settings={settings}
-      />
+          <div className="flex items-center justify-center gap-3">
+            {idle ? (
+              <Button
+                size="lg"
+                className="min-w-40 gap-2"
+                onClick={() =>
+                  void focus.start(
+                    chosen
+                      ? {
+                          task: { id: chosen.id, title: chosen.title },
+                          planDate: chosen.planDate,
+                        }
+                      : {},
+                  )
+                }
+              >
+                <Play className="size-4" /> Start focus
+              </Button>
+            ) : running ? (
+              <Button
+                size="lg"
+                className="min-w-40 gap-2"
+                onClick={() => void focus.pause()}
+              >
+                <Pause className="size-4" /> Pause
+              </Button>
+            ) : (
+              <Button
+                size="lg"
+                className="min-w-40 gap-2"
+                onClick={() => void focus.resume()}
+              >
+                <Play className="size-4" />
+                {timer.status === 'paused'
+                  ? 'Resume'
+                  : `Start ${PHASE_LABEL[timer.phase].toLowerCase()}`}
+              </Button>
+            )}
+            {!idle && (
+              <>
+                <Button
+                  size="icon-lg"
+                  variant="outline"
+                  aria-label="Skip this phase"
+                  title="Skip this phase"
+                  onClick={() => void focus.skip()}
+                >
+                  <SkipForward className="size-4" />
+                </Button>
+                <Button
+                  size="icon-lg"
+                  variant="outline"
+                  aria-label="Stop the timer"
+                  title="Stop the timer"
+                  onClick={() => void focus.stop()}
+                >
+                  <Square className="size-4" />
+                </Button>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            aria-label={
+              task
+                ? `Focusing on ${task.title}. Change the task`
+                : 'Choose a task'
+            }
+            className="flex w-full flex-col gap-3 rounded-xl border border-hairline bg-card px-4 py-3 text-left shadow-elev-1 transition-colors hover:bg-muted/60"
+          >
+            <span className="flex items-center gap-3">
+              <Crosshair
+                className={`size-4 shrink-0 ${task ? 'text-primary' : 'text-muted-foreground'}`}
+              />
+              <span
+                className={`min-w-0 flex-1 truncate text-sm font-semibold ${task ? '' : 'text-muted-foreground'}`}
+              >
+                {task?.title ?? 'Choose a task'}
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            </span>
+            {isDeep && (
+              <span className="flex flex-col items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  First 3 hours ·{' '}
+                  {deep.left
+                    ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
+                    : 'done'}
+                </span>
+                <PomoBeads
+                  done={deep.done}
+                  total={deep.target}
+                  active={running && timer.phase === 'focus'}
+                  label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
+                />
+              </span>
+            )}
+          </button>
+        </div>
+
+        <TaskPicker
+          open={pickerOpen}
+          onOpenChange={setPickerOpen}
+          current={task?.id}
+          onClear={task ? () => apply(undefined) : undefined}
+          onPick={(next) =>
+            chooseTask(next, (planDate) => apply(next, planDate))
+          }
+        />
+        <FocusSettings
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          settings={settings}
+        />
+      </div>
+      {!isMobile && !minimized && (
+        <aside
+          aria-label="Focus record"
+          className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto border-l border-hairline pl-6"
+        >
+          <TodayCards today={focus.today} />
+          <h3 className="font-semibold">Focus record</h3>
+          <FocusTimeline today={focus.today} />
+        </aside>
+      )}
+      {isMobile && (
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent className="overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle>Focus record</SheetTitle>
+            </SheetHeader>
+            <div className="flex flex-col gap-5 px-4 pb-6">
+              <TodayCards today={focus.today} />
+              <FocusTimeline today={focus.today} />
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
     </div>
   )
 }

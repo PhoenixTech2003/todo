@@ -348,6 +348,8 @@ export default defineSchema({
     planDate: v.optional(v.string()),
     planTarget: v.optional(v.number()),
     startedAt: v.number(),
+    /** Absent on the earliest sessions; pauses make it differ from the time worked. */
+    endedAt: v.optional(v.number()),
     /** The local day it started on, in `timeZone`. */
     date: v.string(),
     timeZone: v.string(),

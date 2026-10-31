@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import { query } from '../_generated/server'
 import { authComponent } from '../auth'
@@ -10,6 +11,7 @@ import { idleTimer } from './timer'
 
 const MAX_SESSIONS = 6000
 const MAX_TASK_SESSIONS = 2000
+const MAX_DAY_SESSIONS = 200
 
 /** The timer every device draws, and today's first-3-hours progress. */
 export const current = query({
@@ -124,5 +126,44 @@ export const forTask = query({
       seriesMinutes: series.minutes,
       seriesPomos: series.pomos,
     }
+  },
+})
+
+/** Today's cards and timeline, newest first. */
+export const today = query({
+  args: { today: v.string() },
+  handler: async (ctx, { today: date }) => {
+    const user = await authComponent.safeGetAuthUser(ctx)
+    if (!user) return null
+    const sessions = await ctx.db
+      .query('pomodoroSessions')
+      .withIndex('by_createdBy_and_date', (q) =>
+        q.eq('createdBy', user._id).eq('date', date),
+      )
+      .order('desc')
+      .take(MAX_DAY_SESSIONS)
+    return {
+      pomos: sessions.filter((s) => s.outcome === 'completed').length,
+      minutes: Math.round(
+        sessions.reduce((sum, s) => sum + s.focusedMs, 0) / 60_000,
+      ),
+      sessions,
+    }
+  },
+})
+
+/** The days before today, newest first, a page at a time. */
+export const history = query({
+  args: { before: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { before, paginationOpts }) => {
+    const user = await authComponent.safeGetAuthUser(ctx)
+    if (!user) return { page: [], isDone: true, continueCursor: '' }
+    return ctx.db
+      .query('pomodoroSessions')
+      .withIndex('by_createdBy_and_date', (q) =>
+        q.eq('createdBy', user._id).lt('date', before),
+      )
+      .order('desc')
+      .paginate(paginationOpts)
   },
 })

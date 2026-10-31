@@ -106,6 +106,7 @@ export async function logSession(
     planDate: state.planDate,
     planTarget: state.planDate ? firstHoursPomos(settings) : undefined,
     startedAt: state.startedAt,
+    endedAt: at,
     date: formatInTimeZone(state.startedAt, timeZone, 'yyyy-MM-dd'),
     timeZone,
     focusedMs: worked,

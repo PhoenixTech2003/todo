@@ -8,22 +8,27 @@ import {
   Crosshair,
   Pause,
   Play,
+  PanelRightClose,
+  PanelRightOpen,
   Settings2,
   SkipForward,
   Square,
 } from 'lucide-react-native'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
 import { useFocus } from '@/components/focus/use-focus'
+import { FocusTimeline, TodayCards } from '@/components/focus/focus-record'
 import { FocusDial, PomoBeads } from '@/components/focus/focus-dial'
 import { Button, IconButton } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { focusTask$ } from '@/state/focus'
 
 const GAP = 24
+const SIDEBAR_WIDTH = 300
+const SIDEBAR_FROM = 840
 /** Small windows scroll nothing, but the clock stays readable. */
 const MIN_DIAL = 140
 /** The room under the dial for the buttons and task, without and with tomatoes. */
@@ -34,7 +39,15 @@ const DEEP_BELOW = 250
 export default function Focus() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const [body, setBody] = useState({ width: 0, height: 0 })
+  const [frame, setFrame] = useState({ width: 0, height: 0 })
+  const [minimized, setMinimized] = useState(false)
+  // A phone has no room beside the clock, so its sidebar opens as a sheet.
+  const roomy = frame.width >= SIDEBAR_FROM
+  const sidebar = roomy && !minimized
+  const body = {
+    width: frame.width - (sidebar ? SIDEBAR_WIDTH + GAP : 0),
+    height: frame.height,
+  }
   const {
     timer,
     settings,
@@ -45,6 +58,7 @@ export default function Focus() {
     resume,
     skip,
     stop,
+    today,
   } = useFocus()
   const chosen = useValue(focusTask$)
   // The timer stays in view through a long block; the alert still sounds.
@@ -97,11 +111,19 @@ export default function Focus() {
           label="Pomodoro settings"
           onPress={() => router.push('/focus-settings')}
         />
+        <IconButton
+          icon={sidebar ? PanelRightClose : PanelRightOpen}
+          label={sidebar ? 'Minimize the sidebar' : 'Show the sidebar'}
+          onPress={() =>
+            roomy ? setMinimized(!minimized) : router.push('/focus-record')
+          }
+        />
       </View>
       <View
-        className="flex-1 pt-4"
+        className="flex-1 flex-row pt-4"
+        style={{ gap: GAP }}
         onLayout={({ nativeEvent: { layout } }) =>
-          setBody({ width: layout.width, height: layout.height - 16 })
+          setFrame({ width: layout.width, height: layout.height - 16 })
         }
       >
         {timer && settings && body.height > 0 ? (
@@ -237,6 +259,19 @@ export default function Focus() {
             </View>
           </View>
         ) : null}
+        {sidebar && (
+          <ScrollView
+            style={{ width: SIDEBAR_WIDTH, flexGrow: 0 }}
+            contentContainerClassName="gap-5 pb-6"
+            accessibilityLabel="Focus record"
+          >
+            <TodayCards today={today} />
+            <Text className="font-sans-semibold text-[15px] text-foreground">
+              Focus record
+            </Text>
+            <FocusTimeline today={today} />
+          </ScrollView>
+        )}
       </View>
     </View>
   )

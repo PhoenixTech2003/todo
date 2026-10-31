@@ -249,6 +249,38 @@ describe('across devices', () => {
     expect(current?.timer.durationMs).toBe(50 * MINUTE)
   })
 
+  it('splits the timeline into today and earlier days, a page at a time', async () => {
+    const { t, user } = setup()
+    await t.run(async (ctx) => {
+      for (const [date, outcome] of [
+        ['2026-10-24', 'completed'],
+        ['2026-10-25', 'completed'],
+        [TODAY, 'completed'],
+        [TODAY, 'stoppedEarly'],
+      ] as const)
+        await ctx.db.insert('pomodoroSessions', {
+          createdBy: 'owner',
+          startedAt: T0,
+          date,
+          timeZone: 'UTC',
+          focusedMs: 25 * MINUTE,
+          outcome,
+        })
+    })
+    const today = await user.query(api.pomodoro.queries.today, { today: TODAY })
+    expect(today).toMatchObject({ pomos: 1, minutes: 50 })
+    const first = await user.query(api.pomodoro.queries.history, {
+      before: TODAY,
+      paginationOpts: { numItems: 1, cursor: null },
+    })
+    expect(first.page.map((s) => s.date)).toEqual(['2026-10-25'])
+    const second = await user.query(api.pomodoro.queries.history, {
+      before: TODAY,
+      paginationOpts: { numItems: 1, cursor: first.continueCursor },
+    })
+    expect(second.page.map((s) => s.date)).toEqual(['2026-10-24'])
+  })
+
   it('shows how many pomodoros the day’s first 3 hours have left', async () => {
     const { t, user } = setup()
     await t.run(async (ctx) => {

@@ -183,6 +183,10 @@ function RootStack() {
           options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }}
         />
         <Stack.Screen
+          name="focus-record"
+          options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
+        />
+        <Stack.Screen
           name="focus-task"
           options={{ ...sheet, sheetAllowedDetents: [1] }}
         />
