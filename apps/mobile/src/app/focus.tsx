@@ -1,6 +1,6 @@
 import { Text } from '@/components/typography'
-import { router, useFocusEffect } from 'expo-router'
-import { useCallback } from 'react'
+import { useKeepAwake } from 'expo-keep-awake'
+import { router } from 'expo-router'
 import { BarChart3, ChevronRight, Pause, Play, Settings2, SkipForward, Square } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
@@ -8,7 +8,7 @@ import { useStartFocus, useFocus } from '@/components/focus/use-focus'
 import { FocusDial, PomoBeads } from '@/components/focus/focus-dial'
 import { Button, IconButton, Screen } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
-import { focusScreenOpen$, focusTask$ } from '@/state/focus'
+import { focusTask$ } from '@/state/focus'
 import { useValue } from '@legendapp/state/react'
 
 export default function Focus() {
@@ -16,12 +16,8 @@ export default function Focus() {
   const { timer, settings, deep, remainingMs, pause, resume, skip, stop } = useFocus()
   const startFocus = useStartFocus()
   const chosen = useValue(focusTask$)
-  useFocusEffect(
-    useCallback(() => {
-      focusScreenOpen$.set(true)
-      return () => focusScreenOpen$.set(false)
-    }, []),
-  )
+  // The timer stays in view through a long block; the alert still sounds.
+  useKeepAwake()
   return (
     <Screen
       back
