@@ -331,6 +331,10 @@ export default defineSchema({
     ...timerFields,
     /** When the timer last moved; a command made before this came too late. */
     changedAt: v.optional(v.number()),
+    /** Counts the commands applied, so a device can say which state it saw. */
+    rev: v.optional(v.number()),
+    /** The device behind the latest command, whose queue may build on it. */
+    changedBy: v.optional(v.string()),
     /** The pending run that ends the current phase. */
     job: v.optional(v.id('_scheduled_functions')),
   }).index('by_createdBy', ['createdBy']),

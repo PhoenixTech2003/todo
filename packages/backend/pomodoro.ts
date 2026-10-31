@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from './convex/_generated/api'
 import {
@@ -20,12 +20,19 @@ const current = api.pomodoro.queries.current
 /** Device clocks get corrected and machines sleep, so this is kept up to date. */
 const SYNC_EVERY_MS = 5 * 60 * 1000
 const SYNC_CHECK_MS = 30_000
+/** A new connection's first replies are slow, so a launch takes a few at once. */
+const SYNCS_ON_LAUNCH = 3
 
 /** Server time minus this device's, once a trustworthy answer has come back. */
 let clockOffset: number | null = null
+let estimate: { offset: number; roundTrip: number } | null = null
+let syncs = 0
 let syncedAt = 0
 let syncing = false
 let saveOffset: ((offset: number) => void) | undefined
+
+/** Tells this run of the app from the others, for its own queued commands. */
+const device = Math.random().toString(36).slice(2)
 
 /**
  * Lets the offset outlive a launch, so a command made offline before this
@@ -46,17 +53,22 @@ const stamp = () => (clockOffset === null ? undefined : serverTime())
 
 function syncClock(ask: () => Promise<number>) {
   const sent = Date.now()
-  if (syncing || Math.abs(sent - syncedAt) < SYNC_EVERY_MS) return
+  if (
+    syncing ||
+    (syncs >= SYNCS_ON_LAUNCH && Math.abs(sent - syncedAt) < SYNC_EVERY_MS)
+  )
+    return
   syncing = true
   ask()
     .then((server) => {
       const received = Date.now()
-      const synced = syncedOffset(clockOffset, sent, received, server)
-      if (synced.trusted && synced.offset !== null) {
-        if (synced.offset !== clockOffset) saveOffset?.(synced.offset)
-        clockOffset = synced.offset
-        syncedAt = received
-      }
+      const next = syncedOffset(estimate, sent, received, server)
+      if (!next) return
+      estimate = next
+      syncs++
+      syncedAt = received
+      if (next.offset !== clockOffset) saveOffset?.(next.offset)
+      clockOffset = next.offset
     })
     .catch(() => {})
     .finally(() => {
@@ -87,12 +99,26 @@ export function usePomodoro(today: string) {
   }, [serverNow])
 
   const running = data?.timer.status === 'running'
+  const endsAt = data?.timer.endsAt
   useEffect(() => {
     setNow(serverTime())
     if (!running) return
-    const timer = setInterval(() => setNow(serverTime()), 1000)
-    return () => clearInterval(timer)
-  }, [running, data?.timer.endsAt])
+    // On the second of the countdown itself, so every device turns over together.
+    let timer: ReturnType<typeof setTimeout>
+    const tick = () => {
+      const time = serverTime()
+      setNow(time)
+      const toNext = ((endsAt ?? time) - time) % 1000
+      timer = setTimeout(tick, toNext > 0 ? toNext : 1000 + toNext)
+    }
+    tick()
+    return () => clearTimeout(timer)
+  }, [running, endsAt])
+
+  // What every command says about itself: when, and on which state it acted.
+  const rev = useRef<number>(undefined)
+  rev.current = data?.rev
+  const seen = () => ({ at: stamp(), base: rev.current, device })
 
   const optimistic =
     (apply: (state: TimerState, at: number) => TimerState) =>
@@ -161,23 +187,23 @@ export function usePomodoro(today: string) {
 
   const start = useCallback(
     (link: { task?: TimerTask; planDate?: string } = {}) =>
-      startMutation({ at: stamp(), ...link }),
+      startMutation({ ...seen(), ...link }),
     [startMutation],
   )
   const pause = useCallback(
-    () => pauseMutation({ at: stamp() }),
+    () => pauseMutation(seen()),
     [pauseMutation],
   )
   const resume = useCallback(
-    () => resumeMutation({ at: stamp() }),
+    () => resumeMutation(seen()),
     [resumeMutation],
   )
   const skip = useCallback(
-    () => skipMutation({ at: stamp() }),
+    () => skipMutation(seen()),
     [skipMutation],
   )
   const stop = useCallback(
-    () => stopMutation({ at: stamp() }),
+    () => stopMutation(seen()),
     [stopMutation],
   )
 

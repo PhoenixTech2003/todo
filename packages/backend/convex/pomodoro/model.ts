@@ -32,7 +32,8 @@ export function settingsOf(row: Doc<'pomodoroSettings'> | null): PomodoroSetting
 }
 
 export function stateOf(row: Doc<'pomodoros'>): TimerState {
-  const { _id, _creationTime, createdBy, changedAt, job, ...state } = row
+  const { _id, _creationTime, createdBy, changedAt, rev, changedBy, job, ...state } =
+    row
   return state
 }
 
@@ -42,8 +43,8 @@ export async function saveTimer(
   owner: string,
   row: Doc<'pomodoros'> | null,
   state: TimerState,
-  /** When this took effect; left out if the timer's clock didn't move. */
-  changedAt?: number,
+  /** Left out if the timer's clock didn't move. A phase ending isn't a command. */
+  move?: { at: number; device?: string; command?: boolean },
 ) {
   if (row?.job) {
     const scheduled = await ctx.db.system.get(row.job)
@@ -52,7 +53,11 @@ export async function saveTimer(
   const fields = {
     ...emptyTimer,
     ...state,
-    ...(changedAt !== undefined && { changedAt }),
+    ...(move && {
+      changedAt: move.at,
+      changedBy: move.device,
+      rev: (row?.rev ?? 0) + (move.command === false ? 0 : 1),
+    }),
   }
   const id = row
     ? (await ctx.db.patch(row._id, { ...fields, job: undefined }), row._id)
@@ -138,7 +143,7 @@ export async function endTimerOnTask(
   const settings = settingsOf(await settingsRow(ctx, owner))
   const state = stateOf(row)
   await logSession(ctx, owner, state, settings, 'stoppedEarly', at)
-  await saveTimer(ctx, owner, row, taskDone(state, settings), at)
+  await saveTimer(ctx, owner, row, taskDone(state, settings), { at })
 }
 
 const MAX_DAY_SESSIONS = 200

@@ -60,63 +60,100 @@ export const serverNow = mutation({
   handler: async () => Date.now(),
 })
 
+/** What a device saw when it made a command. Older builds send neither. */
+const seen = {
+  at: v.optional(v.number()),
+  base: v.optional(v.number()),
+  device: v.optional(v.string()),
+}
+type Seen = { at?: number; base?: number; device?: string }
+
+/**
+ * A device waking up can act on a timer that has since moved on, from a tap on
+ * an old screen or a queued command. Everyone else's clock stays as it is, and
+ * that device catches up instead. Its own queue may build on its own commands.
+ */
+function outdated(row: Doc<'pomodoros'> | null, { at, base, device }: Seen) {
+  if (!row || base === undefined || row.changedBy === device) return false
+  return (
+    (row.rev ?? 0) !== base || (at !== undefined && at < (row.changedAt ?? 0))
+  )
+}
+
 export const start = mutation({
   args: {
-    at: v.optional(v.number()),
+    ...seen,
     task: v.optional(taskValidator),
     /** The day whose first 3 hours this counts towards. */
     planDate: v.optional(v.string()),
   },
-  handler: async (ctx, { at, task, planDate }) => {
+  handler: async (ctx, { task, planDate, ...command }) => {
     const { owner, settings, row, state } = await load(ctx)
-    const when = whenOf(at, row)
+    if (outdated(row, command)) return
+    const at = whenOf(command.at, row)
     // Whatever was under way ends here; its time still counts.
-    await logSession(ctx, owner, state, settings, 'stoppedEarly', when)
+    await logSession(ctx, owner, state, settings, 'stoppedEarly', at)
     await saveTimer(
       ctx,
       owner,
       row,
-      startTimer(state, settings, when, { task, planDate }),
-      when,
+      startTimer(state, settings, at, { task, planDate }),
+      { at, device: command.device },
     )
   },
 })
 
 export const pause = mutation({
-  args: { at: v.optional(v.number()) },
-  handler: async (ctx, { at }) => {
+  args: seen,
+  handler: async (ctx, command) => {
     const { owner, row, state } = await load(ctx)
-    const when = whenOf(at, row)
-    await saveTimer(ctx, owner, row, pauseTimer(state, when), when)
+    if (outdated(row, command)) return
+    const at = whenOf(command.at, row)
+    await saveTimer(ctx, owner, row, pauseTimer(state, at), {
+      at,
+      device: command.device,
+    })
   },
 })
 
 export const resume = mutation({
-  args: { at: v.optional(v.number()) },
-  handler: async (ctx, { at }) => {
+  args: seen,
+  handler: async (ctx, command) => {
     const { owner, row, state } = await load(ctx)
-    const when = whenOf(at, row)
-    await saveTimer(ctx, owner, row, resumeTimer(state, when), when)
+    if (outdated(row, command)) return
+    const at = whenOf(command.at, row)
+    await saveTimer(ctx, owner, row, resumeTimer(state, at), {
+      at,
+      device: command.device,
+    })
   },
 })
 
 export const skip = mutation({
-  args: { at: v.optional(v.number()) },
-  handler: async (ctx, { at }) => {
+  args: seen,
+  handler: async (ctx, command) => {
     const { owner, settings, row, state } = await load(ctx)
-    const when = whenOf(at, row)
-    await logSession(ctx, owner, state, settings, 'stoppedEarly', when)
-    await saveTimer(ctx, owner, row, skipTimer(state, settings, when), when)
+    if (outdated(row, command)) return
+    const at = whenOf(command.at, row)
+    await logSession(ctx, owner, state, settings, 'stoppedEarly', at)
+    await saveTimer(ctx, owner, row, skipTimer(state, settings, at), {
+      at,
+      device: command.device,
+    })
   },
 })
 
 export const stop = mutation({
-  args: { at: v.optional(v.number()) },
-  handler: async (ctx, { at }) => {
+  args: seen,
+  handler: async (ctx, command) => {
     const { owner, settings, row, state } = await load(ctx)
-    const when = whenOf(at, row)
-    await logSession(ctx, owner, state, settings, 'stoppedEarly', when)
-    await saveTimer(ctx, owner, row, idleTimer(settings), when)
+    if (outdated(row, command)) return
+    const at = whenOf(command.at, row)
+    await logSession(ctx, owner, state, settings, 'stoppedEarly', at)
+    await saveTimer(ctx, owner, row, idleTimer(settings), {
+      at,
+      device: command.device,
+    })
   },
 })
 
@@ -174,7 +211,7 @@ export const fire = internalMutation({
     const state = stateOf(row)
     await logSession(ctx, owner, state, settings, 'completed', endsAt)
     const next = finish(state, settings, endsAt)
-    await saveTimer(ctx, owner, row, next, endsAt)
+    await saveTimer(ctx, owner, row, next, { at: endsAt, command: false })
 
     const nextLabel = `${PHASE_LABEL[next.phase].toLowerCase()} of ${durationOf(next.phase, settings) / 60_000} minutes`
     let body = `Next, a ${nextLabel}.`

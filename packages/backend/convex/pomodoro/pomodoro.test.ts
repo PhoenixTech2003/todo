@@ -80,13 +80,19 @@ describe('the timer', () => {
   })
   it('ignores a clock reply that waited out a dropped connection', () => {
     // Sent, then held for 10 minutes while the connection was down.
-    const held = syncedOffset(null, T0, T0 + 10 * MINUTE, T0 + 10 * MINUTE)
-    expect(held).toEqual({ offset: null, trusted: false })
-    expect(syncedOffset(null, T0, T0 + 200, T0 + 3100).offset).toBe(3000)
+    expect(syncedOffset(null, T0, T0 + 10 * MINUTE, T0 + 10 * MINUTE)).toBeNull()
+    expect(syncedOffset(null, T0, T0 + 200, T0 + 3100)?.offset).toBe(3000)
   })
-  it('keeps the clock steady but follows a real change', () => {
-    expect(syncedOffset(3000, T0, T0 + 200, T0 + 3150).offset).toBe(3000)
-    expect(syncedOffset(3000, T0, T0 + 200, T0 + 9100).offset).toBe(9000)
+  it('moves off a slow first reply as soon as a quicker one comes', () => {
+    // Measured: a new connection's 850ms reply reads 230ms out, the next 350ms ones don't.
+    const first = syncedOffset(null, T0, T0 + 850, T0 + 655)
+    expect(first?.offset).toBe(230)
+    expect(syncedOffset(first, T0, T0 + 350, T0 + 175)?.offset).toBe(0)
+  })
+  it('keeps a good estimate through slower replies, but follows a real change', () => {
+    const good = { offset: 3000, roundTrip: 200 }
+    expect(syncedOffset(good, T0, T0 + 400, T0 + 3300)).toBe(good)
+    expect(syncedOffset(good, T0, T0 + 400, T0 + 9200)?.offset).toBe(9000)
   })
   it('formats time', () => {
     expect(clock(25 * MINUTE)).toBe('25:00')
@@ -313,6 +319,59 @@ describe('across devices', () => {
     expect(timer.phase).toBe('shortBreak')
     expect(timer.status).toBe('running')
     expect(timer.task).toBeUndefined()
+  })
+  describe('with a device waking up', () => {
+    const m = api.pomodoro.mutations
+    const rev = async (user: ReturnType<typeof setup>['user']) =>
+      (await user.query(api.pomodoro.queries.current, { today: TODAY }))!.rev
+    it('leaves every clock alone when it acts on a state that moved on', async () => {
+      const { user } = setup()
+      await user.mutation(m.start, { at: T0, base: 0, device: 'laptop' })
+      const seenByPhone = await rev(user)
+      const { endsAt } = await timerOf(user)
+      vi.setSystemTime(T0 + 5 * MINUTE)
+      await user.mutation(m.pause, { at: T0 + 5 * MINUTE, base: seenByPhone, device: 'laptop' })
+      await user.mutation(m.resume, { at: T0 + 5 * MINUTE, base: await rev(user), device: 'laptop' })
+      const running = await timerOf(user)
+      for (const command of [m.pause, m.skip, m.stop, m.resume, m.start])
+        await user.mutation(command, { at: T0 + MINUTE, base: seenByPhone, device: 'phone' })
+      expect(await timerOf(user)).toEqual(running)
+      expect(running.endsAt).toBe(endsAt)
+    })
+    it('drops a queued command that the end of the phase overtook', async () => {
+      const { t, user } = setup()
+      await user.mutation(m.start, { at: T0, base: 0, device: 'laptop' })
+      const base = await rev(user)
+      vi.setSystemTime(T0 + 25 * MINUTE)
+      await ended(t)
+      const waiting = await timerOf(user)
+      await user.mutation(m.pause, { at: T0 + 24 * MINUTE, base, device: 'phone' })
+      expect(await timerOf(user)).toEqual(waiting)
+    })
+    it('lets it start the next phase it tapped after that phase ended', async () => {
+      const { t, user } = setup()
+      await user.mutation(m.start, { at: T0, base: 0, device: 'laptop' })
+      const base = await rev(user)
+      vi.setSystemTime(T0 + 25 * MINUTE)
+      await ended(t)
+      vi.setSystemTime(T0 + 26 * MINUTE)
+      await user.mutation(m.resume, { at: T0 + 26 * MINUTE, base, device: 'phone' })
+      expect((await timerOf(user)).endsAt).toBe(T0 + 31 * MINUTE)
+    })
+    it('still applies a device’s own queue, and anything once it has caught up', async () => {
+      const { user } = setup()
+      await user.mutation(m.start, { at: T0, base: 0, device: 'phone' })
+      await user.mutation(m.pause, { at: T0, base: 0, device: 'phone' })
+      expect((await timerOf(user)).status).toBe('paused')
+      await user.mutation(m.resume, { at: T0, base: await rev(user), device: 'laptop' })
+      expect((await timerOf(user)).status).toBe('running')
+    })
+    it('still takes commands from builds that don’t say what they saw', async () => {
+      const { user } = setup()
+      await user.mutation(m.start, { at: T0, base: 0, device: 'laptop' })
+      await user.mutation(m.pause, { at: T0 })
+      expect((await timerOf(user)).status).toBe('paused')
+    })
   })
   it('honours when an offline command was made, within reason', async () => {
     const { user } = setup()

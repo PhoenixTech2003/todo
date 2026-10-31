@@ -223,27 +223,27 @@ const MAX_SYNC_ROUND_TRIP_MS = 5000
 
 /**
  * Server time minus the device's, from one round trip. A request can sit for
- * minutes while the connection is down, which would put the clock out by half
- * of that, so slow replies are not trusted. A reply within its own margin of
- * error of the current offset changes nothing, so the display doesn't jitter.
+ * minutes while the connection is down, so slow replies are not trusted. Each
+ * reply is only good to within half its round trip: a quicker one replaces the
+ * estimate, and a slower one only if the two can't both be right, which means
+ * the device's clock really did change.
  */
 export function syncedOffset(
-  current: number | null,
+  current: { offset: number; roundTrip: number } | null,
   sent: number,
   received: number,
   server: number,
 ) {
   const roundTrip = received - sent
-  if (roundTrip < 0 || roundTrip > MAX_SYNC_ROUND_TRIP_MS)
-    return { offset: current, trusted: false }
+  if (roundTrip < 0 || roundTrip > MAX_SYNC_ROUND_TRIP_MS) return null
   const offset = server - (sent + received) / 2
-  return {
-    offset:
-      current === null || Math.abs(offset - current) > roundTrip
-        ? offset
-        : current,
-    trusted: true,
-  }
+  if (
+    !current ||
+    roundTrip < current.roundTrip ||
+    Math.abs(offset - current.offset) > (roundTrip + current.roundTrip) / 2
+  )
+    return { offset, roundTrip }
+  return current
 }
 
 /** `24:59`, or `1:04:59` for a focus block of an hour or more. */

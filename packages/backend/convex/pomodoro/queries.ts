@@ -20,6 +20,8 @@ export const current = query({
     v.null(),
     v.object({
       timer: v.object(timerFields),
+      /** Sent back with commands, to tell if they acted on an old state. */
+      rev: v.number(),
       settings: v.object(settingsFields),
       deep: v.union(
         v.null(),
@@ -41,6 +43,7 @@ export const current = query({
     const row = await timerRow(ctx, user._id)
     return {
       timer: row ? stateOf(row) : idleTimer(settings),
+      rev: row?.rev ?? 0,
       settings,
       deep: await deepProgress(ctx, user._id, today, settings),
     }
