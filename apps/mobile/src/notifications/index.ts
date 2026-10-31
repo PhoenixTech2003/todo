@@ -2,6 +2,7 @@ import * as Device from 'expo-device'
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { Platform } from 'react-native'
+import { focusScreenOpen$ } from '@/state/focus'
 import { ui$ } from '@/state/ui'
 
 /** Must match convex/notifications/push.ts. */
@@ -16,16 +17,26 @@ export const COMPLETE_ACTION = 'complete'
 
 /**
  * In the foreground the app shows its own pop-up instead of the system banner,
- * but the chime still plays.
+ * but the chime still plays. A pomodoro ending stays quiet with the timer on
+ * screen, where it can be seen.
  */
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: false,
-    shouldShowList: true,
-  }),
+  handleNotification: async (notification) => {
+    const quiet = isQuietPomodoro(notification)
+    return {
+      shouldPlaySound: !quiet,
+      shouldSetBadge: false,
+      shouldShowBanner: false,
+      shouldShowList: !quiet,
+    }
+  },
 })
+
+function isQuietPomodoro(notification: Notifications.Notification) {
+  return (
+    !!notification.request.content.data?.pomodoro && focusScreenOpen$.peek()
+  )
+}
 
 export async function configureNotifications() {
   if (Platform.OS === 'android') {
@@ -92,6 +103,7 @@ export function wrapIdOf(notification: Notifications.Notification) {
 
 /** Shows a foreground notification as the in-app pop-up. */
 export function showPopup(notification: Notifications.Notification) {
+  if (isQuietPomodoro(notification)) return
   const { title, body } = notification.request.content
   ui$.popup.set({
     id: notification.request.identifier,
