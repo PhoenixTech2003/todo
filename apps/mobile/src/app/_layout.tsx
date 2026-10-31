@@ -184,7 +184,7 @@ function RootStack() {
         />
         <Stack.Screen
           name="focus-task"
-          options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
+          options={{ ...sheet, sheetAllowedDetents: [1] }}
         />
         <Stack.Screen name="wrapped/index" />
         <Stack.Screen

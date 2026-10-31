@@ -4,6 +4,7 @@ import { useMutation } from 'convex/react'
 import { router } from 'expo-router'
 import { Check, Plus } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api } from '@todo/backend/convex/_generated/api'
 import { useFocus } from '@/components/focus/use-focus'
 import { Caption, SearchBar, SheetBody } from '@/components/ui'
@@ -16,6 +17,9 @@ import type { TimerTask } from '@todo/backend/convex/pomodoro/timer'
 /** Every open task by list, to choose what the time counts towards. */
 export default function FocusTask() {
   const theme = useTheme()
+  // Landscape puts the cut-out or navigation bar at the side.
+  const insets = useSafeAreaInsets()
+  const side = { marginLeft: insets.left, marginRight: insets.right }
   const { timer, deep, today } = useFocus()
   const assign = useMutation(api.pomodoro.mutations.assign)
   const search$ = useObservable('')
@@ -61,7 +65,7 @@ export default function FocusTask() {
     <SheetBody stickyHeaderIndices={[0]}>
       <View
         className="flex-row items-center gap-2 py-2"
-        style={{ backgroundColor: theme.card }}
+        style={{ backgroundColor: theme.card, ...side }}
       >
         <View className="min-w-0 flex-1">
           <SearchBar value$={search$} placeholder="Search your tasks" />
@@ -76,11 +80,15 @@ export default function FocusTask() {
         </Pressable>
       </View>
       {current && (
-        <Row title="No task" onPress={() => apply(undefined)} muted />
+        <View style={side}>
+          <Row title="No task" onPress={() => apply(undefined)} muted />
+        </View>
       )}
       {sections.map(([name, rows]) => (
-        <View key={name}>
-          <Caption className="pb-1 pt-3 uppercase tracking-widest">{name}</Caption>
+        <View key={name} style={side}>
+          <Caption className="pb-1 pt-3 uppercase tracking-widest">
+            {name}
+          </Caption>
           {rows.map((todo) => (
             <Row
               key={todo._id}
