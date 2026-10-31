@@ -87,10 +87,12 @@ are shared by the server and both apps.
 
 Every push:
 
-- Sound: `assets/sounds/todo_alert.wav` — a bright rising three-note alert, played twice,
-  bundled by the `expo-notifications` plugin. Android plays it through the
-  `alerts` channel. **A channel's sound cannot change after it is created**,
-  so rename the channel to ship a different sound.
+- Sound: `assets/sounds/todo_alert.wav` — two soft marimba notes from
+  `scripts/make-alert-sound.py`, bundled by the `expo-notifications` plugin, so a
+  new one needs a new build, not an OTA. Android plays it through the `alerts`
+  channel, which refers to the sound by file name: replacing the file keeps
+  working, while **a different file name needs a new channel**, as a channel's
+  sound cannot change after it is created.
 - Actions: a **Mark done** button (categories `todo` and `habit`).
 - In the foreground the system banner is replaced by an in-app pop-up
   (`src/components/notification-popup.tsx`) with **View** and **Mark done**.

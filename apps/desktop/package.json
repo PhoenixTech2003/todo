@@ -1,0 +1,27 @@
+{
+  "name": "@todo/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Todo for the desktop",
+  "author": "Chiyembekezo Chilembwe <phoenixtech2003@gmail.com>",
+  "homepage": "https://todo.skilldiggers.dev",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "setup": "node ../../node_modules/electron/install.js",
+    "dev": "electron-vite dev",
+    "dev:prod": "electron-vite dev --mode prod",
+    "build": "electron-vite build --mode prod",
+    "package": "electron-vite build --mode prod && electron-builder --publish never -c.electronVersion=$(node -p \"require('electron/package.json').version\")",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.6",
+    "@types/node": "^22",
+    "@vitejs/plugin-react": "^5.0.4",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.15.3",
+    "electron-vite": "^5.0.0",
+    "typescript": "~6.0.3",
+    "vite": "^7.1.7"
+  }
+}

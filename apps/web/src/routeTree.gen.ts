@@ -15,13 +15,16 @@ import { Route as appConnectRouteImport } from './routes/(app)/connect'
 import { Route as authSignupRouteImport } from './routes/(auth)/signup'
 import { Route as appCalendarIndexRouteImport } from './routes/(app)/calendar/index'
 import { Route as appConnectAgentRouteImport } from './routes/(app)/connect_.agent'
+import { Route as appConnectDesktopRouteImport } from './routes/(app)/connect_.desktop'
 import { Route as appDashboardIndexRouteImport } from './routes/(app)/dashboard/index'
+import { Route as appFocusIndexRouteImport } from './routes/(app)/focus/index'
+import { Route as appFocusStatsRouteImport } from './routes/(app)/focus/stats'
 import { Route as appHabitsIndexRouteImport } from './routes/(app)/habits/index'
+import { Route as appHabitsHabitIdRouteImport } from './routes/(app)/habits/$habitId'
 import { Route as appInboxIndexRouteImport } from './routes/(app)/inbox/index'
 import { Route as appPlanIndexRouteImport } from './routes/(app)/plan/index'
 import { Route as appTodayIndexRouteImport } from './routes/(app)/today/index'
 import { Route as appTodosTodoIdRouteImport } from './routes/(app)/todos/$todoId'
-import { Route as appHabitsHabitIdRouteImport } from './routes/(app)/habits/$habitId'
 import { Route as appWrappedIndexRouteImport } from './routes/(app)/wrapped/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as appDashboardWorkspaceWorkspaceIdListsIndexRouteImport } from './routes/(app)/dashboard/workspace/$workspaceId/lists/index'
@@ -56,14 +59,34 @@ const appConnectAgentRoute = appConnectAgentRouteImport.update({
   path: '/connect/agent',
   getParentRoute: () => appRouteRoute,
 } as any)
+const appConnectDesktopRoute = appConnectDesktopRouteImport.update({
+  id: '/connect_/desktop',
+  path: '/connect/desktop',
+  getParentRoute: () => appRouteRoute,
+} as any)
 const appDashboardIndexRoute = appDashboardIndexRouteImport.update({
   id: '/dashboard/',
   path: '/dashboard/',
   getParentRoute: () => appRouteRoute,
 } as any)
+const appFocusIndexRoute = appFocusIndexRouteImport.update({
+  id: '/focus/',
+  path: '/focus/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appFocusStatsRoute = appFocusStatsRouteImport.update({
+  id: '/focus/stats',
+  path: '/focus/stats',
+  getParentRoute: () => appRouteRoute,
+} as any)
 const appHabitsIndexRoute = appHabitsIndexRouteImport.update({
   id: '/habits/',
   path: '/habits/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appHabitsHabitIdRoute = appHabitsHabitIdRouteImport.update({
+  id: '/habits/$habitId',
+  path: '/habits/$habitId',
   getParentRoute: () => appRouteRoute,
 } as any)
 const appInboxIndexRoute = appInboxIndexRouteImport.update({
@@ -84,11 +107,6 @@ const appTodayIndexRoute = appTodayIndexRouteImport.update({
 const appTodosTodoIdRoute = appTodosTodoIdRouteImport.update({
   id: '/todos/$todoId',
   path: '/todos/$todoId',
-  getParentRoute: () => appRouteRoute,
-} as any)
-const appHabitsHabitIdRoute = appHabitsHabitIdRouteImport.update({
-  id: '/habits/$habitId',
-  path: '/habits/$habitId',
   getParentRoute: () => appRouteRoute,
 } as any)
 const appWrappedIndexRoute = appWrappedIndexRouteImport.update({
@@ -119,11 +137,14 @@ export interface FileRoutesByFullPath {
   '/connect': typeof appConnectRoute
   '/signup': typeof authSignupRoute
   '/connect/agent': typeof appConnectAgentRoute
-  '/todos/$todoId': typeof appTodosTodoIdRoute
+  '/connect/desktop': typeof appConnectDesktopRoute
+  '/focus/stats': typeof appFocusStatsRoute
   '/habits/$habitId': typeof appHabitsHabitIdRoute
+  '/todos/$todoId': typeof appTodosTodoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/calendar/': typeof appCalendarIndexRoute
   '/dashboard/': typeof appDashboardIndexRoute
+  '/focus/': typeof appFocusIndexRoute
   '/habits/': typeof appHabitsIndexRoute
   '/inbox/': typeof appInboxIndexRoute
   '/plan/': typeof appPlanIndexRoute
@@ -137,11 +158,14 @@ export interface FileRoutesByTo {
   '/connect': typeof appConnectRoute
   '/signup': typeof authSignupRoute
   '/connect/agent': typeof appConnectAgentRoute
-  '/todos/$todoId': typeof appTodosTodoIdRoute
+  '/connect/desktop': typeof appConnectDesktopRoute
+  '/focus/stats': typeof appFocusStatsRoute
   '/habits/$habitId': typeof appHabitsHabitIdRoute
+  '/todos/$todoId': typeof appTodosTodoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/calendar': typeof appCalendarIndexRoute
   '/dashboard': typeof appDashboardIndexRoute
+  '/focus': typeof appFocusIndexRoute
   '/habits': typeof appHabitsIndexRoute
   '/inbox': typeof appInboxIndexRoute
   '/plan': typeof appPlanIndexRoute
@@ -157,11 +181,14 @@ export interface FileRoutesById {
   '/(app)/connect': typeof appConnectRoute
   '/(auth)/signup': typeof authSignupRoute
   '/(app)/connect_/agent': typeof appConnectAgentRoute
-  '/(app)/todos/$todoId': typeof appTodosTodoIdRoute
+  '/(app)/connect_/desktop': typeof appConnectDesktopRoute
+  '/(app)/focus/stats': typeof appFocusStatsRoute
   '/(app)/habits/$habitId': typeof appHabitsHabitIdRoute
+  '/(app)/todos/$todoId': typeof appTodosTodoIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/(app)/calendar/': typeof appCalendarIndexRoute
   '/(app)/dashboard/': typeof appDashboardIndexRoute
+  '/(app)/focus/': typeof appFocusIndexRoute
   '/(app)/habits/': typeof appHabitsIndexRoute
   '/(app)/inbox/': typeof appInboxIndexRoute
   '/(app)/plan/': typeof appPlanIndexRoute
@@ -177,11 +204,14 @@ export interface FileRouteTypes {
     | '/connect'
     | '/signup'
     | '/connect/agent'
-    | '/todos/$todoId'
+    | '/connect/desktop'
+    | '/focus/stats'
     | '/habits/$habitId'
+    | '/todos/$todoId'
     | '/api/auth/$'
     | '/calendar/'
     | '/dashboard/'
+    | '/focus/'
     | '/habits/'
     | '/inbox/'
     | '/plan/'
@@ -195,11 +225,14 @@ export interface FileRouteTypes {
     | '/connect'
     | '/signup'
     | '/connect/agent'
-    | '/todos/$todoId'
+    | '/connect/desktop'
+    | '/focus/stats'
     | '/habits/$habitId'
+    | '/todos/$todoId'
     | '/api/auth/$'
     | '/calendar'
     | '/dashboard'
+    | '/focus'
     | '/habits'
     | '/inbox'
     | '/plan'
@@ -214,11 +247,14 @@ export interface FileRouteTypes {
     | '/(app)/connect'
     | '/(auth)/signup'
     | '/(app)/connect_/agent'
-    | '/(app)/todos/$todoId'
+    | '/(app)/connect_/desktop'
+    | '/(app)/focus/stats'
     | '/(app)/habits/$habitId'
+    | '/(app)/todos/$todoId'
     | '/api/auth/$'
     | '/(app)/calendar/'
     | '/(app)/dashboard/'
+    | '/(app)/focus/'
     | '/(app)/habits/'
     | '/(app)/inbox/'
     | '/(app)/plan/'
@@ -279,6 +315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appConnectAgentRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/connect_/desktop': {
+      id: '/(app)/connect_/desktop'
+      path: '/connect/desktop'
+      fullPath: '/connect/desktop'
+      preLoaderRoute: typeof appConnectDesktopRouteImport
+      parentRoute: typeof appRouteRoute
+    }
     '/(app)/dashboard/': {
       id: '/(app)/dashboard/'
       path: '/dashboard'
@@ -286,11 +329,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appDashboardIndexRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/focus/': {
+      id: '/(app)/focus/'
+      path: '/focus'
+      fullPath: '/focus/'
+      preLoaderRoute: typeof appFocusIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/focus/stats': {
+      id: '/(app)/focus/stats'
+      path: '/focus/stats'
+      fullPath: '/focus/stats'
+      preLoaderRoute: typeof appFocusStatsRouteImport
+      parentRoute: typeof appRouteRoute
+    }
     '/(app)/habits/': {
       id: '/(app)/habits/'
       path: '/habits'
       fullPath: '/habits/'
       preLoaderRoute: typeof appHabitsIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/habits/$habitId': {
+      id: '/(app)/habits/$habitId'
+      path: '/habits/$habitId'
+      fullPath: '/habits/$habitId'
+      preLoaderRoute: typeof appHabitsHabitIdRouteImport
       parentRoute: typeof appRouteRoute
     }
     '/(app)/inbox/': {
@@ -319,13 +383,6 @@ declare module '@tanstack/react-router' {
       path: '/todos/$todoId'
       fullPath: '/todos/$todoId'
       preLoaderRoute: typeof appTodosTodoIdRouteImport
-      parentRoute: typeof appRouteRoute
-    }
-    '/(app)/habits/$habitId': {
-      id: '/(app)/habits/$habitId'
-      path: '/habits/$habitId'
-      fullPath: '/habits/$habitId'
-      preLoaderRoute: typeof appHabitsHabitIdRouteImport
       parentRoute: typeof appRouteRoute
     }
     '/(app)/wrapped/': {
@@ -362,10 +419,13 @@ declare module '@tanstack/react-router' {
 interface appRouteRouteChildren {
   appConnectRoute: typeof appConnectRoute
   appConnectAgentRoute: typeof appConnectAgentRoute
-  appTodosTodoIdRoute: typeof appTodosTodoIdRoute
+  appConnectDesktopRoute: typeof appConnectDesktopRoute
+  appFocusStatsRoute: typeof appFocusStatsRoute
   appHabitsHabitIdRoute: typeof appHabitsHabitIdRoute
+  appTodosTodoIdRoute: typeof appTodosTodoIdRoute
   appCalendarIndexRoute: typeof appCalendarIndexRoute
   appDashboardIndexRoute: typeof appDashboardIndexRoute
+  appFocusIndexRoute: typeof appFocusIndexRoute
   appHabitsIndexRoute: typeof appHabitsIndexRoute
   appInboxIndexRoute: typeof appInboxIndexRoute
   appPlanIndexRoute: typeof appPlanIndexRoute
@@ -378,10 +438,13 @@ interface appRouteRouteChildren {
 const appRouteRouteChildren: appRouteRouteChildren = {
   appConnectRoute: appConnectRoute,
   appConnectAgentRoute: appConnectAgentRoute,
-  appTodosTodoIdRoute: appTodosTodoIdRoute,
+  appConnectDesktopRoute: appConnectDesktopRoute,
+  appFocusStatsRoute: appFocusStatsRoute,
   appHabitsHabitIdRoute: appHabitsHabitIdRoute,
+  appTodosTodoIdRoute: appTodosTodoIdRoute,
   appCalendarIndexRoute: appCalendarIndexRoute,
   appDashboardIndexRoute: appDashboardIndexRoute,
+  appFocusIndexRoute: appFocusIndexRoute,
   appHabitsIndexRoute: appHabitsIndexRoute,
   appInboxIndexRoute: appInboxIndexRoute,
   appPlanIndexRoute: appPlanIndexRoute,

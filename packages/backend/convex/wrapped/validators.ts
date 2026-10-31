@@ -1,4 +1,5 @@
 import { v } from 'convex/values'
+import { focusStatsValidator } from '../pomodoro/validators'
 import type { Infer } from 'convex/values'
 
 export const periodValidator = v.union(
@@ -141,6 +142,8 @@ export const statsValidator = v.object({
     rest: v.number(),
     restDone: v.number(),
   }),
+  /** Pomodoro focus time. Absent on older wraps. */
+  focus: v.optional(focusStatsValidator),
   notes: v.object({
     /** Brainstorm ideas that became todos, and how many are done. */
     sent: v.number(),

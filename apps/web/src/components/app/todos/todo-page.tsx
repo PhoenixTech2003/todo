@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
-import { FolderInput, Inbox, Pencil, Repeat, Trash2 } from 'lucide-react'
+import { FolderInput, Inbox, Pencil, Repeat, Timer, Trash2 } from 'lucide-react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
 import { toast } from 'sonner'
 import { DeleteDialog } from '../delete-dialog'
 import { BackButton } from '../back-button'
+import { useStartFocus } from '../focus/start-focus'
+import { FocusTime } from '../focus/focus-time'
 import { StateHandler } from '../state-handler'
 import { CreateSubtaskDialog } from './add-subtask-dialog'
 import { EntrySlip } from './entry-slip'
@@ -67,6 +69,7 @@ export function TodoPage({ todoId }: { todoId: string }) {
 }
 
 function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
+  const startFocus = useStartFocus()
   const router = useRouter()
   const [editOpen, setEditOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
@@ -109,6 +112,14 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
         </div>
         <div className="flex items-center gap-2">
           <Button
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            onClick={() => startFocus({ id: todo._id, title: todo.title })}
+          >
+            <Timer className="size-3.5" />
+            Focus
+          </Button>
+          <Button
             variant="outline"
             size="sm"
             className="h-8 gap-1.5 text-xs"
@@ -137,6 +148,8 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
           </Button>
         </div>
       </header>
+
+      <FocusTime todo={todo} />
 
       {/* The entry itself, printed large: margin, check, title, gutter. */}
       <div

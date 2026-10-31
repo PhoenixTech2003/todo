@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Shuffle,
+  Timer,
   X,
 } from 'lucide-react-native'
 import {
@@ -34,6 +35,7 @@ import { Checkbox } from '@/components/ui'
 import { nextStatus } from '@/components/todos/todo-row'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { showToast } from '@/state/ui'
+import { useStartFocus } from '@/components/focus/use-focus'
 
 export const BLOCKS: Array<{
   slot: Slot
@@ -410,6 +412,7 @@ function EntryCard({
   const todo = useLocalQuery('getTodo', { todoId: item.todoId ?? '' })
   const toggleTodo = useLocalMutation('toggleTodoStatus')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
+  const startFocus = useStartFocus()
   const theme = useTheme()
   const tickable =
     !!day && item.done !== undefined && (!!item.habitId || !!todo)
@@ -491,6 +494,16 @@ function EntryCard({
           </Text>
           <Meta item={item} />
         </View>
+        {day && todo && !item.done && (
+          <Pressable
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`Focus on ${todo.title}`}
+            onPress={() => startFocus({ id: todo._id, title: todo.title })}
+          >
+            <Timer size={18} color={theme.mutedForeground} />
+          </Pressable>
+        )}
       </View>
       {day && todo ? (
         <PlanSubtasks todoId={todo._id} ink={ink} />

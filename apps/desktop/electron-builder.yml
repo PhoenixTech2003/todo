@@ -1,0 +1,22 @@
+appId: com.chiyembekezo.todo
+productName: Todo
+directories:
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: resources
+    to: resources
+linux:
+  target: [AppImage]
+  # The package name (@todo/desktop) isn't a valid file name.
+  executableName: todo
+  category: Office
+  icon: resources/icon.png
+mac:
+  target: dmg
+  icon: resources/icon.png
+win:
+  target: nsis
+  icon: resources/icon.png

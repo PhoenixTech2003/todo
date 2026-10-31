@@ -61,6 +61,10 @@ function useNotifications() {
 
   useEffect(() => {
     const handle = (response: Notifications.NotificationResponse) => {
+      if (response.notification.request.content.data?.pomodoro) {
+        router.push('/focus')
+        return
+      }
       const wrapId = wrapIdOf(response.notification)
       if (wrapId) {
         router.push({ pathname: '/wrapped/[id]', params: { id: wrapId } })

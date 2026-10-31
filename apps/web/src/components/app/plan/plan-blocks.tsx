@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Shuffle,
+  Timer,
   X,
 } from 'lucide-react'
 import {
@@ -29,6 +30,7 @@ import type { Slot } from '@todo/backend/convex/planner/rank'
 import type { Slots } from '@todo/backend/convex/planner/edit'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Todo } from '@/types/global'
+import { useStartFocus } from '@/components/app/focus/start-focus'
 import { EntrySlip } from '@/components/app/todos/entry-slip'
 import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
 import { PRIORITY_SPINE } from '@/components/app/todos/entry-fields'
@@ -423,6 +425,7 @@ function EntryCard({
   const todo = useLocalQuery('getTodo', { todoId: item.todoId ?? '' })
   const toggleTodo = useLocalMutation('toggleTodoStatus')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
+  const startFocus = useStartFocus()
   const tick = () => {
     if (!day || item.done === undefined) return
     if (item.habitId)
@@ -487,6 +490,18 @@ function EntryCard({
           </p>
           <Meta item={item} />
         </div>
+        {day && todo && !item.done && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground hover:text-primary"
+            aria-label={`Focus on ${todo.title}`}
+            title="Start a pomodoro"
+            onClick={() => startFocus({ id: todo._id, title: todo.title })}
+          >
+            <Timer className="size-4" />
+          </Button>
+        )}
         {edit && <ItemMenu edit={edit} />}
       </div>
       {day && todo ? (

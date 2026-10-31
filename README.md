@@ -6,6 +6,7 @@ One repo for the todo apps and the Convex backend they share.
 | --- | --- |
 | `apps/web` | TanStack Start web app, deployed to Vercel |
 | `apps/mobile` | Expo app, built and updated with EAS |
+| `apps/desktop` | Electron app that runs the web app's pages; see [its README](apps/desktop/README.md) |
 | `packages/backend` | The Convex backend (`@todo/backend`) both apps import |
 
 ## Develop

@@ -2,6 +2,7 @@ import { betterAuth } from 'better-auth/minimal'
 import { createClient } from '@convex-dev/better-auth'
 import { convex } from '@convex-dev/better-auth/plugins'
 import { expo } from '@better-auth/expo'
+import { bearer, oneTimeToken } from 'better-auth/plugins'
 import authConfig from './auth.config'
 import { components } from './_generated/api'
 import { query } from './_generated/server'
@@ -29,6 +30,10 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 
     plugins: [
       expo(),
+      // The desktop app signs in by having the web app hand it a one-time
+      // token, then keeps the session as a bearer token.
+      oneTimeToken({ expiresIn: 3 }),
+      bearer(),
       // The Convex plugin is required for Convex compatibility
       convex({ authConfig }),
     ],

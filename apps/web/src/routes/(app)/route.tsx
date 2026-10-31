@@ -27,6 +27,8 @@ import {
 import { ThemeSwitcher } from '@/components/ui/theme-switcher'
 import { SyncIndicator } from '@/components/app/sync-indicator'
 import { getLocalUserId, setLocalUserId } from '@/state/session'
+import { FocusBridge, HeaderTimer } from '@/components/app/focus/focus-bridge'
+import { StartFocusProvider } from '@/components/app/focus/start-focus'
 
 export const Route = createFileRoute('/(app)')({
   beforeLoad: async ({ context, location }) => {
@@ -92,6 +94,7 @@ export function DashboardLayout() {
 
   return (
     <SidebarProvider>
+      <FocusBridge />
       <AppSidebar />
       <main className="flex min-w-0 flex-1 flex-col h-screen max-h-screen overflow-hidden">
         {/* The workspace is a sheet of paper resting on the sidebar surface. */}
@@ -112,6 +115,7 @@ export function DashboardLayout() {
                 </p>
               )}
             </div>
+            <HeaderTimer />
             <SyncIndicator />
             <ThemeSwitcher />
             <Tooltip>
@@ -135,7 +139,9 @@ export function DashboardLayout() {
             data-scroll-restoration-id="app-content"
             className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 sm:p-6 pb-20 sm:pb-6"
           >
-            <Outlet />
+            <StartFocusProvider>
+              <Outlet />
+            </StartFocusProvider>
           </div>
         </SidebarInset>
       </main>

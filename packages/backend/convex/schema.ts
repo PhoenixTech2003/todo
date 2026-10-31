@@ -14,6 +14,7 @@ import { moneyItemValidator, moneyLogValidator } from './money/validators'
 import { releaseFields } from './releases/validators'
 import { habitGoalValidator } from './sync/validators'
 import { habitCategoryValidator, wrapFields } from './wrapped/validators'
+import { settingsFields, timerFields } from './pomodoro/validators'
 
 const syncFields = {
   clientId: v.optional(v.string()),
@@ -324,6 +325,47 @@ export default defineSchema({
     /** Habit IDs, in order. */
     rest: v.array(v.string()),
   }).index('by_createdBy_and_date', ['createdBy', 'date']),
+  /** A person's one pomodoro timer, shared by all their devices. */
+  pomodoros: defineTable({
+    createdBy: v.string(),
+    ...timerFields,
+    /** The pending run that ends the current phase. */
+    job: v.optional(v.id('_scheduled_functions')),
+  }).index('by_createdBy', ['createdBy']),
+  pomodoroSettings: defineTable({
+    createdBy: v.string(),
+    ...settingsFields,
+  }).index('by_createdBy', ['createdBy']),
+  /** One worked focus block, kept as it stood so later edits don't rewrite it. */
+  pomodoroSessions: defineTable({
+    createdBy: v.string(),
+    /** A todo's local ID, which exists before the todo has synced. */
+    taskId: v.optional(v.string()),
+    taskTitle: v.optional(v.string()),
+    listId: v.optional(v.id('lists')),
+    seriesId: v.optional(v.string()),
+    /** The day whose first 3 hours this counted towards, and that day's goal. */
+    planDate: v.optional(v.string()),
+    planTarget: v.optional(v.number()),
+    startedAt: v.number(),
+    /** The local day it started on, in `timeZone`. */
+    date: v.string(),
+    timeZone: v.string(),
+    /** Time actually worked, without pauses. */
+    focusedMs: v.number(),
+    outcome: v.union(v.literal('completed'), v.literal('stoppedEarly')),
+  })
+    .index('by_createdBy_and_date', ['createdBy', 'date'])
+    .index('by_createdBy_and_taskId', ['createdBy', 'taskId'])
+    .index('by_createdBy_and_seriesId', ['createdBy', 'seriesId'])
+    .index('by_createdBy_and_planDate', ['createdBy', 'planDate']),
+  /** The latest reminders, for the desktop app, which has no push service. */
+  desktopAlerts: defineTable({
+    createdBy: v.string(),
+    title: v.string(),
+    body: v.string(),
+    data: v.record(v.string(), v.string()),
+  }).index('by_createdBy', ['createdBy']),
   /** A finished week or month, summed up for the Wrapped story. */
   wraps: defineTable(wrapFields).index('by_createdBy_and_period_and_start', [
     'createdBy',

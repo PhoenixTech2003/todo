@@ -1,4 +1,5 @@
 import { format, parseISO } from 'date-fns'
+import { hoursAndMinutes } from '../pomodoro/timer'
 import type { HabitCategory, Period, WrapStats } from './validators'
 
 /**
@@ -140,7 +141,7 @@ function versus(now: number, before: number, period: Period) {
 }
 
 /** One line for the push and the list: the period's biggest numbers. */
-export function teaser({ tasks, habits, breaking }: WrapStats) {
+export function teaser({ tasks, habits, breaking, focus }: WrapStats) {
   const parts = []
   if (tasks.completed) parts.push(`finished ${plural(tasks.completed, 'task')}`)
   if (habits.checkIns)
@@ -149,15 +150,23 @@ export function teaser({ tasks, habits, breaking }: WrapStats) {
     parts.push(`kept a ${habits.bestStreak.count}-day streak`)
   if (breaking?.cleanDays)
     parts.push(`stayed clean for ${plural(breaking.cleanDays, 'day')}`)
+  if (focus && focus.minutes >= 30)
+    parts.push(`focused for ${hoursAndMinutes(focus.minutes)}`)
   if (!parts.length) return 'Tap to see how it went.'
   const last = parts.pop()
   return `You ${parts.length ? `${parts.join(', ')} and ${last}` : last}. Tap to unwrap it.`
 }
 
-export function persona({ tasks, habits, plans }: WrapStats) {
+export function persona({ tasks, habits, plans, focus }: WrapStats) {
   const peak = tasks.completed >= 3 ? peakOf(tasks.byHour) : undefined
   const kept = habits.perHabit.reduce((sum, h) => sum + h.done, 0)
   const possible = habits.perHabit.reduce((sum, h) => sum + h.possible, 0)
+  if (focus && focus.pomos >= 10 && focus.pomos / (focus.pomos + focus.stopped) >= 0.8)
+    return {
+      badge: '🍅',
+      title: 'The Deep Worker',
+      line: 'You sat down, started the timer and stayed until it rang.',
+    }
   if (plans.planned >= 3 && plans.doneOnDay / plans.planned >= 0.7)
     return {
       badge: '🗺️',
@@ -204,7 +213,7 @@ export function persona({ tasks, habits, plans }: WrapStats) {
 }
 
 export function storyCards(wrap: WrapLike, live = false): Array<Card> {
-  const { tasks, habits, breaking, plans, notes } = wrap.stats
+  const { tasks, habits, breaking, plans, notes, focus } = wrap.stats
   const { period } = wrap
   const noun = nounOf(wrap)
   const during = duringOf(wrap)
@@ -641,6 +650,90 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       line: `${plans.restDone} of ${plural(plans.rest, 'habit')} from your plans' last three hours.`,
     })
 
+  // ── Focus ──
+  if (focus && focus.minutes >= 1) {
+    const change = Math.round(focus.minutes - focus.minutesPrev)
+    add({
+      id: 'focus-time',
+      kind: 'stat',
+      tone: 'ember',
+      kicker: 'Focus',
+      value: hoursAndMinutes(focus.minutes),
+      label: 'of real focus',
+      line: [
+        `${plural(focus.pomos, 'pomodoro')} seen through`,
+        focus.minutesPrev
+          ? change >= 0
+            ? `${hoursAndMinutes(change)} more than last ${period}`
+            : `${hoursAndMinutes(-change)} less than last ${period}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(', ')
+        .concat('.'),
+    })
+    if (focus.tasks.length) {
+      const lead = focus.tasks[0]
+      add({
+        id: 'focus-tasks',
+        kind: 'rank',
+        tone: 'ink',
+        kicker: 'Where your focus went',
+        title: `${pct(lead.minutes, focus.minutes)}% went to “${lead.title}”`,
+        line: focus.unassignedMinutes
+          ? `${hoursAndMinutes(focus.unassignedMinutes)} had no task attached.`
+          : undefined,
+        rows: focus.tasks.slice(0, 5).map((task) => ({
+          title: task.title,
+          detail: `${hoursAndMinutes(task.minutes)}, ${plural(task.pomos, 'pomodoro')}`,
+          ratio: task.minutes / lead.minutes,
+        })),
+      })
+    }
+    if (focus.minutes >= 60) {
+      const peak = peakOf(focus.byHour)
+      add({
+        id: 'focus-hour',
+        kind: 'bars',
+        tone: 'plum',
+        kicker: 'Your golden hour',
+        title: `You focus best around ${hourLabel(peak)}`,
+        line: `${hoursAndMinutes(focus.byHour[peak])} started in that hour.`,
+        bars: focus.byHour.map((value, i) => ({
+          label: i % 6 === 0 ? hourLabel(i) : '',
+          value,
+        })),
+        peak,
+      })
+    }
+    if (focus.pomos + focus.stopped >= 3)
+      add({
+        id: 'focus-kept',
+        kind: 'split',
+        tone: 'moss',
+        kicker: 'Staying with it',
+        title: `You saw out ${pct(focus.pomos, focus.pomos + focus.stopped)}% of your blocks`,
+        line:
+          focus.streak > 1
+            ? `And focused ${plural(focus.streak, 'day')} in a row.`
+            : undefined,
+        parts: [
+          { label: 'Finished', value: focus.pomos },
+          { label: 'Cut short', value: focus.stopped },
+        ].filter((p) => p.value),
+      })
+    if (focus.deepDays)
+      add({
+        id: 'focus-deep',
+        kind: 'stat',
+        tone: 'gold',
+        kicker: 'First 3 hours',
+        value: `${focus.deepHit} of ${focus.deepDays}`,
+        label: 'tracked mornings reached the goal',
+        line: 'The hours you gave to the one task that mattered most.',
+      })
+  }
+
   // ── Notes ──
   if (notes.sent)
     add({
@@ -673,6 +766,8 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
     })
   if (breaking?.perHabit.length)
     rows.push({ label: 'Clean days', value: String(breaking.cleanDays) })
+  if (focus && focus.minutes >= 1)
+    rows.push({ label: 'Focus', value: hoursAndMinutes(focus.minutes) })
   if (tasks.completed >= 2)
     rows.push({ label: 'Power day', value: WEEKDAYS[peakOf(tasks.byWeekday)] })
   if (plans.accepted)

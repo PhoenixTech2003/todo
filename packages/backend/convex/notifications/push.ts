@@ -8,7 +8,8 @@ import { internal } from '../_generated/api'
 
 /**
  * Pushes go through the Expo push service to the mobile app only; the web
- * client never registers an Expo token, so it never receives them.
+ * client never registers an Expo token, so it never receives them. The desktop
+ * app has no push service, so it watches `desktopAlerts` instead.
  *
  * The channel, sound and categories must match src/notifications in the app.
  */
@@ -39,6 +40,27 @@ export const forgetTokens = internalMutation({
   },
 })
 
+const KEPT_DESKTOP_ALERTS = 20
+
+export const recordDesktopAlert = internalMutation({
+  args: {
+    owner: v.string(),
+    title: v.string(),
+    body: v.string(),
+    data: v.record(v.string(), v.string()),
+  },
+  handler: async (ctx, { owner, ...alert }) => {
+    await ctx.db.insert('desktopAlerts', { createdBy: owner, ...alert })
+    const stale = await ctx.db
+      .query('desktopAlerts')
+      .withIndex('by_createdBy', (q) => q.eq('createdBy', owner))
+      .order('desc')
+      .collect()
+    for (const row of stale.slice(KEPT_DESKTOP_ALERTS))
+      await ctx.db.delete(row._id)
+  },
+})
+
 type Ticket = { status: 'ok' | 'error'; details?: { error?: string } }
 
 export const send = internalAction({
@@ -55,11 +77,21 @@ export const send = internalAction({
       v.literal('slip'),
       v.literal('plan'),
       v.literal('wrap'),
+      /** A pomodoro phase ended: no action, nothing to complete. */
+      v.literal('pomodoro'),
     ),
     /** Local IDs the app acts on: `todoId`, `subTaskId`, `habitId` or `wrapId`. */
     data: v.record(v.string(), v.string()),
   },
   handler: async (ctx, args) => {
+    // The apps with a running timer chime for it themselves, on the second.
+    if (args.categoryId !== 'pomodoro')
+      await ctx.runMutation(internal.notifications.push.recordDesktopAlert, {
+        owner: args.owner,
+        title: args.title,
+        body: args.body,
+        data: args.data,
+      })
     const tokens = await ctx.runQuery(internal.notifications.push.tokensFor, {
       owner: args.owner,
     })

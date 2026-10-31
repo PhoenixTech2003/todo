@@ -23,6 +23,7 @@ import { IconButton, Screen } from '@/components/ui'
 import { useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
 import { usePlan } from '@/components/plan/use-plan'
+import { FocusLink } from '@/components/focus/focus-link'
 import { Skeleton } from '@/components/paging'
 import { useTheme } from '@/lib/theme'
 import { useQuery } from 'convex/react'
@@ -120,6 +121,7 @@ export default function Today() {
         </View>
       </View>
       <PlanLink />
+      <FocusLink />
       <WrappedLink now={now.getTime()} />
       <NoteTasksSection
         notes={notes}

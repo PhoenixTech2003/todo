@@ -61,6 +61,15 @@ export async function statsFor(
     )
     // A year's worth of days.
     .take(366)
+  const sessions = await ctx.db
+    .query('pomodoroSessions')
+    .withIndex('by_createdBy_and_date', (q) =>
+      q
+        .eq('createdBy', owner)
+        .gte('date', previous.start)
+        .lte('date', range.end),
+    )
+    .take(MAX_ROWS)
   const noteEntries = await ctx.db
     .query('noteEntries')
     .withIndex('by_createdBy_and_entryId', (q) => q.eq('createdBy', owner))
@@ -91,6 +100,7 @@ export async function statsFor(
     plans,
     noteEntries,
     noteTitles,
+    sessions,
   })
 }
 

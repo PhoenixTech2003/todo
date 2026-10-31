@@ -7,6 +7,7 @@ import {
   FolderInput,
   Pencil,
   Plus,
+  Timer,
   Trash2,
 } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
@@ -36,6 +37,10 @@ import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import { descriptionExcerpts$ } from '@/state/description'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { useStartFocus } from '@/components/focus/use-focus'
+import { useQuery } from 'convex/react'
+import { api } from '@todo/backend/convex/_generated/api'
+import { hoursAndMinutes } from '@todo/backend/convex/pomodoro/timer'
 import { showDialog, showToast } from '@/state/ui'
 import type { SubTask } from '@/types/global'
 
@@ -65,6 +70,12 @@ export default function TodoDetail() {
   const deleteTodo = useLocalMutation('deleteTodo')
   const draft$ = useObservable('')
   const draft = useValue(draft$)
+  const startFocus = useStartFocus()
+  const seriesId = todo?.seriesId ?? (todo?.recurrence ? id : undefined)
+  const focusTime = useQuery(api.pomodoro.queries.forTask, {
+    taskId: id,
+    seriesId,
+  })
 
   if (!todo)
     return (
@@ -114,6 +125,17 @@ export default function TodoDetail() {
           {due.short}
         </Text>
       </View>
+      <Button
+        label={
+          focusTime?.seriesMinutes
+            ? `Focus · ${hoursAndMinutes(focusTime.minutes)} so far${seriesId ? `, ${hoursAndMinutes(focusTime.seriesMinutes)} in the series` : ''}`
+            : 'Focus on this'
+        }
+        icon={Timer}
+        variant="outline"
+        size="sm"
+        onPress={() => startFocus({ id: todo._id, title: todo.title })}
+      />
       <DescriptionCard todoId={todo._id} legacy={todo.description} />
 
       <View className="rounded-[24px] border border-hairline bg-card px-5">
