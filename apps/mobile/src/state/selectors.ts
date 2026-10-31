@@ -163,6 +163,9 @@ export const selectors = {
         counts[t.listId] = (counts[t.listId] ?? 0) + 1
     return counts
   },
+  /** Every task not yet done, for the timer's task picker. */
+  GetOpenTodos: (r: Replica, a: Search) =>
+    todos(r, a).filter((t) => t.status !== 'completed'),
   GetListDetails: (r: Replica, a: { listId: string }) =>
     r[a.listId] && isLive(r, r[a.listId]!) ? doc<'lists'>(r[a.listId]!) : null,
   GetPendingTodos: (r: Replica, a: Search & { listId: string }) =>

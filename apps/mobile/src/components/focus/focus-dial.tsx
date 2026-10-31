@@ -30,11 +30,13 @@ export function FocusDial({
   phase,
   durationMs,
   remainingMs,
+  size = SIZE,
   children,
 }: {
   phase: Phase
   durationMs: number
   remainingMs: number
+  size?: number
   children: ReactNode
 }) {
   const theme = useTheme()
@@ -54,9 +56,14 @@ export function FocusDial({
   return (
     <View
       className="items-center justify-center self-center"
-      style={{ width: SIZE, height: SIZE }}
+      style={{ width: size, height: size }}
     >
-      <Svg width={SIZE} height={SIZE} style={{ position: 'absolute' }}>
+      <Svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        style={{ position: 'absolute' }}
+      >
         {Array.from({ length: TICKS }, (_, i) => {
           const angle = (i / TICKS) * 2 * Math.PI - Math.PI / 2
           const major = i % 5 === 0

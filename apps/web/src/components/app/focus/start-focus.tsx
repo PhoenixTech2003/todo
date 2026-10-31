@@ -14,31 +14,46 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 
-const Context = createContext<(task?: TimerTask) => void>(() => {})
+type Choose = (task: TimerTask, then: (planDate?: string) => void) => void
 
-/** Starts a pomodoro, asking first about a task from today's first 3 hours. */
-export const useStartFocus = () => useContext(Context)
+const Context = createContext<{
+  startFocus: (task?: TimerTask) => void
+  chooseTask: Choose
+}>({ startFocus: () => {}, chooseTask: () => {} })
+
+/** Starts a pomodoro on a task and opens the timer. */
+export const useStartFocus = () => useContext(Context).startFocus
+/** Calls back once a task is chosen, asking first about the first 3 hours. */
+export const useChooseTask = () => useContext(Context).chooseTask
 
 export function StartFocusProvider({ children }: { children: ReactNode }) {
   const { start, deep, today } = useFocus()
   const navigate = useNavigate()
-  const [asking, setAsking] = useState<TimerTask>()
-  const begin = useCallback(
-    (task?: TimerTask, planDate?: string) => {
-      void start({ task, planDate })
-      void navigate({ to: '/focus' })
+  const [asking, setAsking] = useState<{
+    task: TimerTask
+    then: (planDate?: string) => void
+  }>()
+  const chooseTask = useCallback<Choose>(
+    (task, then) => {
+      // Only the day's first-3-hours task asks anything.
+      if (deep?.taskId === task.id) setAsking({ task, then })
+      else then()
     },
-    [start, navigate],
+    [deep?.taskId],
   )
   const startFocus = useCallback(
     (task?: TimerTask) => {
-      if (task && deep?.taskId === task.id) setAsking(task)
-      else begin(task)
+      const begin = (planDate?: string) => {
+        void start({ task, planDate })
+        void navigate({ to: '/focus' })
+      }
+      if (task) chooseTask(task, begin)
+      else begin()
     },
-    [begin, deep?.taskId],
+    [start, navigate, chooseTask],
   )
   return (
-    <Context.Provider value={startFocus}>
+    <Context.Provider value={{ startFocus, chooseTask }}>
       {children}
       <AlertDialog
         open={!!asking}
@@ -46,20 +61,22 @@ export function StartFocusProvider({ children }: { children: ReactNode }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Track this against your first 3 hours?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Track this against your first 3 hours?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              “{asking?.title}” is today’s first-3-hours task.{' '}
+              “{asking?.task.title}” is today’s first-3-hours task.{' '}
               {deep &&
                 (deep.left
-                  ? `You've done ${deep.done} of ${deep.target} pomodoros, with ${deep.left} left on your settings.`
+                  ? `You've done ${deep.done} of ${deep.target} pomodoros, with ${deep.left} left.`
                   : `You've already reached all ${deep.target} pomodoros.`)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => begin(asking)}>
+            <AlertDialogCancel onClick={() => asking?.then()}>
               Just this task
             </AlertDialogCancel>
-            <AlertDialogAction onClick={() => begin(asking, today)}>
+            <AlertDialogAction onClick={() => asking?.then(today)}>
               Track it
             </AlertDialogAction>
           </AlertDialogFooter>

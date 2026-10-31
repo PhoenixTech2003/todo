@@ -100,6 +100,9 @@ export const selectors = {
       })),
   getTodo: (r: Replica, a: { todoId: string }) =>
     todos(r).find((t) => t._id === a.todoId) ?? null,
+  /** Every task not yet done, for the timer's task picker. */
+  GetOpenTodos: (r: Replica, a: Search) =>
+    todos(r, a).filter((t) => t.status !== 'completed'),
   GetListDetails: (r: Replica, a: { listId: string }) =>
     r[a.listId] && isLive(r, r[a.listId]!) ? doc<'lists'>(r[a.listId]!) : null,
   GetPendingTodos: (r: Replica, a: Search & { listId: string }) =>

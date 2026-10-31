@@ -1,51 +1,54 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   BarChart3,
-  ChevronsUpDown,
+  Check,
+  ChevronRight,
+  Crosshair,
   Pause,
   Play,
+  Plus,
   Settings2,
   SkipForward,
   Square,
-  X,
 } from 'lucide-react'
 import { useMutation } from 'convex/react'
 import { api } from '@todo/backend/convex/_generated/api'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
 import { FocusDial, PomoBeads } from './focus-dial'
 import { FocusSettings } from './focus-settings'
-import { useStartFocus } from './start-focus'
+import { useChooseTask } from './start-focus'
 import { useFocus } from './use-focus'
+import type { TimerTask } from '@todo/backend/convex/pomodoro/timer'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import {
-  Command,
+  CommandDialog,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { EntrySlip } from '@/components/app/todos/entry-slip'
+import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
 import { useLocalQuery } from '@/state/hooks'
 
-/** The timer: a task, a dial, and how the day's first 3 hours are going. */
+type Chosen = TimerTask & { planDate?: string }
+
+/** The clock, fixed in place, with what you're focusing on beneath it. */
 export function FocusPage() {
   const focus = useFocus()
-  const { timer, settings, deep, remainingMs, today } = focus
-  const startFocus = useStartFocus()
+  const { timer, settings, deep, remainingMs } = focus
+  const chooseTask = useChooseTask()
   const assign = useMutation(api.pomodoro.mutations.assign)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [chosen, setChosen] = useState<{ id: string; title: string }>()
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [chosen, setChosen] = useState<Chosen>()
 
   if (!timer || !settings)
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 p-6">
+      <div className="flex flex-1 items-center justify-center">
         <Skeleton className="size-72 rounded-full" />
       </div>
     )
@@ -53,146 +56,158 @@ export function FocusPage() {
   const idle = timer.status === 'idle'
   const running = timer.status === 'running'
   const task = idle ? chosen : timer.task
-  const tracking = !!timer.planDate && timer.planDate === deep?.date
-  const pick = (next?: { id: string; title: string }) => {
-    if (idle) setChosen(next)
+  const isDeep = !!task && task.id === deep?.taskId
+  const apply = (next?: TimerTask, planDate?: string) => {
+    if (idle) setChosen(next && { ...next, planDate })
     // A running block goes wholly to the task it ends on.
-    else void assign({ task: next, planDate: undefined })
+    else void assign({ task: next, planDate })
   }
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-8 p-2 sm:p-6">
-      <header className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-muted-foreground">Focus</h2>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" className="gap-1.5" asChild>
-            <Link to="/focus/stats">
-              <BarChart3 className="size-4" /> Statistics
-            </Link>
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Pomodoro settings"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Settings2 className="size-4" />
-          </Button>
-        </div>
+    <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col">
+      <header className="flex shrink-0 items-center justify-end gap-1">
+        <Button variant="ghost" size="sm" className="gap-1.5" asChild>
+          <Link to="/focus/stats">
+            <BarChart3 className="size-4" /> Statistics
+          </Link>
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Pomodoro settings"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings2 className="size-4" />
+        </Button>
       </header>
 
-      <FocusDial
-        phase={timer.phase}
-        durationMs={timer.durationMs}
-        remainingMs={remainingMs}
-        running={running}
-      >
-        <span className="text-xs font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-          {PHASE_LABEL[timer.phase]}
-        </span>
-        <span
-          data-numeric
-          role="timer"
-          className="my-1 text-6xl font-bold tracking-tight tabular-nums"
-        >
-          {clock(remainingMs)}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {timer.status === 'paused'
-            ? 'Paused'
-            : timer.status === 'waiting'
-              ? 'Ready when you are'
-              : running
-                ? `Pomodoro ${Math.min(timer.cycleCount + 1, settings.longBreakEvery)} of ${settings.longBreakEvery}`
-                : 'Ready'}
-        </span>
-      </FocusDial>
-
-      <PomoBeads
-        done={timer.cycleCount}
-        total={settings.longBreakEvery}
-        active={running && timer.phase === 'focus'}
-        label={`${timer.cycleCount} of ${settings.longBreakEvery} pomodoros before a long break`}
-      />
-
-      <div className="flex items-center justify-center gap-3">
-        {idle ? (
-          <Button size="lg" className="min-w-40 gap-2" onClick={() => startFocus(task)}>
-            <Play className="size-4" /> Start focus
-          </Button>
-        ) : running ? (
-          <Button size="lg" className="min-w-40 gap-2" onClick={() => void focus.pause()}>
-            <Pause className="size-4" /> Pause
-          </Button>
-        ) : (
-          <Button size="lg" className="min-w-40 gap-2" onClick={() => void focus.resume()}>
-            <Play className="size-4" />
-            {timer.status === 'paused'
-              ? 'Resume'
-              : `Start ${PHASE_LABEL[timer.phase].toLowerCase()}`}
-          </Button>
-        )}
-        {!idle && (
-          <>
-            <Button
-              size="icon-lg"
-              variant="outline"
-              aria-label="Skip this phase"
-              title="Skip this phase"
-              onClick={() => void focus.skip()}
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-6">
+        <div className="mx-auto w-full max-w-[min(340px,48vh)]">
+          <FocusDial
+            phase={timer.phase}
+            durationMs={timer.durationMs}
+            remainingMs={remainingMs}
+            running={running}
+          >
+            <span className="text-xs font-semibold tracking-[0.2em] text-muted-foreground uppercase">
+              {timer.status === 'paused' ? 'Paused' : PHASE_LABEL[timer.phase]}
+            </span>
+            <span
+              data-numeric
+              role="timer"
+              className="my-1 text-6xl font-bold tracking-tight tabular-nums"
             >
-              <SkipForward className="size-4" />
+              {clock(remainingMs)}
+            </span>
+          </FocusDial>
+        </div>
+
+        <div className="flex items-center justify-center gap-3">
+          {idle ? (
+            <Button
+              size="lg"
+              className="min-w-40 gap-2"
+              onClick={() =>
+                void focus.start(
+                  chosen
+                    ? {
+                        task: { id: chosen.id, title: chosen.title },
+                        planDate: chosen.planDate,
+                      }
+                    : {},
+                )
+              }
+            >
+              <Play className="size-4" /> Start focus
             </Button>
+          ) : running ? (
             <Button
-              size="icon-lg"
-              variant="outline"
-              aria-label="Stop the timer"
-              title="Stop the timer"
-              onClick={() => void focus.stop()}
+              size="lg"
+              className="min-w-40 gap-2"
+              onClick={() => void focus.pause()}
             >
-              <Square className="size-4" />
+              <Pause className="size-4" /> Pause
             </Button>
-          </>
-        )}
-      </div>
-
-      <TaskPicker today={today} task={task} onPick={pick} />
-
-      {deep && (
-        <section
-          className="rounded-xl border border-hairline bg-card p-4 shadow-elev-1"
-          aria-label="First 3 hours"
-        >
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-primary">
-                First 3 hours{tracking ? ' · tracking' : ''}
-              </p>
-              <p className="truncate font-semibold">{deep.title}</p>
-            </div>
-            <p className="shrink-0 text-sm text-muted-foreground">
-              {deep.left
-                ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
-                : 'Done'}
-            </p>
-          </div>
-          <PomoBeads
-            done={deep.done}
-            total={deep.target}
-            active={tracking && running && timer.phase === 'focus'}
-            label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
-          />
-          {idle && task?.id !== deep.taskId && (
+          ) : (
             <Button
-              variant="link"
-              size="sm"
-              className="mt-2 h-auto w-full p-0"
-              onClick={() => setChosen({ id: deep.taskId, title: deep.title })}
+              size="lg"
+              className="min-w-40 gap-2"
+              onClick={() => void focus.resume()}
             >
-              Focus on this now
+              <Play className="size-4" />
+              {timer.status === 'paused'
+                ? 'Resume'
+                : `Start ${PHASE_LABEL[timer.phase].toLowerCase()}`}
             </Button>
           )}
-        </section>
-      )}
+          {!idle && (
+            <>
+              <Button
+                size="icon-lg"
+                variant="outline"
+                aria-label="Skip this phase"
+                title="Skip this phase"
+                onClick={() => void focus.skip()}
+              >
+                <SkipForward className="size-4" />
+              </Button>
+              <Button
+                size="icon-lg"
+                variant="outline"
+                aria-label="Stop the timer"
+                title="Stop the timer"
+                onClick={() => void focus.stop()}
+              >
+                <Square className="size-4" />
+              </Button>
+            </>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          aria-label={
+            task ? `Focusing on ${task.title}. Change the task` : 'Choose a task'
+          }
+          className="flex w-full flex-col gap-3 rounded-xl border border-hairline bg-card px-4 py-3 text-left shadow-elev-1 transition-colors hover:bg-muted/60"
+        >
+          <span className="flex items-center gap-3">
+            <Crosshair
+              className={`size-4 shrink-0 ${task ? 'text-primary' : 'text-muted-foreground'}`}
+            />
+            <span
+              className={`min-w-0 flex-1 truncate text-sm font-semibold ${task ? '' : 'text-muted-foreground'}`}
+            >
+              {task?.title ?? 'Choose a task'}
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </span>
+          {isDeep && (
+            <span className="flex flex-col items-center gap-2">
+              <span className="text-xs text-muted-foreground">
+                First 3 hours ·{' '}
+                {deep.left
+                  ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
+                  : 'done'}
+              </span>
+              <PomoBeads
+                done={deep.done}
+                total={deep.target}
+                active={running && timer.phase === 'focus'}
+                label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
+              />
+            </span>
+          )}
+        </button>
+      </div>
+
+      <TaskPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        current={task?.id}
+        onClear={task ? () => apply(undefined) : undefined}
+        onPick={(next) => chooseTask(next, (planDate) => apply(next, planDate))}
+      />
       <FocusSettings
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
@@ -202,71 +217,96 @@ export function FocusPage() {
   )
 }
 
-/** What the time counts towards; open tasks only, soonest first. */
+/** Every open task by list; the search and the add button stay in place. */
 function TaskPicker({
-  today,
-  task,
+  open,
+  onOpenChange,
+  current,
+  onClear,
   onPick,
 }: {
-  today: string
-  task?: { id: string; title: string }
-  onPick: (task?: { id: string; title: string }) => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  current?: string
+  onClear?: () => void
+  onPick: (task: TimerTask) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const overdue = useLocalQuery('GetAllOverdueTodos', {})
-  const upcoming = useLocalQuery('GetAllUpcomingTodos', { today })
-  const inbox = useLocalQuery('GetInboxPendingTodos', {})
-  const todos = useMemo(() => {
-    const seen = new Map(
-      [...overdue, ...upcoming, ...inbox].map((todo) => [todo._id as string, todo]),
-    )
-    return [...seen.values()]
-  }, [overdue, upcoming, inbox])
+  const todos = useLocalQuery('GetOpenTodos', {})
+  const [creating, setCreating] = useState(false)
+  const groups = new Map<string, typeof todos>()
+  for (const todo of todos) {
+    const { listTitle, workspaceTitle } = todo.location
+    const name = listTitle ? `${workspaceTitle} › ${listTitle}` : 'Inbox'
+    groups.set(name, [...(groups.get(name) ?? []), todo])
+  }
+  const sections = [...groups].sort(
+    ([a], [b]) =>
+      Number(b === 'Inbox') - Number(a === 'Inbox') || a.localeCompare(b),
+  )
   return (
-    <div className="flex items-center gap-2">
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            className="min-w-0 flex-1 justify-between gap-2 font-normal"
-          >
-            <span className="truncate">{task?.title ?? 'Choose a task (optional)'}</span>
-            <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
-          <Command>
+    <>
+      <CommandDialog open={open} onOpenChange={onOpenChange}>
+        <div className="flex items-center gap-2 pr-10">
+          <div className="min-w-0 flex-1">
             <CommandInput placeholder="Search your tasks…" />
-            <CommandList>
-              <CommandEmpty>No open task matches.</CommandEmpty>
-              <CommandGroup>
-                {todos.map((todo) => (
-                  <CommandItem
-                    key={todo._id}
-                    value={`${todo.title} ${todo._id}`}
-                    onSelect={() => {
-                      onPick({ id: todo._id, title: todo.title })
-                      setOpen(false)
-                    }}
-                  >
-                    <span className="truncate">{todo.title}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
-      {task && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Clear the task"
-          onClick={() => onPick(undefined)}
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Add a task"
+            title="Add a task"
+            onClick={() => setCreating(true)}
+          >
+            <Plus className="size-4" />
+          </Button>
+        </div>
+        <CommandList>
+          <CommandEmpty>No open task matches.</CommandEmpty>
+          {onClear && (
+            <CommandGroup>
+              <CommandItem
+                value="No task"
+                onSelect={() => {
+                  onClear()
+                  onOpenChange(false)
+                }}
+              >
+                <span className="text-muted-foreground">No task</span>
+              </CommandItem>
+            </CommandGroup>
+          )}
+          {sections.map(([name, rows]) => (
+            <CommandGroup key={name} heading={name}>
+              {rows.map((todo) => (
+                <CommandItem
+                  key={todo._id}
+                  value={`${todo.title} ${todo._id}`}
+                  onSelect={() => {
+                    onOpenChange(false)
+                    onPick({ id: todo._id, title: todo.title })
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate">{todo.title}</span>
+                  {current === todo._id && (
+                    <Check className="size-4 text-primary" />
+                  )}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </CommandDialog>
+      {creating && (
+        <EntrySlip
+          open
+          onOpenChange={setCreating}
+          label="New entry"
+          destination="Focus"
+          description="Write a todo, then choose it to focus on."
         >
-          <X className="size-4" />
-        </Button>
+          <CreateTodoForm chooseList setCreateDialogIsOpen={setCreating} />
+        </EntrySlip>
       )}
-    </div>
+    </>
   )
 }

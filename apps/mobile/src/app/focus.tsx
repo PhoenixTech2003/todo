@@ -1,27 +1,34 @@
 import { Text } from '@/components/typography'
 import { useKeepAwake } from 'expo-keep-awake'
 import { router } from 'expo-router'
-import { BarChart3, ChevronRight, Pause, Play, Settings2, SkipForward, Square } from 'lucide-react-native'
-import { Pressable, View } from 'react-native'
+import { BarChart3, ChevronRight, Crosshair, Pause, Play, Settings2, SkipForward, Square } from 'lucide-react-native'
+import { Pressable, View, useWindowDimensions } from 'react-native'
+import { useValue } from '@legendapp/state/react'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
-import { useStartFocus, useFocus } from '@/components/focus/use-focus'
+import { useFocus } from '@/components/focus/use-focus'
 import { FocusDial, PomoBeads } from '@/components/focus/focus-dial'
 import { Button, IconButton, Screen } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { focusTask$ } from '@/state/focus'
-import { useValue } from '@legendapp/state/react'
 
+/** The clock, fixed in place, with what you're focusing on beneath it. */
 export default function Focus() {
   const theme = useTheme()
-  const { timer, settings, deep, remainingMs, pause, resume, skip, stop } = useFocus()
-  const startFocus = useStartFocus()
+  const { width, height } = useWindowDimensions()
+  const { timer, settings, deep, remainingMs, start, pause, resume, skip, stop } =
+    useFocus()
   const chosen = useValue(focusTask$)
   // The timer stays in view through a long block; the alert still sounds.
   useKeepAwake()
+  const idle = timer?.status === 'idle'
+  const task = idle ? chosen : timer?.task
+  const isDeep = !!task && task.id === deep?.taskId
+  const dial = Math.min(width - 48, height * (isDeep ? 0.38 : 0.44))
   return (
     <Screen
       back
       title="Focus"
+      scroll={false}
       actions={
         <>
           <IconButton
@@ -38,47 +45,45 @@ export default function Focus() {
       }
     >
       {timer && settings ? (
-        <View className="gap-7 pb-10 pt-2">
+        <View className="flex-1 justify-center gap-6 pb-6">
           <FocusDial
             phase={timer.phase}
             durationMs={timer.durationMs}
             remainingMs={remainingMs}
+            size={dial}
           >
             <Text className="font-sans-semibold text-[11px] uppercase tracking-[3px] text-muted-foreground">
-              {PHASE_LABEL[timer.phase]}
+              {timer.status === 'paused' ? 'Paused' : PHASE_LABEL[timer.phase]}
             </Text>
             <Text
               accessibilityRole="timer"
-              className="my-1 font-sans-bold text-[58px] tracking-tight text-foreground"
-              style={{ fontVariant: ['tabular-nums'] }}
+              className="my-1 font-sans-bold tracking-tight text-foreground"
+              style={{
+                fontSize: Math.round(dial * 0.2),
+                lineHeight: Math.round(dial * 0.25),
+                fontVariant: ['tabular-nums'],
+              }}
             >
               {clock(remainingMs)}
             </Text>
-            <Text className="text-[12px] text-muted-foreground">
-              {timer.status === 'paused'
-                ? 'Paused'
-                : timer.status === 'waiting'
-                  ? 'Ready when you are'
-                  : timer.status === 'running'
-                    ? `Pomodoro ${Math.min(timer.cycleCount + 1, settings.longBreakEvery)} of ${settings.longBreakEvery}`
-                    : 'Ready'}
-            </Text>
           </FocusDial>
 
-          <PomoBeads
-            done={timer.cycleCount}
-            total={settings.longBreakEvery}
-            active={timer.status === 'running' && timer.phase === 'focus'}
-            label={`${timer.cycleCount} of ${settings.longBreakEvery} pomodoros before a long break`}
-          />
-
           <View className="flex-row items-center justify-center gap-3">
-            {timer.status === 'idle' ? (
+            {idle ? (
               <Button
                 label="Start focus"
                 icon={Play}
                 className="min-w-48"
-                onPress={() => startFocus(chosen)}
+                onPress={() =>
+                  void start(
+                    chosen
+                      ? {
+                          task: { id: chosen.id, title: chosen.title },
+                          planDate: chosen.planDate,
+                        }
+                      : {},
+                  )
+                }
               />
             ) : timer.status === 'running' ? (
               <Button
@@ -99,7 +104,7 @@ export default function Focus() {
                 onPress={() => void resume()}
               />
             )}
-            {timer.status !== 'idle' && (
+            {!idle && (
               <>
                 <IconButton
                   icon={SkipForward}
@@ -117,59 +122,45 @@ export default function Focus() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Choose what this counts towards"
+            accessibilityLabel={
+              task ? `Focusing on ${task.title}. Change the task` : 'Choose a task'
+            }
             onPress={() => router.push('/focus-task')}
-            className="min-h-14 flex-row items-center gap-3 rounded-[18px] border border-hairline bg-card px-4 active:bg-muted"
+            className="min-h-14 justify-center gap-3 rounded-[18px] border border-hairline bg-card px-4 py-3 active:bg-muted"
           >
-            <View className="min-w-0 flex-1">
-              <Text className="text-[11px] text-muted-foreground">Task</Text>
+            <View className="flex-row items-center gap-3">
+              <Crosshair
+                size={16}
+                color={task ? theme.primary : theme.mutedForeground}
+              />
               <Text
                 numberOfLines={1}
-                className="font-sans-semibold text-[15px] text-foreground"
+                className="min-w-0 flex-1 font-sans-semibold text-[15px]"
+                style={{
+                  color: task ? theme.foreground : theme.mutedForeground,
+                }}
               >
-                {(timer.status === 'idle' ? chosen : timer.task)?.title ??
-                  'None chosen'}
+                {task?.title ?? 'Choose a task'}
               </Text>
+              <ChevronRight size={16} color={theme.mutedForeground} />
             </View>
-            <ChevronRight size={16} color={theme.mutedForeground} />
-          </Pressable>
-
-          {deep && (
-            <View className="gap-3 rounded-[24px] border border-hairline bg-card p-5">
-              <View className="flex-row items-baseline justify-between gap-3">
-                <View className="min-w-0 flex-1">
-                  <Text
-                    className="font-sans-semibold text-[12px]"
-                    style={{ color: theme.primary }}
-                  >
-                    First 3 hours
-                    {timer.planDate === deep.date ? ' · tracking' : ''}
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    className="font-sans-semibold text-[15px] text-foreground"
-                  >
-                    {deep.title}
-                  </Text>
-                </View>
-                <Text className="text-[13px] text-muted-foreground">
+            {isDeep && deep && (
+              <View className="gap-2">
+                <Text className="text-center text-[12px] text-muted-foreground">
+                  First 3 hours ·{' '}
                   {deep.left
                     ? `${deep.left} ${deep.left === 1 ? 'pomo' : 'pomos'} left`
-                    : 'Done'}
+                    : 'done'}
                 </Text>
+                <PomoBeads
+                  done={deep.done}
+                  total={deep.target}
+                  active={timer.status === 'running' && timer.phase === 'focus'}
+                  label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
+                />
               </View>
-              <PomoBeads
-                done={deep.done}
-                total={deep.target}
-                active={
-                  timer.planDate === deep.date &&
-                  timer.status === 'running' &&
-                  timer.phase === 'focus'
-                }
-                label={`${deep.done} of ${deep.target} pomodoros for your first 3 hours`}
-              />
-            </View>
-          )}
+            )}
+          </Pressable>
         </View>
       ) : null}
     </Screen>
