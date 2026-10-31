@@ -24,6 +24,8 @@ import { useTheme } from '@/lib/theme'
 import { focusTask$ } from '@/state/focus'
 
 const GAP = 24
+/** Small windows scroll nothing, but the clock stays readable. */
+const MIN_DIAL = 140
 /** The room under the dial for the buttons and task, without and with tomatoes. */
 const BELOW = 170
 const DEEP_BELOW = 250
@@ -54,7 +56,7 @@ export default function Focus() {
   const wide = body.width > body.height
   const below = isDeep ? DEEP_BELOW : BELOW
   const dial = Math.max(
-    0,
+    MIN_DIAL,
     wide
       ? Math.min(body.height, body.width / 2 - GAP)
       : Math.min(body.width, body.height - below),
@@ -102,7 +104,7 @@ export default function Focus() {
           setBody({ width: layout.width, height: layout.height - 16 })
         }
       >
-        {timer && settings ? (
+        {timer && settings && body.height > 0 ? (
           <View
             className="flex-1 items-center justify-center"
             style={{ flexDirection: wide ? 'row' : 'column', gap: GAP }}
@@ -236,6 +238,28 @@ export default function Focus() {
           </View>
         ) : null}
       </View>
+    </View>
+  )
+}
+
+/** Says what went wrong instead of taking the whole app down. */
+export function ErrorBoundary({
+  error,
+  retry,
+}: {
+  error: Error
+  retry: () => Promise<void>
+}) {
+  return (
+    <View className="flex-1 items-center justify-center gap-4 bg-background p-8">
+      <Text className="text-center font-sans-semibold text-[17px] text-foreground">
+        The timer couldn’t open
+      </Text>
+      <Text className="text-center text-[13px] text-muted-foreground">
+        {error.message}
+      </Text>
+      <Button label="Try again" onPress={() => void retry()} />
+      <Button label="Go back" variant="ghost" onPress={() => router.back()} />
     </View>
   )
 }
