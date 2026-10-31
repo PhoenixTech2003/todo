@@ -16,6 +16,7 @@ import {
   pause,
   resume,
   start,
+  syncedOffset,
 } from './timer'
 import type { QueryCtx } from '../_generated/server'
 import type { Doc } from '../_generated/dataModel'
@@ -76,6 +77,16 @@ describe('the timer', () => {
     expect(
       firstHoursPomos({ ...s, focusMinutes: 180, shortBreakMinutes: 1 }),
     ).toBe(1)
+  })
+  it('ignores a clock reply that waited out a dropped connection', () => {
+    // Sent, then held for 10 minutes while the connection was down.
+    const held = syncedOffset(null, T0, T0 + 10 * MINUTE, T0 + 10 * MINUTE)
+    expect(held).toEqual({ offset: null, trusted: false })
+    expect(syncedOffset(null, T0, T0 + 200, T0 + 3100).offset).toBe(3000)
+  })
+  it('keeps the clock steady but follows a real change', () => {
+    expect(syncedOffset(3000, T0, T0 + 200, T0 + 3150).offset).toBe(3000)
+    expect(syncedOffset(3000, T0, T0 + 200, T0 + 9100).offset).toBe(9000)
   })
   it('formats time', () => {
     expect(clock(25 * MINUTE)).toBe('25:00')
@@ -223,6 +234,30 @@ describe('across devices', () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers)
   })
 
+  it('keeps a late command from taking time off another device’s run', async () => {
+    const { user } = setup()
+    await user.mutation(api.pomodoro.mutations.start, { at: T0 })
+    vi.setSystemTime(T0 + 20 * MINUTE)
+    await user.mutation(api.pomodoro.mutations.pause, { at: T0 + 20 * MINUTE })
+    vi.setSystemTime(T0 + 30 * MINUTE)
+    // Made at T0 + 5 on a phone that has only now got through.
+    await user.mutation(api.pomodoro.mutations.resume, { at: T0 + 5 * MINUTE })
+    const data = await user.query(api.pomodoro.queries.current, { today: TODAY })
+    expect(data?.timer.endsAt).toBe(T0 + 35 * MINUTE)
+  })
+  it('still dates a device’s own queued commands in order', async () => {
+    const { user } = setup()
+    await user.mutation(api.pomodoro.mutations.start, { at: T0 - 5 * MINUTE })
+    await user.mutation(api.pomodoro.mutations.pause, { at: T0 - 4 * MINUTE })
+    const data = await user.query(api.pomodoro.queries.current, { today: TODAY })
+    expect(data?.timer.remainingMs).toBe(24 * MINUTE)
+  })
+  it('goes by the server’s clock when a device has no sync yet', async () => {
+    const { user } = setup()
+    await user.mutation(api.pomodoro.mutations.start, {})
+    const data = await user.query(api.pomodoro.queries.current, { today: TODAY })
+    expect(data?.timer.endsAt).toBe(T0 + 25 * MINUTE)
+  })
   it('honours when an offline command was made, within reason', async () => {
     const { user } = setup()
     await user.mutation(api.pomodoro.mutations.start, { at: T0 - 5 * MINUTE })

@@ -329,6 +329,8 @@ export default defineSchema({
   pomodoros: defineTable({
     createdBy: v.string(),
     ...timerFields,
+    /** When the timer last moved; a command made before this came too late. */
+    changedAt: v.optional(v.number()),
     /** The pending run that ends the current phase. */
     job: v.optional(v.id('_scheduled_functions')),
   }).index('by_createdBy', ['createdBy']),

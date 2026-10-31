@@ -26,7 +26,7 @@ export function settingsOf(row: Doc<'pomodoroSettings'> | null): PomodoroSetting
 }
 
 export function stateOf(row: Doc<'pomodoros'>): TimerState {
-  const { _id, _creationTime, createdBy, job, ...state } = row
+  const { _id, _creationTime, createdBy, changedAt, job, ...state } = row
   return state
 }
 
@@ -36,15 +36,21 @@ export async function saveTimer(
   owner: string,
   row: Doc<'pomodoros'> | null,
   state: TimerState,
+  /** When this took effect; left out if the timer's clock didn't move. */
+  changedAt?: number,
 ) {
   if (row?.job) {
     const scheduled = await ctx.db.system.get(row.job)
     if (scheduled?.state.kind === 'pending') await ctx.scheduler.cancel(row.job)
   }
-  const fields = { ...emptyTimer, ...state }
+  const fields = {
+    ...emptyTimer,
+    ...state,
+    ...(changedAt !== undefined && { changedAt }),
+  }
   const id = row
     ? (await ctx.db.patch(row._id, { ...fields, job: undefined }), row._id)
-    : await ctx.db.insert('pomodoros', { createdBy: owner, ...state })
+    : await ctx.db.insert('pomodoros', { createdBy: owner, ...fields })
   if (state.status === 'running' && state.endsAt !== undefined)
     await ctx.db.patch(id, {
       job: await ctx.scheduler.runAt(

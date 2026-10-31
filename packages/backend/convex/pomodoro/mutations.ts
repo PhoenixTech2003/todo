@@ -24,15 +24,19 @@ import {
   start as startTimer,
 } from './timer'
 import type { MutationCtx } from '../_generated/server'
+import type { Doc } from '../_generated/dataModel'
 
 /** How far back a command queued while offline may date itself. */
 const MAX_OFFLINE_MS = 60 * 60 * 1000
 /**
  * Commands carry when they were made, so one queued while offline takes
- * effect from that moment. A device's clock is only trusted so far.
+ * effect from that moment. A device's clock is only trusted so far. A command
+ * made before the timer's last move lost the race to another device, so it
+ * takes effect now: backdating it would take time off the phase.
  */
-const whenOf = (at: number) => {
+const whenOf = (at: number | undefined, row: Doc<'pomodoros'> | null) => {
   const now = Date.now()
+  if (at === undefined || at < (row?.changedAt ?? 0)) return now
   return Math.min(now, Math.max(now - MAX_OFFLINE_MS, at))
 }
 
@@ -57,14 +61,14 @@ export const serverNow = mutation({
 
 export const start = mutation({
   args: {
-    at: v.number(),
+    at: v.optional(v.number()),
     task: v.optional(taskValidator),
     /** The day whose first 3 hours this counts towards. */
     planDate: v.optional(v.string()),
   },
   handler: async (ctx, { at, task, planDate }) => {
     const { owner, settings, row, state } = await load(ctx)
-    const when = whenOf(at)
+    const when = whenOf(at, row)
     // Whatever was under way ends here; its time still counts.
     await logSession(ctx, owner, state, settings, 'stoppedEarly', when)
     await saveTimer(
@@ -72,42 +76,46 @@ export const start = mutation({
       owner,
       row,
       startTimer(state, settings, when, { task, planDate }),
+      when,
     )
   },
 })
 
 export const pause = mutation({
-  args: { at: v.number() },
+  args: { at: v.optional(v.number()) },
   handler: async (ctx, { at }) => {
     const { owner, row, state } = await load(ctx)
-    await saveTimer(ctx, owner, row, pauseTimer(state, whenOf(at)))
+    const when = whenOf(at, row)
+    await saveTimer(ctx, owner, row, pauseTimer(state, when), when)
   },
 })
 
 export const resume = mutation({
-  args: { at: v.number() },
+  args: { at: v.optional(v.number()) },
   handler: async (ctx, { at }) => {
     const { owner, row, state } = await load(ctx)
-    await saveTimer(ctx, owner, row, resumeTimer(state, whenOf(at)))
+    const when = whenOf(at, row)
+    await saveTimer(ctx, owner, row, resumeTimer(state, when), when)
   },
 })
 
 export const skip = mutation({
-  args: { at: v.number() },
+  args: { at: v.optional(v.number()) },
   handler: async (ctx, { at }) => {
     const { owner, settings, row, state } = await load(ctx)
-    const when = whenOf(at)
+    const when = whenOf(at, row)
     await logSession(ctx, owner, state, settings, 'stoppedEarly', when)
-    await saveTimer(ctx, owner, row, skipTimer(state, settings, when))
+    await saveTimer(ctx, owner, row, skipTimer(state, settings, when), when)
   },
 })
 
 export const stop = mutation({
-  args: { at: v.number() },
+  args: { at: v.optional(v.number()) },
   handler: async (ctx, { at }) => {
     const { owner, settings, row, state } = await load(ctx)
-    await logSession(ctx, owner, state, settings, 'stoppedEarly', whenOf(at))
-    await saveTimer(ctx, owner, row, idleTimer(settings))
+    const when = whenOf(at, row)
+    await logSession(ctx, owner, state, settings, 'stoppedEarly', when)
+    await saveTimer(ctx, owner, row, idleTimer(settings), when)
   },
 })
 
@@ -156,7 +164,7 @@ export const fire = internalMutation({
     const state = stateOf(row)
     await logSession(ctx, owner, state, settings, 'completed', endsAt)
     const next = finish(state, settings, endsAt)
-    await saveTimer(ctx, owner, row, next)
+    await saveTimer(ctx, owner, row, next, endsAt)
 
     const nextLabel = `${PHASE_LABEL[next.phase].toLowerCase()} of ${durationOf(next.phase, settings) / 60_000} minutes`
     let body = `Next, a ${nextLabel}.`

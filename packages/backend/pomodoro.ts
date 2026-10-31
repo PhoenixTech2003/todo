@@ -8,18 +8,66 @@ import {
   resume as resumeTimer,
   skip as skipTimer,
   start as startTimer,
+  syncedOffset,
   idleTimer,
 } from './convex/pomodoro/timer'
 import type { OptimisticLocalStore } from 'convex/browser'
-import type { TimerState, TimerTask } from './convex/pomodoro/timer'
+import type { PomodoroSettings, TimerState, TimerTask } from './convex/pomodoro/timer'
 
 const current = api.pomodoro.queries.current
 
-/** Server time minus this device's, worked out once per launch. */
-let clockOffset = 0
-let clockSynced = false
+/** Device clocks get corrected and machines sleep, so this is kept up to date. */
+const SYNC_EVERY_MS = 5 * 60 * 1000
+const SYNC_CHECK_MS = 30_000
 
-export const serverTime = () => Date.now() + clockOffset
+/** Server time minus this device's, once a trustworthy answer has come back. */
+let clockOffset: number | null = null
+let syncedAt = 0
+let syncing = false
+let saveOffset: ((offset: number) => void) | undefined
+
+/**
+ * Lets the offset outlive a launch, so a command made offline before this
+ * launch's first sync still knows the time. The first sync replaces it.
+ */
+export function keepClockOffset(
+  saved: number | undefined,
+  save: (offset: number) => void,
+) {
+  if (saved !== undefined && Number.isFinite(saved)) clockOffset = saved
+  saveOffset = save
+}
+
+export const serverTime = () => Date.now() + (clockOffset ?? 0)
+
+/** Left out until synced: the server then goes by its own clock. */
+const stamp = () => (clockOffset === null ? undefined : serverTime())
+
+function syncClock(ask: () => Promise<number>) {
+  const sent = Date.now()
+  if (syncing || Math.abs(sent - syncedAt) < SYNC_EVERY_MS) return
+  syncing = true
+  ask()
+    .then((server) => {
+      const received = Date.now()
+      const synced = syncedOffset(clockOffset, sent, received, server)
+      if (synced.trusted && synced.offset !== null) {
+        if (synced.offset !== clockOffset) saveOffset?.(synced.offset)
+        clockOffset = synced.offset
+        syncedAt = received
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      syncing = false
+    })
+}
+
+/** Offline, the server can't end the phase; the device moves on by itself. */
+const settled = (state: TimerState, settings: PomodoroSettings, at: number) =>
+  state.status === 'running' && state.endsAt !== undefined && state.endsAt <= at
+    ? finish(state, { ...settings, autoStartBreaks: false, autoStartFocus: false }, at)
+    : state
 
 /**
  * The one timer, for both apps. Commands show at once and carry when they were
@@ -31,16 +79,10 @@ export function usePomodoro(today: string) {
   const serverNow = useMutation(api.pomodoro.mutations.serverNow)
 
   useEffect(() => {
-    if (clockSynced) return
-    clockSynced = true
-    const sent = Date.now()
-    serverNow({})
-      .then((server) => {
-        clockOffset = server - (sent + Date.now()) / 2
-      })
-      .catch(() => {
-        clockSynced = false
-      })
+    const sync = () => syncClock(() => serverNow({}))
+    sync()
+    const check = setInterval(sync, SYNC_CHECK_MS)
+    return () => clearInterval(check)
   }, [serverNow])
 
   const running = data?.timer.status === 'running'
@@ -53,12 +95,13 @@ export function usePomodoro(today: string) {
 
   const optimistic =
     (apply: (state: TimerState, at: number) => TimerState) =>
-    (store: OptimisticLocalStore, { at }: { at: number }) => {
+    (store: OptimisticLocalStore, { at }: { at?: number }) => {
       const value = store.getQuery(current, { today })
+      const when = at ?? serverTime()
       if (value)
         store.setQuery(current, { today }, {
           ...value,
-          timer: apply(value.timer, at),
+          timer: apply(settled(value.timer, value.settings, when), when),
         })
     }
   const settings = data?.settings
@@ -69,7 +112,7 @@ export function usePomodoro(today: string) {
     if (value)
       store.setQuery(current, { today }, {
         ...value,
-        timer: startTimer(value.timer, value.settings, args.at, args),
+        timer: startTimer(value.timer, value.settings, args.at ?? serverTime(), args),
       })
   })
   const pauseMutation = useMutation(
@@ -82,10 +125,15 @@ export function usePomodoro(today: string) {
     api.pomodoro.mutations.skip,
   ).withOptimisticUpdate((store, { at }) => {
     const value = store.getQuery(current, { today })
+    const when = at ?? serverTime()
     if (value)
       store.setQuery(current, { today }, {
         ...value,
-        timer: skipTimer(value.timer, value.settings, at),
+        timer: skipTimer(
+          settled(value.timer, value.settings, when),
+          value.settings,
+          when,
+        ),
       })
   })
   const stopMutation = useMutation(
@@ -101,35 +149,27 @@ export function usePomodoro(today: string) {
 
   const start = useCallback(
     (link: { task?: TimerTask; planDate?: string } = {}) =>
-      startMutation({ at: serverTime(), ...link }),
+      startMutation({ at: stamp(), ...link }),
     [startMutation],
   )
   const pause = useCallback(
-    () => pauseMutation({ at: serverTime() }),
+    () => pauseMutation({ at: stamp() }),
     [pauseMutation],
   )
   const resume = useCallback(
-    () => resumeMutation({ at: serverTime() }),
+    () => resumeMutation({ at: stamp() }),
     [resumeMutation],
   )
   const skip = useCallback(
-    () => skipMutation({ at: serverTime() }),
+    () => skipMutation({ at: stamp() }),
     [skipMutation],
   )
   const stop = useCallback(
-    () => stopMutation({ at: serverTime() }),
+    () => stopMutation({ at: stamp() }),
     [stopMutation],
   )
 
-  // Offline, the server can't end the phase; the device moves on by itself.
-  const timer =
-    data && settings
-      ? data.timer.status === 'running' &&
-        data.timer.endsAt !== undefined &&
-        data.timer.endsAt <= now
-        ? finish(data.timer, { ...settings, autoStartBreaks: false, autoStartFocus: false }, now)
-        : data.timer
-      : undefined
+  const timer = data && settings ? settled(data.timer, settings, now) : undefined
   return {
     loading: data === undefined,
     timer,

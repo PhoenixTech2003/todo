@@ -1,7 +1,14 @@
 import { format } from 'date-fns'
 import { useValue } from '@legendapp/state/react'
-import { usePomodoro } from '@todo/backend/pomodoro'
+import { keepClockOffset, usePomodoro } from '@todo/backend/pomodoro'
 import { useReplica } from '@/state/provider'
+
+const CLOCK_OFFSET = 'focus-clock-offset'
+if (typeof localStorage !== 'undefined')
+  keepClockOffset(
+    Number(localStorage.getItem(CLOCK_OFFSET) ?? undefined),
+    (offset) => localStorage.setItem(CLOCK_OFFSET, String(offset)),
+  )
 
 /** The shared timer for this device's calendar day. */
 export function useFocus() {

@@ -1,12 +1,18 @@
 import { format } from 'date-fns'
 import { useValue } from '@legendapp/state/react'
-import { usePomodoro } from '@todo/backend/pomodoro'
+import { createMMKV } from 'react-native-mmkv'
+import { keepClockOffset, usePomodoro } from '@todo/backend/pomodoro'
 import { useCallback } from 'react'
 import { router } from 'expo-router'
 import type { TimerTask, Phase } from '@todo/backend/convex/pomodoro/timer'
 import type { Palette } from '@/lib/theme'
 import { useReplica } from '@/state/provider'
 import { showDialog, showToast } from '@/state/ui'
+
+const clockStore = createMMKV({ id: 'todo-focus-clock' })
+keepClockOffset(clockStore.getNumber('offset'), (offset) =>
+  clockStore.set('offset', offset),
+)
 
 /** The shared timer for this device's calendar day. */
 export function useFocus() {
