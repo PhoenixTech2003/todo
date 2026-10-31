@@ -124,7 +124,7 @@ export async function deepProgress(
 ) {
   const plan = await planFor(ctx, owner, date)
   if (plan?.status !== 'accepted') return null
-  const candidate = plan.candidates.find((c) => c.key === plan.deep.at(0))
+  const candidate = plan.candidates.find((c) => c.key === plan.deep[0])
   if (!candidate?.todoId) return null
   const sessions = await ctx.db
     .query('pomodoroSessions')
