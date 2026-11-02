@@ -337,17 +337,19 @@ export default function Focus() {
           </View>
         ) : null}
         {sidebar && (
-          <ScrollView
-            style={{ width: SIDEBAR_WIDTH, flexGrow: 0 }}
-            contentContainerClassName="gap-5 pb-6"
+          <View
+            style={{ width: SIDEBAR_WIDTH }}
+            className="gap-5"
             accessibilityLabel="Focus record"
           >
             <TodayCards today={today} />
             <Text className="font-sans-semibold text-[15px] text-foreground">
               Focus record
             </Text>
-            <FocusTimeline today={today} />
-          </ScrollView>
+            <ScrollView className="flex-1" contentContainerClassName="pb-6">
+              <FocusTimeline today={today} />
+            </ScrollView>
+          </View>
         )}
       </View>
     </View>

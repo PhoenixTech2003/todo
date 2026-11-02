@@ -295,11 +295,13 @@ export function FocusPage() {
       {!isMobile && !minimized && (
         <aside
           aria-label="Focus record"
-          className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto border-l border-hairline pl-6"
+          className="flex min-h-0 w-80 shrink-0 flex-col gap-5 border-l border-hairline pl-6"
         >
           <TodayCards today={focus.today} />
           <h3 className="font-semibold">Focus record</h3>
-          <FocusTimeline today={focus.today} />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <FocusTimeline today={focus.today} />
+          </div>
         </aside>
       )}
       {isMobile && (
