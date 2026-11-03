@@ -79,6 +79,7 @@ const emptyTimer = {
   startedAt: undefined,
   task: undefined,
   planDate: undefined,
+  focusEndedAt: undefined,
 }
 
 /** The todo a task's local ID refers to, for where its time belongs. */
@@ -153,7 +154,7 @@ export async function endTimerOnTask(
   const settings = settingsOf(await settingsRow(ctx, owner))
   const state = stateOf(row)
   await logSession(ctx, owner, state, settings, 'stoppedEarly', at)
-  await saveTimer(ctx, owner, row, taskDone(state, settings), { at })
+  await saveTimer(ctx, owner, row, taskDone(state, settings, at), { at })
 }
 
 const MAX_DAY_SESSIONS = 200

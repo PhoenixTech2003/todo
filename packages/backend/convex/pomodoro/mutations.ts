@@ -120,10 +120,10 @@ export const pause = mutation({
 export const resume = mutation({
   args: seen,
   handler: async (ctx, command) => {
-    const { owner, row, state } = await load(ctx)
+    const { owner, settings, row, state } = await load(ctx)
     if (outdated(row, command)) return
     const at = whenOf(command.at, row)
-    await saveTimer(ctx, owner, row, resumeTimer(state, at), {
+    await saveTimer(ctx, owner, row, resumeTimer(state, settings, at), {
       at,
       device: command.device,
     })

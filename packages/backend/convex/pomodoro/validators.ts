@@ -22,6 +22,7 @@ export const timerFields = {
   remainingMs: v.optional(v.number()),
   startedAt: v.optional(v.number()),
   cycleCount: v.number(),
+  focusEndedAt: v.optional(v.number()),
   task: v.optional(taskValidator),
   planDate: v.optional(v.string()),
 }

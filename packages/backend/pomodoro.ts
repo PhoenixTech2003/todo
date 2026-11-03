@@ -121,14 +121,24 @@ export function usePomodoro(today: string) {
   const seen = () => ({ at: stamp(), base: rev.current, device })
 
   const optimistic =
-    (apply: (state: TimerState, at: number) => TimerState) =>
+    (
+      apply: (
+        state: TimerState,
+        at: number,
+        settings: PomodoroSettings,
+      ) => TimerState,
+    ) =>
     (store: OptimisticLocalStore, { at }: { at?: number }) => {
       const value = store.getQuery(current, { today })
       const when = at ?? serverTime()
       if (value)
         store.setQuery(current, { today }, {
           ...value,
-          timer: apply(settled(value.timer, value.settings, when), when),
+          timer: apply(
+            settled(value.timer, value.settings, when),
+            when,
+            value.settings,
+          ),
         })
     }
   const settings = data?.settings
@@ -147,7 +157,9 @@ export function usePomodoro(today: string) {
   ).withOptimisticUpdate(optimistic(pauseTimer))
   const resumeMutation = useMutation(
     api.pomodoro.mutations.resume,
-  ).withOptimisticUpdate(optimistic(resumeTimer))
+  ).withOptimisticUpdate(
+    optimistic((state, at, settings) => resumeTimer(state, settings, at)),
+  )
   const skipMutation = useMutation(
     api.pomodoro.mutations.skip,
   ).withOptimisticUpdate((store, { at }) => {
@@ -181,7 +193,7 @@ export function usePomodoro(today: string) {
     if (value?.timer.task?.id === taskId)
       store.setQuery(current, { today }, {
         ...value,
-        timer: taskDone(value.timer, value.settings),
+        timer: taskDone(value.timer, value.settings, serverTime()),
       })
   })
 

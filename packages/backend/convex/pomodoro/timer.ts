@@ -53,6 +53,8 @@ export type TimerState = {
   startedAt?: number
   /** Focus blocks finished since the last long break. */
   cycleCount: number
+  /** When the last focus block ended, to tell a break from a proper rest. */
+  focusEndedAt?: number
   task?: TimerTask
   /** The day whose first 3 hours this block counts towards. */
   planDate?: string
@@ -81,6 +83,24 @@ export const idleTimer = (settings: PomodoroSettings): TimerState => ({
   cycleCount: 0,
 })
 
+/**
+ * Away from focus for longer than a long break is as good as one, so the next
+ * block begins a new row: no long break after a night's sleep or a lunch.
+ */
+function rowAt(
+  state: TimerState,
+  settings: PomodoroSettings,
+  at: number,
+): number {
+  const underway =
+    state.phase === 'focus' &&
+    (state.status === 'running' || state.status === 'paused')
+  const rested =
+    state.focusEndedAt !== undefined &&
+    at - state.focusEndedAt >= durationOf('longBreak', settings)
+  return !underway && rested ? 0 : state.cycleCount
+}
+
 export function start(
   state: TimerState,
   settings: PomodoroSettings,
@@ -94,7 +114,7 @@ export function start(
     durationMs,
     endsAt: at + durationMs,
     startedAt: at,
-    cycleCount: state.cycleCount,
+    cycleCount: rowAt(state, settings, at),
     task: link.task,
     planDate: link.planDate,
   }
@@ -107,11 +127,16 @@ export function pause(state: TimerState, at: number): TimerState {
 }
 
 /** Carries on from a pause, or begins the phase that is waiting for a tap. */
-export function resume(state: TimerState, at: number): TimerState {
+export function resume(
+  state: TimerState,
+  settings: PomodoroSettings,
+  at: number,
+): TimerState {
   if (state.status !== 'paused' && state.status !== 'waiting') return state
   const { remainingMs, ...rest } = state
   return {
     ...rest,
+    cycleCount: rowAt(state, settings, at),
     status: 'running',
     endsAt: at + (remainingMs ?? state.durationMs),
     startedAt: state.startedAt ?? at,
@@ -139,6 +164,7 @@ function move(
     ...(auto && { endsAt: at + durationMs, startedAt: at }),
     // The long break clears the row of pomodoros for the next round.
     cycleCount: state.phase === 'longBreak' ? 0 : cycleCount,
+    focusEndedAt: state.phase === 'focus' ? at : state.focusEndedAt,
     // The next focus block stays on the same task.
     task: state.task,
     planDate: state.planDate,
@@ -175,9 +201,14 @@ export const skip = (
 export function taskDone(
   state: TimerState,
   settings: PomodoroSettings,
+  at: number,
 ): TimerState {
   if (state.phase === 'focus')
-    return { ...idleTimer(settings), cycleCount: state.cycleCount }
+    return {
+      ...idleTimer(settings),
+      cycleCount: state.cycleCount,
+      focusEndedAt: at,
+    }
   const { task, planDate, ...rest } = state
   return rest
 }

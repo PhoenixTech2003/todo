@@ -45,7 +45,7 @@ describe('the timer', () => {
     let state = start(idleTimer(s), s, T0, {})
     state = pause(state, T0 + 10 * MINUTE)
     expect(focusedMs(state, T0 + 30 * MINUTE)).toBe(10 * MINUTE)
-    state = resume(state, T0 + 30 * MINUTE)
+    state = resume(state, s, T0 + 30 * MINUTE)
     expect(state.endsAt).toBe(T0 + 45 * MINUTE)
   })
   it('takes a long break after the fourth block, then starts a new row', () => {
@@ -61,6 +61,22 @@ describe('the timer', () => {
     expect(state.cycleCount).toBe(4)
     state = finish(state, s, T0)
     expect(state.cycleCount).toBe(0)
+  })
+  it('starts a new row after a rest as long as a long break', () => {
+    let state = start(idleTimer(s), s, T0, {})
+    state = finish(state, s, T0 + 25 * MINUTE)
+    state = finish(state, s, T0 + 30 * MINUTE)
+    state = finish(resume(state, s, T0 + 31 * MINUTE), s, T0 + 56 * MINUTE)
+    expect(state.cycleCount).toBe(2)
+    // A short pause between blocks keeps the row going.
+    expect(start(state, s, T0 + 60 * MINUTE, {}).cycleCount).toBe(2)
+    // Coming back the next day starts over.
+    expect(start(state, s, T0 + 24 * 60 * MINUTE, {}).cycleCount).toBe(0)
+    const waiting = finish(state, s, T0 + 61 * MINUTE)
+    expect(resume(waiting, s, T0 + 90 * MINUTE).cycleCount).toBe(0)
+    // A block already under way is never cut short of its row.
+    const paused = pause(start(state, s, T0 + 60 * MINUTE, {}), T0 + 61 * MINUTE)
+    expect(resume(paused, s, T0 + 120 * MINUTE).cycleCount).toBe(2)
   })
   it('waits for a tap unless told to carry on', () => {
     const running = start(idleTimer(s), s, T0, {})
