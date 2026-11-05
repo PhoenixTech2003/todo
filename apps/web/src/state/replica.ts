@@ -50,51 +50,18 @@ export function createReplica(client: ConvexReactClient, userId: string) {
     const next = previous
       .catch(() => {})
       .then(async () => {
-        await when(ready$)
-        const row = records$[id].peek()
-        if (!row) throw new Error('Missing local record')
-        const intents = [...(intents$[id].peek() ?? [])]
-        const fields = Object.assign(
-          {},
-          ...intents.map((intent) => intent.fields),
-        )
-        if (!intents.length) return row
-        const writeId = intents[intents.length - 1].token
-        let timer: ReturnType<typeof setTimeout> | undefined
-        try {
-          const saved = await Promise.race([
-            client.mutation(api.sync.mutations.write, {
-              id,
-              kind: row.kind,
-              createdAt: row.createdAt,
-              writeId,
-              fields,
-            }),
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => reject(new Error('Sync timed out; retrying')),
-                15_000,
-              )
-            }),
-          ])
-          remoteIds$[id].set(saved.remoteId)
-          acked.set(id, Math.max(acked.get(id) ?? 0, saved.updatedAt))
-          const tokens = new Set(intents.map((intent) => intent.token))
-          const remaining = (intents$[id].peek() ?? []).filter(
-            (intent) => !tokens.has(intent.token),
-          )
-          if (remaining.length) intents$[id].set(remaining)
-          else intents$[id].delete()
-          errors$[id].delete()
-          return { ...saved, writeId: input.writeId ?? saved.writeId }
-        } catch (error) {
-          if (error instanceof ConvexError) {
-            params.cancelRetry = true
-            errors$[id].set(String(error.data))
+        // Retry here rather than through Legend's retry: a newer write to the
+        // same record cancels Legend's queued retry, orphaning this set and
+        // leaving its pending count (the "Syncing" label) stuck for good.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await attemptSave(id, input, params)
+          } catch (error) {
+            if (error instanceof ConvexError) throw error
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.min(1000 * 2 ** attempt, 30_000)),
+            )
           }
-          throw error
-        } finally {
-          clearTimeout(timer)
         }
       })
     writes.set(id, next)
@@ -102,6 +69,55 @@ export function createReplica(client: ConvexReactClient, userId: string) {
       return await next
     } finally {
       if (writes.get(id) === next) writes.delete(id)
+    }
+  }
+  async function attemptSave(
+    id: string,
+    input: Partial<RecordData>,
+    params: SyncedSetParams<RecordData>,
+  ): Promise<RecordData> {
+    await when(ready$)
+    const row = records$[id].peek()
+    if (!row) throw new Error('Missing local record')
+    const intents = [...(intents$[id].peek() ?? [])]
+    const fields = Object.assign({}, ...intents.map((intent) => intent.fields))
+    if (!intents.length) return row
+    const writeId = intents[intents.length - 1].token
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const saved = await Promise.race([
+        client.mutation(api.sync.mutations.write, {
+          id,
+          kind: row.kind,
+          createdAt: row.createdAt,
+          writeId,
+          fields,
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('Sync timed out; retrying')),
+            15_000,
+          )
+        }),
+      ])
+      remoteIds$[id].set(saved.remoteId)
+      acked.set(id, Math.max(acked.get(id) ?? 0, saved.updatedAt))
+      const tokens = new Set(intents.map((intent) => intent.token))
+      const remaining = (intents$[id].peek() ?? []).filter(
+        (intent) => !tokens.has(intent.token),
+      )
+      if (remaining.length) intents$[id].set(remaining)
+      else intents$[id].delete()
+      errors$[id].delete()
+      return { ...saved, writeId: input.writeId ?? saved.writeId }
+    } catch (error) {
+      if (error instanceof ConvexError) {
+        params.cancelRetry = true
+        errors$[id].set(String(error.data))
+      }
+      throw error
+    } finally {
+      clearTimeout(timer)
     }
   }
   const records$: Observable<Replica> = observable(
@@ -219,6 +235,20 @@ export function createReplica(client: ConvexReactClient, userId: string) {
     })
     booted$.set(true)
   })
+  // An edit whose intent was kept but whose Legend set was lost (the app closed
+  // between the two being saved) would never send: nudge it back into a set.
+  function resendOrphans() {
+    const sets = Object.keys(state$.getPendingChanges() ?? {})
+    for (const [id, pending] of Object.entries(intents$.peek())) {
+      if (!pending?.length || writes.has(id) || errors$[id].peek()) continue
+      if (!records$[id].peek()) continue
+      if (
+        sets.some((path) => !path || path === id || path.startsWith(`${id}/`))
+      )
+        continue
+      records$[id].writeId.set(crypto.randomUUID())
+    }
+  }
   return {
     userId,
     clock$,
@@ -228,6 +258,7 @@ export function createReplica(client: ConvexReactClient, userId: string) {
     state$,
     errors$,
     intentSync$,
+    intents$,
     async act<T extends keyof ActionArgs>(action: T, args: ActionArgs[T]) {
       await hydrated
       const changes = changesFor(records$.peek(), action, args)
@@ -276,7 +307,9 @@ export function createReplica(client: ConvexReactClient, userId: string) {
       return changes[0]?.id
     },
     refresh() {
-      if (ready$.peek()) void state$.sync()
+      if (!ready$.peek()) return
+      void state$.sync()
+      resendOrphans()
     },
     retry() {
       errors$.set({})

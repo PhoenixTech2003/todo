@@ -11,11 +11,7 @@ import type { ReactNode } from 'react'
 import { authClient } from '@/lib/auth-client'
 
 export type SyncStatus =
-  | 'offline'
-  | 'signed-out'
-  | 'syncing'
-  | 'loading'
-  | 'synced'
+  'offline' | 'signed-out' | 'syncing' | 'loading' | 'synced'
 
 const Context = createContext<AppReplica | null>(null)
 const StatusContext = createContext<SyncStatus>('synced')
@@ -99,10 +95,10 @@ function UserReplica({
       store.state$.isLoaded.get() ||
       Object.keys(store.records$.get()).length > 0,
   )
-  const pending = useValue(
-    () =>
-      (store.state$.numPendingSets.get() ?? 0) > 0 ||
-      Object.keys(store.state$.getPendingChanges() ?? {}).length > 0,
+  // Edits not yet acknowledged by the server. Legend's own pending-set count
+  // can leak when a set is cancelled or rejected, sticking the label.
+  const pending = useValue(() =>
+    Object.values(store.intents$.get()).some((intents) => !!intents?.length),
   )
   const status: SyncStatus = !online
     ? 'offline'
