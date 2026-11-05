@@ -84,7 +84,9 @@ export function ChooseDialog({
       title={rest ? 'Choose a habit' : 'Choose a task'}
       description="The best pick first, then everything else in ranked order."
     >
-      <div className="flex items-center gap-1 pr-2">
+      {/* pr-10 keeps the + clear of the dialog's close X; the row carries the
+          divider so it spans the full width. */}
+      <div className="flex items-center gap-1 border-b pr-10 **:data-[slot=command-input-wrapper]:border-b-0">
         <div className="min-w-0 flex-1">
           <CommandInput placeholder={rest ? 'Find a habit' : 'Find a task'} />
         </div>
