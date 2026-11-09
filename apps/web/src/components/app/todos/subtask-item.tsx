@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { CheckIcon, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { DeleteDialog } from '../delete-dialog'
 import { EntrySlip } from './entry-slip'
@@ -32,18 +32,20 @@ export function SubtaskItem({
     <div className="group flex items-start gap-3 py-2.5 transition-colors duration-[var(--dur-2)] ease-[var(--ease-standard)] hover:bg-accent/45">
       <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
         {/* The same two states as a todo: a shallow well, or ink laid down. */}
-        <input
-          type="checkbox"
-          checked={!!st.completed}
-          onChange={(e) => onToggle(st._id, e.target.checked)}
-          className={cn(
-            'mt-0.5 size-4 shrink-0 appearance-none rounded-[5px] border',
-            'transition-[background-color,border-color,box-shadow] duration-[var(--dur-2)] ease-[var(--ease-out)]',
-            'border-hairline-strong bg-surface-sunken shadow-inset-well',
-            'checked:border-primary checked:bg-primary',
-            "checked:bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6'/%3E%3C/svg%3E\")] checked:bg-center checked:bg-no-repeat",
-          )}
-        />
+        <span className="relative mt-0.5 flex size-4 shrink-0">
+          <input
+            type="checkbox"
+            checked={!!st.completed}
+            onChange={(e) => onToggle(st._id, e.target.checked)}
+            className={cn(
+              'peer size-4 cursor-pointer appearance-none rounded-[5px] border',
+              'transition-[background-color,border-color,box-shadow] duration-[var(--dur-2)] ease-[var(--ease-out)]',
+              'border-hairline-strong bg-surface-sunken shadow-inset-well',
+              'checked:border-primary checked:bg-primary',
+            )}
+          />
+          <CheckIcon className="pointer-events-none absolute inset-0 m-auto size-3 stroke-[3.5px] text-primary-foreground opacity-0 peer-checked:opacity-100" />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span
             className={cn(
