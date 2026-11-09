@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, shell, Tray } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, shell, Tray } from 'electron'
 import { extname, join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { convexToken, currentUser, hasSession, signIn, signOut } from './auth'
@@ -146,6 +146,9 @@ else {
         tray?.setContextMenu(trayMenu(timer))
       }
     })
+
+    // After sleep the renderer checks that sync came back (see root.tsx).
+    powerMonitor.on('resume', () => send('resume'))
 
     createTray()
     createWindow()
