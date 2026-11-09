@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { CloudAlert, CloudCheck, CloudOff, CloudSync } from 'lucide-react'
 import type { SyncStatus } from '@/state/provider'
-import { useSyncStatus } from '@/state/provider'
+import { useReplica, useSyncStatus } from '@/state/provider'
 import {
   Tooltip,
   TooltipContent,
@@ -44,9 +46,22 @@ const config: Record<
 
 /** Quiet when all is well, louder only when changes aren't reaching the cloud. */
 export function SyncIndicator() {
+  const store = useReplica()
   const status = useSyncStatus()
-  const { icon: Icon, label, detail, alert } = config[status]
-  const busy = status === 'syncing' || status === 'loading'
+  const [manual, setManual] = useState(false)
+  const { icon: Icon, label, detail, alert } = config[manual ? 'syncing' : status]
+  const busy = manual || status === 'syncing' || status === 'loading'
+  const syncNow = async () => {
+    setManual(true)
+    try {
+      await store.syncNow()
+      toast.success('Synced with the cloud')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Sync failed')
+    } finally {
+      setManual(false)
+    }
+  }
   const className = cn(
     'flex items-center gap-2 h-8 px-2 sm:px-3 rounded-md border transition-colors',
     alert
@@ -80,18 +95,21 @@ export function SyncIndicator() {
             {content}
           </Link>
         ) : (
-          <div
-            role="status"
+          <button
+            type="button"
+            onClick={syncNow}
+            disabled={manual || status === 'offline'}
             aria-live="polite"
-            aria-label={detail}
-            className={className}
+            aria-label={`${detail}. Sync now`}
+            className={cn(className, 'hover:bg-muted/80 disabled:opacity-100')}
           >
             {content}
-          </div>
+          </button>
         )}
       </TooltipTrigger>
       <TooltipContent side="bottom" sideOffset={6}>
         {detail}
+        {status !== 'offline' && status !== 'signed-out' && ' · Click to sync now'}
       </TooltipContent>
     </Tooltip>
   )

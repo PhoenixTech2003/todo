@@ -57,8 +57,22 @@ export default function Account() {
     api.notifications.mutation.unregisterExpoPushToken,
   )
   const signingOut$ = useObservable(false)
+  const syncing$ = useObservable(false)
+  const syncing = useValue(syncing$)
   const signingOut = useValue(signingOut$)
   const error = Object.values(errors)[0]
+
+  const syncNow = async () => {
+    syncing$.set(true)
+    try {
+      await store.syncNow()
+      showToast('Synced with the cloud')
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Sync failed', 'error')
+    } finally {
+      syncing$.set(false)
+    }
+  }
 
   const signOut = async () => {
     if (status === 'offline') {
@@ -118,19 +132,18 @@ export default function Account() {
             {STATUS_COPY[status]}
           </Text>
           {error ? (
-            <>
-              <Text className="text-sm text-destructive">
-                Sync needs attention: {error}
-              </Text>
-              <Button
-                label="Retry sync"
-                icon={RefreshCw}
-                variant="outline"
-                size="sm"
-                onPress={() => store.retry()}
-              />
-            </>
+            <Text className="text-sm text-destructive">
+              Sync needs attention: {error}
+            </Text>
           ) : null}
+          <Button
+            label={syncing ? 'Syncing…' : 'Sync now'}
+            icon={RefreshCw}
+            variant="outline"
+            size="sm"
+            disabled={syncing || status === 'offline' || status === 'signed-out'}
+            onPress={syncNow}
+          />
         </View>
       </Docket>
 

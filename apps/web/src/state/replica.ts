@@ -319,6 +319,12 @@ export function createReplica(client: ConvexReactClient, userId: string) {
       }
       if (ready$.peek()) void state$.sync()
     },
+    /** Manual sync: resend every pending edit and pull everything afresh. */
+    async syncNow() {
+      if (!ready$.peek()) throw new Error("Can't reach the cloud right now")
+      this.retry()
+      await state$.sync({ resetLastSync: true })
+    },
     dispose() {
       ready$.set(false)
     },
