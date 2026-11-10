@@ -86,38 +86,54 @@ export default function NoteTaskSheet() {
   }>()
   const { loaded, transfer } = useNoteTask(noteId, entryId)
 
-  if (loaded.status === 'loading')
-    return (
-      <SheetBody>
-        <View
-          className="gap-3"
-          accessibilityLabel="Loading the task from Notes"
-          accessibilityRole="progressbar"
-        >
-          <Skeleton width="80%" height={30} radius={8} />
-          <Skeleton width="45%" height={22} radius={8} />
-        </View>
-        <Skeleton width="100%" height={52} radius={16} />
-        <Skeleton width="100%" height={96} radius={24} />
-        <Skeleton width="100%" height={220} radius={24} />
-      </SheetBody>
-    )
-  if (loaded.status === 'error' || !loaded.details)
-    return (
-      <SheetBody>
-        <Text className="text-lg font-sans-semibold text-foreground">
-          {loaded.status === 'error'
-            ? 'Notes could not be reached'
-            : 'This task is no longer in Notes'}
-        </Text>
-        <Text className="text-sm text-muted-foreground">
-          {loaded.status === 'error'
-            ? loaded.message
-            : 'It may have been transferred, ticked off or deleted.'}
-        </Text>
-      </SheetBody>
-    )
-  return <LoadedNoteTask details={loaded.details} transfer={transfer} />
+  // One sheet body throughout: the native sheet ties its drag-to-close to the
+  // scroller it finds on opening, so swapping the body once Notes answers
+  // would leave the sheet unable to be dragged down.
+  return (
+    <SheetBody>
+      {loaded.status === 'loading' ? (
+        <Loading />
+      ) : loaded.status === 'error' || !loaded.details ? (
+        <Gone message={loaded.status === 'error' ? loaded.message : null} />
+      ) : (
+        <LoadedNoteTask details={loaded.details} transfer={transfer} />
+      )}
+    </SheetBody>
+  )
+}
+
+function Loading() {
+  return (
+    <>
+      <View
+        className="gap-3"
+        accessibilityLabel="Loading the task from Notes"
+        accessibilityRole="progressbar"
+      >
+        <Skeleton width="80%" height={30} radius={8} />
+        <Skeleton width="45%" height={22} radius={8} />
+      </View>
+      <Skeleton width="100%" height={52} radius={16} />
+      <Skeleton width="100%" height={96} radius={24} />
+      <Skeleton width="100%" height={220} radius={24} />
+    </>
+  )
+}
+
+/** Notes could not be reached (with its message), or the task has left it. */
+function Gone({ message }: { message: string | null }) {
+  return (
+    <>
+      <Text className="text-lg font-sans-semibold text-foreground">
+        {message !== null
+          ? 'Notes could not be reached'
+          : 'This task is no longer in Notes'}
+      </Text>
+      <Text className="text-sm text-muted-foreground">
+        {message ?? 'It may have been transferred, ticked off or deleted.'}
+      </Text>
+    </>
+  )
 }
 
 function LoadedNoteTask({
@@ -160,7 +176,7 @@ function LoadedNoteTask({
   }
 
   return (
-    <SheetBody>
+    <>
       <View className="gap-3">
         <View className="flex-row items-start gap-3">
           <View
@@ -321,6 +337,6 @@ function LoadedNoteTask({
           ))
         )}
       </Docket>
-    </SheetBody>
+    </>
   )
 }
