@@ -5,6 +5,11 @@ import { useReplica } from './provider'
 import type { ActionArgs } from './actions'
 import type { Replica } from './model'
 
+/** The current time from the replica's clock, so pages roll over at midnight. */
+export function useNow() {
+  return new Date(useValue(useReplica().clock$))
+}
+
 type Query = keyof typeof selectors
 type Args<T extends Query> = Parameters<(typeof selectors)[T]>[1]
 type Result<T extends Query> = ReturnType<(typeof selectors)[T]>

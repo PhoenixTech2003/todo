@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
 import type { HabitWithStatus } from '@/types/global'
 import { HabitsPageSkeleton } from '@/components/app/habits/habits-page-skeleton'
-import { useLocalQuery } from '@/state/hooks'
+import { useLocalQuery, useNow } from '@/state/hooks'
 import { BackButton } from '@/components/app/back-button'
 import { computeRun } from '@/components/app/habits/habit-helpers'
 import { RunWall } from '@/components/app/habits/run-wall'
@@ -24,7 +24,7 @@ export const Route = createFileRoute('/(app)/habits/')({
 const RISE = { duration: 0.42, ease: [0.22, 1, 0.36, 1] } as const
 
 function HabitsPage() {
-  const now = new Date()
+  const now = useNow()
   const today = format(now, 'yyyy-MM-dd')
   const weekStart = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
   const weekEnd = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')

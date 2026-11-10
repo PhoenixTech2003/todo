@@ -7,7 +7,7 @@ import { Inbox, Search } from 'lucide-react'
 import { format } from 'date-fns'
 import { motion } from 'motion/react'
 import { z } from 'zod'
-import { useLocalPage } from '@/state/hooks'
+import { useLocalPage, useNow } from '@/state/hooks'
 import { BackButton } from '@/components/app/back-button'
 import { PaginationController } from '@/components/app/pagination-controller'
 import { SearchInput } from '@/components/app/search-box'
@@ -140,7 +140,7 @@ function InboxPage() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [localSearch, setLocalSearch] = useState(searchTerm ?? '')
   const pendingSearchRef = useRef<string | null>(null)
-  const today = format(new Date(), 'yyyy-LL-dd')
+  const today = format(useNow(), 'yyyy-LL-dd')
 
   useEffect(() => {
     const urlValue = searchTerm ?? ''

@@ -83,9 +83,15 @@ function UserReplica({
     }
   }, [client, store, userId, online, isAuthenticated, data?.user.id])
   useEffect(() => {
-    const timer = setInterval(() => store.clock$.set(Date.now()), 30_000)
+    const tick = () => store.clock$.set(Date.now())
+    const timer = setInterval(tick, 30_000)
+    // Timers stall while the machine sleeps; catch up the moment it wakes.
+    window.addEventListener('focus', tick)
+    document.addEventListener('visibilitychange', tick)
     return () => {
       clearInterval(timer)
+      window.removeEventListener('focus', tick)
+      document.removeEventListener('visibilitychange', tick)
       store.dispose()
     }
   }, [store])

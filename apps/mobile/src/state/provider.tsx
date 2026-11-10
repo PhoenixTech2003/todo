@@ -78,9 +78,15 @@ function UserReplica({
   }, [client, store, userId, online, isAuthenticated, data?.user.id])
 
   useEffect(() => {
-    const timer = setInterval(() => store.clock$.set(Date.now()), 30_000)
+    const tick = () => store.clock$.set(Date.now())
+    const timer = setInterval(tick, 30_000)
+    // Timers pause in the background; catch up the moment the app returns.
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick()
+    })
     return () => {
       clearInterval(timer)
+      foreground.remove()
       store.dispose()
     }
   }, [store])

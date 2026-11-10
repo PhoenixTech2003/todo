@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { zodValidator } from '@tanstack/zod-adapter'
 import { z } from 'zod'
-import { useLocalQuery } from '@/state/hooks'
+import { useLocalQuery, useNow } from '@/state/hooks'
 import { BackButton } from '@/components/app/back-button'
 import { TodoCard } from '@/components/app/todos/todo-card'
 import { TodosPageSkeleton } from '@/components/app/todos/todos-page-skeleton'
@@ -35,7 +35,6 @@ const todaySearchSchema = z.object({
 export const Route = createFileRoute('/(app)/today/')({
   validateSearch: zodValidator(todaySearchSchema),
   loaderDeps: ({ search: { searchTerm, priority, status } }) => ({
-    today: format(new Date(), 'yyyy-LL-dd'),
     searchTerm,
     priority,
     status,
@@ -49,10 +48,12 @@ export const Route = createFileRoute('/(app)/today/')({
 
 function TodayPage() {
   const deps = Route.useLoaderDeps()
+  const now = useNow()
+  const today = format(now, 'yyyy-LL-dd')
   const { searchTerm, priority, status } = Route.useSearch()
   const navigate = Route.useNavigate()
   const data = useLocalQuery('getTodosByDate', {
-    date: deps.today,
+    date: today,
     searchTerm: deps.searchTerm,
     priority: deps.priority === 'all' ? undefined : deps.priority,
   })
@@ -141,8 +142,8 @@ function TodayPage() {
             {/* The day's standing, in one line. Terracotta only if something
                 is already late — the same rule the whole app runs on. */}
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
-              <time dateTime={deps.today}>
-                {format(new Date(), 'EEEE d MMMM')}
+              <time dateTime={today}>
+                {format(now, 'EEEE d MMMM')}
               </time>
               {todos.length > 0 && (
                 <>
@@ -184,18 +185,18 @@ function TodayPage() {
       </header>
 
       <CreateCalendarTaskDialog
-        key={deps.today}
-        date={new Date(`${deps.today}T00:00`)}
+        key={today}
+        date={new Date(`${today}T00:00`)}
         open={createOpen}
         onOpenChange={setCreateOpen}
       />
 
       <ScrollArea className="w-full flex-1">
         <div className="space-y-4 pb-8">
-          <MoneyToday today={deps.today} />
+          <MoneyToday today={today} />
           <NoteTasksSection
             notes={notes}
-            dueDate={deps.today}
+            dueDate={today}
             searchTerm={searchTerm}
             priority={priority}
             status={status}

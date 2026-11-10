@@ -21,7 +21,7 @@ import { TallyWall, tallySizeFor } from './tally'
 import type { HabitWithStatus } from '@/types/global'
 import { HabitReminderEditor } from '@/components/app/reminders/habit-reminder-editor'
 import { BackButton } from '@/components/app/back-button'
-import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { useLocalMutation, useLocalQuery, useNow } from '@/state/hooks'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -46,7 +46,7 @@ const stagger = (i: number) => ({
 
 /** A habit's own page, like a todo's: everything about it in one place. */
 export function HabitPage({ habitId }: { habitId: string }) {
-  const today = format(new Date(), 'yyyy-MM-dd')
+  const today = format(useNow(), 'yyyy-MM-dd')
   const habit = useLocalQuery('getHabitsWithStatus', { today }).find(
     (h) => h._id === habitId,
   )
@@ -84,7 +84,7 @@ function LoadedHabit({
   const Icon = meta.icon
   const breaking = habit.goal === 'break'
 
-  const stripStart = format(subDays(new Date(), 83), 'yyyy-MM-dd')
+  const stripStart = format(subDays(new Date(`${today}T00:00`), 83), 'yyyy-MM-dd')
 
   const completions = useLocalQuery('getHabitCompletions', {
     habitId: habit._id,
@@ -424,8 +424,9 @@ function WeeksSheet({
   const kept = useMemo(() => new Set(completions), [completions])
 
   const weeks = useMemo(() => {
-    const gridStart = startOfWeek(subDays(new Date(), 83), { weekStartsOn: 1 })
-    const gridEnd = endOfWeek(new Date(), { weekStartsOn: 1 })
+    const day = new Date(`${today}T00:00`)
+    const gridStart = startOfWeek(subDays(day, 83), { weekStartsOn: 1 })
+    const gridEnd = endOfWeek(day, { weekStartsOn: 1 })
     const allDays = eachDayOfInterval({ start: gridStart, end: gridEnd })
 
     const grid: Array<Array<Date>> = []
@@ -433,7 +434,7 @@ function WeeksSheet({
       grid.push(allDays.slice(i, i + 7))
     }
     return grid
-  }, [])
+  }, [today])
 
   const dayLabels = ['M', '', 'W', '', 'F', '', '']
 
