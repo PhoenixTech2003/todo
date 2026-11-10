@@ -11,16 +11,31 @@ export const authClient = {
   useSession() {
     const [user, setUser] = useState<DesktopUser | null>()
     useEffect(() => {
-      let current = true
-      const load = () =>
-        void window.desktop.user().then((value) => {
-          if (current) setUser(value)
-        })
-      load()
-      window.addEventListener('online', load)
+      // Each load supersedes the last, so only the newest keeps retrying.
+      let run = 0
+      const load = async () => {
+        const mine = ++run
+        // Right after waking from sleep the network can be up before DNS or
+        // Wi-Fi is, so the lookup fails. While a session stands, keep asking;
+        // a null user here would keep sync off for good.
+        for (let delay = 1000; ; delay = Math.min(delay * 2, 30_000)) {
+          const value = await window.desktop.user()
+          if (mine !== run) return
+          if (value) return setUser(value)
+          const signedIn = await window.desktop.hasSession()
+          if (mine !== run) return
+          setUser((previous) => (signedIn ? (previous ?? null) : null))
+          if (!signedIn) return
+          await new Promise((resolve) => setTimeout(resolve, delay))
+          if (mine !== run) return
+        }
+      }
+      void load()
+      const reload = () => void load()
+      window.addEventListener('online', reload)
       return () => {
-        current = false
-        window.removeEventListener('online', load)
+        run++
+        window.removeEventListener('online', reload)
       }
     }, [])
     return {
