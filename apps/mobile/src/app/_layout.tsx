@@ -136,6 +136,10 @@ function RootStack() {
           options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
         />
         <Stack.Screen
+          name="note-task"
+          options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
+        />
+        <Stack.Screen
           name="habit/[id]"
           options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
         />

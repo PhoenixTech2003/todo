@@ -488,8 +488,15 @@ function NoteTaskRow({
       ? theme.mutedForeground
       : priorityColor(theme, task.priority)
   return (
-    <View
-      className="mx-3 mb-3 flex-row items-center gap-3 rounded-2xl border px-4 py-3"
+    <Pressable
+      onPress={() =>
+        router.push({
+          pathname: '/note-task',
+          params: { noteId: task.noteId, entryId: task.entryId },
+        })
+      }
+      accessibilityHint="Opens the task from Notes"
+      className="mx-3 mb-3 flex-row items-center gap-3 rounded-2xl border px-4 py-3 active:opacity-80"
       style={{
         backgroundColor: theme.taskBackground,
         borderColor: theme.hairline,
@@ -529,6 +536,6 @@ function NoteTaskRow({
       >
         <CalendarMinus size={18} color={theme.mutedForeground} />
       </Pressable>
-    </View>
+    </Pressable>
   )
 }

@@ -5,6 +5,7 @@ import {
   SendHorizontal,
 } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Docket, DocketHeader, DocketRow, GUTTER } from '../docket'
 import { PaginationController } from '../pagination-controller'
@@ -142,16 +143,29 @@ function NoteTaskRow({
   onTransfer: (task: NoteListTask) => void
 }) {
   const due = gutterTime(task.dueDate, task.dueTime)
+  const navigate = useNavigate()
   return (
     <DocketRow
+      onClick={() =>
+        void navigate({
+          to: '/notes/$noteId/$entryId',
+          params: { noteId: task.noteId, entryId: task.entryId },
+        })
+      }
       style={
         { '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties
       }
-      className={cn('spine bg-card', task.completed && 'spine-drained')}
+      className={cn(
+        'spine cursor-pointer bg-card hover:bg-accent/45',
+        task.completed && 'spine-drained',
+      )}
     >
       <button
         type="button"
-        onClick={() => onToggle(task)}
+        onClick={(e) => {
+          e.stopPropagation()
+          onToggle(task)
+        }}
         className={cn(
           'mt-px relative flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border',
           'transition-[background-color,border-color] duration-[var(--dur-2)] ease-[var(--ease-out)] active:scale-95',
@@ -213,7 +227,10 @@ function NoteTaskRow({
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => onTransfer(task)}
+              onClick={(e) => {
+                e.stopPropagation()
+                onTransfer(task)
+              }}
               className="-my-1 text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
               aria-label={`Transfer ${task.title} to ${place}`}
             >

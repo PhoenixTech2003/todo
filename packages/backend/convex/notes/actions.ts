@@ -3,9 +3,17 @@ import type { Infer } from 'convex/values'
 import { action, internalAction } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
-import { notesApiUrl, notesAppUrl, secret, sha256, transferredValidator } from './model'
+import {
+  notesApiUrl,
+  notesAppUrl,
+  secret,
+  sha256,
+  taskEntryValidator,
+  transferredValidator,
+} from './model'
 import { calendarStart } from './calendar'
 import type { ActionCtx } from '../_generated/server'
+import { noteTasksValidator } from '../planner/model'
 import type { NoteTasks } from '../planner/model'
 import type { Priority } from '../planner/validators'
 
@@ -272,6 +280,74 @@ export function noteListTasks(tasks: Array<Record<string, unknown>>) {
   }))
 }
 
+/** One brainstorming task as it stands in its note, read from Notes now. */
+async function findNoteTask(
+  ctx: ActionCtx,
+  owner: string,
+  noteId: string,
+  entryId: string,
+) {
+  let notes: Array<NoteTasks> = []
+  try {
+    const body = (await callNotes(ctx, owner, '/todo/tasks', {})) as {
+      notes?: Array<NoteTasks>
+    } | null
+    if (!body) throw new ConvexError('Connect Notes first')
+    notes = body.notes ?? []
+  } catch (error) {
+    if (error instanceof ConvexError) throw error
+    console.error('Unable to read tasks from Notes', error)
+    throw new ConvexError('Notes could not be reached. Try again.')
+  }
+  const note = notes.find((n) => n.noteId === noteId)
+  return { note, task: note?.tasks.find((t) => t.entryId === entryId) }
+}
+
+/**
+ * A brainstorming task with its description, subtasks and reminders, for its
+ * preview page; null once it has left Notes' open tasks.
+ */
+export const noteTask = action({
+  args: { noteId: v.string(), entryId: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      noteTitle: v.string(),
+      link: noteTasksValidator.fields.link,
+      task: taskEntryValidator,
+    }),
+  ),
+  handler: async (ctx, { noteId, entryId }) => {
+    const user = await authComponent.getAuthUser(ctx)
+    const { note, task } = await findNoteTask(ctx, user._id, noteId, entryId)
+    if (!note || !task) return null
+    return {
+      noteTitle: note.noteTitle,
+      link: note.link,
+      task: {
+        entryId: task.entryId,
+        title: task.title,
+        description: task.description,
+        dueDate: task.dueDate,
+        dueTime: task.dueTime,
+        reminders: task.reminders,
+        priority: task.priority,
+        recurrence: task.recurrence,
+        createdAt: task.createdAt,
+        subtasks: task.subtasks.map((subtask) => ({
+          entryId: subtask.entryId,
+          title: subtask.title,
+          description: subtask.description,
+          dueDate: subtask.dueDate,
+          dueTime: subtask.dueTime,
+          reminders: subtask.reminders,
+          completed: subtask.completed,
+        })),
+      },
+    }
+  },
+})
+
 /**
  * Sends a brainstorming task to the list its note names, from that list's
  * page, or to the inbox when it names none; then marks it transferred in its note.
@@ -292,20 +368,7 @@ export async function transferNoteTaskFor(
   { noteId, entryId, timeZone }: { noteId: string; entryId: string; timeZone: string },
 ) {
   // Read now, so the todo gets the task as it is, subtasks and all.
-  let notes: Array<NoteTasks> = []
-  try {
-    const body = (await callNotes(ctx, owner, '/todo/tasks', {})) as {
-      notes?: Array<NoteTasks>
-    } | null
-    if (!body) throw new ConvexError('Connect Notes first')
-    notes = body.notes ?? []
-  } catch (error) {
-    if (error instanceof ConvexError) throw error
-    console.error('Unable to read tasks from Notes', error)
-    throw new ConvexError('Notes could not be reached. Try again.')
-  }
-  const note = notes.find((n) => n.noteId === noteId)
-  const task = note?.tasks.find((t) => t.entryId === entryId)
+  const { note, task } = await findNoteTask(ctx, owner, noteId, entryId)
   if (!note || !task) throw new ConvexError('That task is no longer open in Notes')
   const items = await ctx.runMutation(internal.notes.mutations.transfer, {
     owner,

@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import {
   addDays,
@@ -32,7 +32,7 @@ import type { ReactNode } from 'react'
 import type { Todo, TodoLocation } from '@/types/global'
 import type { MoneyItem } from '@/hooks/use-money-calendar'
 import type { NoteTask } from '@/hooks/use-note-calendar'
-import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { useLocalMutation, useLocalQuery, useNow } from '@/state/hooks'
 import { CreateCalendarTaskDialog } from '@/components/app/calendar/create-calendar-task-dialog'
 import { BackButton } from '@/components/app/back-button'
 import { Docket, DocketEmpty } from '@/components/app/docket'
@@ -303,6 +303,7 @@ function CalendarTaskRow({
 }) {
   const removeFromDate = useLocalMutation('removeTodoFromDate')
   const moveToDate = useLocalMutation('moveTodoToDate')
+  const navigate = useNavigate()
 
   const spineColor = {
     high: 'var(--destructive)',
@@ -322,13 +323,16 @@ function CalendarTaskRow({
 
   return (
     <div
+      onClick={() =>
+        void navigate({ to: '/todos/$todoId', params: { todoId: todo._id } })
+      }
       style={{ '--spine': spineColor } as React.CSSProperties}
       className={cn(
-        'spine group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4',
+        'spine group grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4 hover:bg-accent/45',
         todo.status === 'completed' && 'spine-drained',
       )}
     >
-      <div className="mt-0.5">
+      <div className="mt-0.5" onClick={(e) => e.stopPropagation()}>
         <TodoCheckInput todo={todo} />
       </div>
 
@@ -347,11 +351,13 @@ function CalendarTaskRow({
             {todo.dueTime ?? 'Any time'}
           </time>
           <span className="text-muted-foreground/30">/</span>
-          <TaskLocation location={todo.location} />
+          <span className="min-w-0" onClick={(e) => e.stopPropagation()}>
+            <TaskLocation location={todo.location} />
+          </span>
         </div>
       </div>
 
-      <div className="flex">
+      <div className="flex" onClick={(e) => e.stopPropagation()}>
         {todo.status !== 'completed' && (
           <MoveButton
             title={todo.title}
@@ -419,6 +425,7 @@ function NoteTaskRow({
   onTransfer: (task: NoteTask) => Promise<void>
   onMove: (moving: Moving) => void
 }) {
+  const navigate = useNavigate()
   const handleRemove = () => {
     toast.promise(onRemove(task), {
       loading: 'Removing task from the day…',
@@ -441,10 +448,16 @@ function NoteTaskRow({
 
   return (
     <div
+      onClick={() =>
+        void navigate({
+          to: '/notes/$noteId/$entryId',
+          params: { noteId: task.noteId, entryId: task.entryId },
+        })
+      }
       style={
         { '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties
       }
-      className="spine group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4"
+      className="spine group grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-card py-3 pr-2 pl-4 hover:bg-accent/45"
     >
       <NotebookPen
         className="mt-0.5 size-4 text-muted-foreground"
@@ -472,7 +485,7 @@ function NoteTaskRow({
         </div>
       </div>
 
-      <div className="flex">
+      <div className="flex" onClick={(e) => e.stopPropagation()}>
         {/* A note that names no list sends its tasks to the inbox. */}
         <Tooltip>
           <TooltipTrigger asChild>
@@ -737,7 +750,7 @@ function MonthLedger({ toggle }: { toggle: ReactNode }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const isMobile = useIsMobile()
-  const today = new Date()
+  const today = useNow()
   const month = parseCalendarMonth(search.month, today)
   const { monthStart, monthEnd, weeks } = getMonthGrid(month)
   const requestedDate = parseCalendarDate(search.date)
@@ -1006,7 +1019,7 @@ type TimelineDay = {
  * tasks scroll by. "Go to a date" starts the timeline from any day.
  */
 function TimelineView({ toggle }: { toggle: ReactNode }) {
-  const today = dateKey(new Date())
+  const today = dateKey(useNow())
   // The first day on the timeline: today, or the day picked.
   const [from, setFrom] = useState(today)
   const to = dateKey(addDays(parseISO(from), HORIZON_DAYS))

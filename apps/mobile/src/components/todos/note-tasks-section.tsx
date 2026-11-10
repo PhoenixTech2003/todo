@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { ListChecks, NotebookPen, SendHorizontal } from 'lucide-react-native'
 import { Checkbox, Docket, DocketHeader, IconButton } from '@/components/ui'
 import { gutterTime } from '@/lib/todo-time'
@@ -138,6 +139,13 @@ function NoteTaskRow({
       title={task.title}
       done={task.completed}
       due={gutterTime(task.dueDate, task.dueTime)}
+      onPress={() =>
+        router.push({
+          pathname: '/note-task',
+          params: { noteId: task.noteId, entryId: task.entryId },
+        })
+      }
+      accessibilityHint="Opens the task from Notes"
       meta={
         <>
           <TaskChip icon={NotebookPen} label="Not transferred" maxWidth={130} />
