@@ -587,7 +587,8 @@ export function SheetBody({
           // Android only coordinates nested gestures when content can scroll.
           minHeight: android ? viewportHeight + 1 : undefined,
           padding: 24,
-          paddingTop: android ? 8 : 32,
+          // Room for the close button above the first line.
+          paddingTop: android ? 36 : 60,
           paddingBottom: insets.bottom + 32,
           gap: 24,
         }}
@@ -618,6 +619,16 @@ export function SheetBody({
           />
         </View>
       )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close"
+        hitSlop={8}
+        onPress={() => navigation.goBack()}
+        className="absolute right-4 size-9 items-center justify-center rounded-full bg-muted active:opacity-70"
+        style={{ top: android ? 20 : 16 }}
+      >
+        <X size={18} color={theme.foreground} />
+      </Pressable>
     </View>
   )
 }

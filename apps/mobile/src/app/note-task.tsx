@@ -1,15 +1,28 @@
 import { Text } from '@/components/typography'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Check, NotebookPen, SendHorizontal } from 'lucide-react-native'
-import { ActivityIndicator, View } from 'react-native'
+import { Bell, NotebookPen, Repeat, SendHorizontal } from 'lucide-react-native'
+import { View } from 'react-native'
 import { useState } from 'react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
 import { describeReminders } from '@todo/backend/convex/notifications/reminderTimes'
 import type { ReactNode } from 'react'
 import type { NoteTaskDetails } from '@/components/todos/use-note-task'
 import { useNoteTask } from '@/components/todos/use-note-task'
-import { gutterColor } from '@/components/todos/todo-row'
-import { Button, Caption, Docket, DocketHeader, SheetBody } from '@/components/ui'
+import {
+  PriorityChip,
+  TaskCard,
+  TaskChip,
+  gutterColor,
+} from '@/components/todos/todo-row'
+import { Skeleton } from '@/components/paging'
+import {
+  Button,
+  Caption,
+  Docket,
+  DocketEmpty,
+  DocketHeader,
+  SheetBody,
+} from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
@@ -30,6 +43,38 @@ function Particular({
   )
 }
 
+/** A tick that only shows: Notes owns this task until it is transferred. */
+function Tick({ checked, size = 24 }: { checked: boolean; size?: number }) {
+  const theme = useTheme()
+  return (
+    <View
+      accessible={false}
+      className="items-center justify-center"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 4,
+        borderWidth: checked ? 0 : 1.5,
+        borderColor: theme.controlBorder,
+        backgroundColor: checked ? theme.primary : theme.card,
+        opacity: checked ? 1 : 0.7,
+      }}
+    >
+      {checked && (
+        <Text
+          style={{
+            color: theme.primaryForeground,
+            fontSize: size * 0.62,
+            fontWeight: '800',
+          }}
+        >
+          ✓
+        </Text>
+      )}
+    </View>
+  )
+}
+
 /**
  * A brainstorming task still in Notes, laid out like a todo's sheet. It can't
  * be changed here; transferring it makes it a todo.
@@ -39,13 +84,22 @@ export default function NoteTaskSheet() {
     noteId: string
     entryId: string
   }>()
-  const theme = useTheme()
   const { loaded, transfer } = useNoteTask(noteId, entryId)
 
   if (loaded.status === 'loading')
     return (
       <SheetBody>
-        <ActivityIndicator color={theme.mutedForeground} />
+        <View
+          className="gap-3"
+          accessibilityLabel="Loading the task from Notes"
+          accessibilityRole="progressbar"
+        >
+          <Skeleton width="80%" height={30} radius={8} />
+          <Skeleton width="45%" height={22} radius={8} />
+        </View>
+        <Skeleton width="100%" height={52} radius={16} />
+        <Skeleton width="100%" height={96} radius={24} />
+        <Skeleton width="100%" height={220} radius={24} />
       </SheetBody>
     )
   if (loaded.status === 'error' || !loaded.details)
@@ -79,6 +133,10 @@ function LoadedNoteTask({
   const place = link ? link.listTitle : 'the inbox'
   const subtasks = task.subtasks.filter((subtask) => subtask.title.trim())
   const done = subtasks.filter((subtask) => subtask.completed).length
+  const accent =
+    task.priority === 'none'
+      ? theme.mutedForeground
+      : priorityColor(theme, task.priority)
 
   const handleTransfer = () => {
     setSending(true)
@@ -103,37 +161,59 @@ function LoadedNoteTask({
 
   return (
     <SheetBody>
-      <View className="flex-row items-start gap-3">
-        <View className="pt-2">
-          <NotebookPen
-            size={22}
-            color={
-              task.priority === 'none'
-                ? theme.mutedForeground
-                : priorityColor(theme, task.priority)
-            }
-          />
+      <View className="gap-3">
+        <View className="flex-row items-start gap-3">
+          <View
+            className="mt-0.5 size-[30px] items-center justify-center rounded-[9px]"
+            style={{ backgroundColor: `${accent}1f` }}
+          >
+            <NotebookPen size={16} color={accent} />
+          </View>
+          <Text className="flex-1 text-[28px] font-sans-semibold leading-9 tracking-tight text-foreground">
+            {task.title}
+          </Text>
+          <Text
+            className="pt-1.5 font-sans-semibold text-sm"
+            style={{ color: gutterColor(theme, due.tone) }}
+          >
+            {due.short}
+          </Text>
         </View>
-        <Text className="flex-1 text-[28px] font-sans-semibold leading-9 tracking-tight text-foreground">
-          {task.title}
-        </Text>
-        <Text
-          className="pt-1.5 font-sans-semibold text-sm"
-          style={{ color: gutterColor(theme, due.tone) }}
-        >
-          {due.short}
-        </Text>
+        <View className="flex-row flex-wrap gap-2">
+          <TaskChip icon={NotebookPen} label="Not transferred" />
+          <TaskChip
+            label={noteTitle || 'Untitled'}
+            accessibilityLabel={`From the note ${noteTitle || 'Untitled'}`}
+            maxWidth={180}
+          />
+          {task.priority !== 'none' && (
+            <PriorityChip priority={task.priority} accent={accent} />
+          )}
+          {task.recurrence && (
+            <TaskChip
+              icon={Repeat}
+              label={describeRecurrence(task.recurrence)}
+              maxWidth={180}
+            />
+          )}
+        </View>
       </View>
-      <Caption numberOfLines={1}>Notes / {noteTitle || 'Untitled'}</Caption>
-      <Button
-        label={sending ? 'Transferring…' : `Transfer to ${place}`}
-        icon={SendHorizontal}
-        disabled={sending}
-        onPress={handleTransfer}
-      />
 
-      <View className="rounded-[24px] border border-hairline bg-card px-5 py-4">
-        <Caption className="mb-2 uppercase tracking-widest">Description</Caption>
+      <View className="gap-2">
+        <Button
+          label={sending ? 'Transferring…' : `Transfer to ${place}`}
+          icon={SendHorizontal}
+          disabled={sending}
+          onPress={handleTransfer}
+        />
+        <Caption className="text-center">
+          This task lives in Notes. Transfer it to edit, focus on or plan it
+          here.
+        </Caption>
+      </View>
+
+      <View className="gap-1 rounded-[24px] border border-hairline bg-card px-5 py-4">
+        <Caption className="uppercase tracking-widest">Description</Caption>
         <Text
           className={cn(
             'text-[15px] leading-6',
@@ -142,7 +222,7 @@ function LoadedNoteTask({
               : 'text-muted-foreground',
           )}
         >
-          {task.description.trim() || 'No description.'}
+          {task.description.trim() || 'No description'}
         </Text>
       </View>
 
@@ -158,18 +238,26 @@ function LoadedNoteTask({
           </Text>
         </Particular>
         <Particular label="Remind">
-          <Text
-            className={cn(
-              'text-sm',
-              task.reminders.length
-                ? 'text-foreground'
-                : 'text-muted-foreground',
-            )}
-          >
-            {task.reminders.length
-              ? describeReminders(task.reminders)
-              : 'None'}
-          </Text>
+          <View className="flex-row items-center gap-2">
+            <Bell
+              size={14}
+              color={
+                task.reminders.length ? theme.primary : theme.mutedForeground
+              }
+            />
+            <Text
+              className={cn(
+                'text-sm',
+                task.reminders.length
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
+              )}
+            >
+              {task.reminders.length
+                ? describeReminders(task.reminders)
+                : 'No reminder'}
+            </Text>
+          </View>
         </Particular>
         <Particular label="Repeats">
           <Text className="text-sm text-foreground">
@@ -187,12 +275,7 @@ function LoadedNoteTask({
             </Text>
           </View>
         </Particular>
-        <Particular label="Status">
-          <Text className="text-sm text-muted-foreground">
-            In Notes, not transferred
-          </Text>
-        </Particular>
-        <Particular label="List">
+        <Particular label="Goes to">
           <Text className="text-sm text-foreground">
             {link ? `${link.workspaceTitle} / ${link.listTitle}` : 'Inbox'}
           </Text>
@@ -204,45 +287,37 @@ function LoadedNoteTask({
           label="Subtasks"
           count={subtasks.length ? done : undefined}
         />
+        {subtasks.length > 0 && (
+          <View className="mb-3 h-1 bg-sunken">
+            <View
+              className="h-full bg-primary"
+              style={{ width: `${(done / subtasks.length) * 100}%` }}
+            />
+          </View>
+        )}
         {subtasks.length === 0 ? (
-          <Text className="px-4 py-4 text-sm text-muted-foreground">
-            No subtasks.
-          </Text>
+          <DocketEmpty>No subtasks in this task.</DocketEmpty>
         ) : (
           subtasks.map((subtask) => (
-            <View
+            <TaskCard
               key={subtask.entryId}
-              className="flex-row items-center gap-3 px-4 py-2.5"
-            >
-              <View
-                className="size-5 items-center justify-center rounded-md border"
-                style={{
-                  borderColor: subtask.completed
-                    ? theme.primary
-                    : theme.hairline,
-                  backgroundColor: subtask.completed
-                    ? theme.primary
-                    : 'transparent',
-                }}
-              >
-                {subtask.completed && (
-                  <Check size={13} strokeWidth={3.5} color={theme.background} />
-                )}
-              </View>
-              <Text
-                className="flex-1 text-[15px]"
-                style={{
-                  color: subtask.completed
-                    ? theme.mutedForeground
-                    : theme.foreground,
-                  textDecorationLine: subtask.completed
-                    ? 'line-through'
-                    : 'none',
-                }}
-              >
-                {subtask.title}
-              </Text>
-            </View>
+              check={<Tick checked={subtask.completed} />}
+              title={subtask.title}
+              done={subtask.completed}
+              due={gutterTime(
+                subtask.dueDate || undefined,
+                subtask.dueTime || undefined,
+              )}
+              meta={
+                subtask.reminders.length > 0 && !subtask.completed ? (
+                  <TaskChip
+                    icon={Bell}
+                    label={describeReminders(subtask.reminders)}
+                    color={theme.primary}
+                  />
+                ) : undefined
+              }
+            />
           ))
         )}
       </Docket>
