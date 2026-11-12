@@ -195,7 +195,7 @@ export default function EditTodo() {
           </Text>
         </Pressable>
       )}
-      <DueFields due$={form$.due} />
+      <DueFields due$={form$.due} agenda />
       <ReminderField reminders$={form$.reminders} due={due} />
       {due.date ? (
         <View className="gap-3">

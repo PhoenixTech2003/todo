@@ -13,6 +13,7 @@ import {
 } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
+import { AgendaMonthSheet } from './day-agenda'
 import { TimePicker } from '@/components/ui/time-picker'
 import { dateKey, getMonthGrid } from '@/lib/calendar-month'
 import { cn } from '@/lib/utils'
@@ -59,9 +60,15 @@ const WEEKDAY_HEAD = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 export function MonthSheet({
   selected,
   onSelect,
+  onMonthChange,
+  decorateDay,
 }: {
   selected?: Date
   onSelect: (date: Date) => void
+  /** Told whenever the sheet shows another month. */
+  onMonthChange?: (month: Date) => void
+  /** Wraps a day's button, e.g. in a hover card of what is due that day. */
+  decorateDay?: (day: Date, cell: React.ReactElement) => React.ReactNode
 }) {
   const today = startOfDay(new Date())
   const [month, setMonth] = useState(() => startOfMonth(selected ?? today))
@@ -77,6 +84,11 @@ export function MonthSheet({
     if (selected) setFocused(selected)
     // Keyed on the day itself: paging months with ‹ › must not be yanked back.
   }, [selected ? dateKey(selected) : undefined])
+
+  useEffect(() => {
+    onMonthChange?.(month)
+    // Only the month matters; a new callback each render must not re-fire it.
+  }, [month.getTime()])
 
   useEffect(() => {
     if (!wantsFocus.current) return
@@ -167,7 +179,7 @@ export function MonthSheet({
               const isSelected = selected ? isSameDay(day, selected) : false
               const isToday = isSameDay(day, today)
               const outside = !isSameMonth(day, month)
-              return (
+              const cell = (
                 <button
                   key={dateKey(day)}
                   type="button"
@@ -193,6 +205,7 @@ export function MonthSheet({
                   {format(day, 'd')}
                 </button>
               )
+              return decorateDay ? decorateDay(day, cell) : cell
             })}
           </div>
         ))}
@@ -243,9 +256,12 @@ export function TimeRail({
 export function DateLeaf({
   value,
   onChange,
+  withAgenda = false,
 }: {
   value?: Date
   onChange: (date: Date) => void
+  /** Mark days that already have tasks, and show them on hover. */
+  withAgenda?: boolean
 }) {
   const time = value ? format(value, 'HH:mm') : '00:00'
 
@@ -265,7 +281,11 @@ export function DateLeaf({
 
   return (
     <div>
-      <MonthSheet selected={value} onSelect={selectDay} />
+      {withAgenda ? (
+        <AgendaMonthSheet selected={value} onSelect={selectDay} />
+      ) : (
+        <MonthSheet selected={value} onSelect={selectDay} />
+      )}
       <TimeRail value={time} onChange={selectTime} />
     </div>
   )

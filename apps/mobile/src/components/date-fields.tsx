@@ -46,11 +46,14 @@ export function Picker({
   value,
   onPick,
   children,
+  agenda = false,
 }: {
   mode: 'date' | 'time'
   value: Date
   onPick: (date: Date) => void
   children: ReactNode
+  /** The month marks and shows what is already due (date mode). */
+  agenda?: boolean
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -65,6 +68,7 @@ export function Picker({
       {mode === 'date' ? (
         <CalendarDialog
           open={open}
+          agenda={agenda}
           title="Pick a date"
           value={dateKey(value)}
           today={dateKey(new Date())}
@@ -99,9 +103,12 @@ const NONE: ReadonlySet<string> = new Set()
 export function DueFields({
   due$,
   label = 'Due',
+  agenda = false,
 }: {
   due$: Observable<Due>
   label?: string
+  /** Show what is already due on each day of the month picker. */
+  agenda?: boolean
 }) {
   const theme = useTheme()
   const due = useValue(due$)
@@ -129,6 +136,7 @@ export function DueFields({
       <View className="flex-row flex-wrap items-center gap-3">
         <Picker
           mode="date"
+          agenda={agenda}
           value={value}
           onPick={(date) => set({ date: format(date, 'yyyy-MM-dd') })}
         >

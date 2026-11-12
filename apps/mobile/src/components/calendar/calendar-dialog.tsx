@@ -4,10 +4,12 @@ import * as Haptics from 'expo-haptics'
 import { ChevronLeft, ChevronRight } from 'lucide-react-native'
 import { useState } from 'react'
 import { Modal, Pressable, View } from 'react-native'
+import type { ReactNode } from 'react'
 import { Button, Caption, IconButton } from '@/components/ui'
 import { dateKey, getMonthGrid } from '@/lib/calendar-month'
 import { cn } from '@/lib/cn'
 import { useTheme } from '@/lib/theme'
+import { AgendaMonth } from './day-agenda'
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -24,6 +26,17 @@ type MonthProps = {
   onClose: () => void
 }
 
+/** What the agenda adds to a month: tracking it, holding a day, a panel. */
+export type MonthExtras = {
+  onMonthChange?: (month: Date) => void
+  /** Holding a day, e.g. to peek at what is due on it. */
+  onHoldDay?: (date: string) => void
+  /** A day outlined as the one being looked at, `yyyy-MM-dd`. */
+  peeking?: string
+  /** Shown between the grid and the buttons. */
+  children?: ReactNode
+}
+
 /**
  * The month calendar in a card in the middle of the screen, drawn like the
  * calendar tab's month used to be. Days with something due carry a dot;
@@ -31,8 +44,13 @@ type MonthProps = {
  */
 export function CalendarDialog({
   open,
+  agenda = false,
   ...month
-}: MonthProps & { open: boolean }) {
+}: MonthProps & {
+  open: boolean
+  /** Mark days with todos and Notes tasks; hold one to see and move them. */
+  agenda?: boolean
+}) {
   return (
     <Modal
       visible={open}
@@ -46,13 +64,18 @@ export function CalendarDialog({
         className="flex-1 items-center justify-center bg-black/50 px-5"
       >
         {/* Keyed so each opening starts on the chosen day's month. */}
-        {open && <Month key={month.value} {...month} />}
+        {open &&
+          (agenda ? (
+            <AgendaMonth key={month.value} {...month} />
+          ) : (
+            <Month key={month.value} {...month} />
+          ))}
       </Pressable>
     </Modal>
   )
 }
 
-function Month({
+export function Month({
   title,
   value,
   today,
@@ -60,13 +83,19 @@ function Month({
   marked,
   onPick,
   onClose,
-}: MonthProps) {
+  onMonthChange,
+  onHoldDay,
+  peeking,
+  children,
+}: MonthProps & MonthExtras) {
   const theme = useTheme()
   const [month, setMonth] = useState(() => parseISO(value))
   const { weeks } = getMonthGrid(month)
   const shift = (amount: number) => {
     void Haptics.selectionAsync()
-    setMonth(addMonths(month, amount))
+    const next = addMonths(month, amount)
+    setMonth(next)
+    onMonthChange?.(next)
   }
 
   return (
@@ -118,6 +147,17 @@ function Month({
                   void Haptics.selectionAsync()
                   onPick(key)
                 }}
+                onLongPress={
+                  onHoldDay
+                    ? () => {
+                        void Haptics.impactAsync(
+                          Haptics.ImpactFeedbackStyle.Light,
+                        )
+                        onHoldDay(key)
+                      }
+                    : undefined
+                }
+                delayLongPress={300}
                 accessibilityRole="button"
                 accessibilityState={{ selected: chosen, disabled: blocked }}
                 accessibilityLabel={`${format(day, 'EEEE d MMMM')}${marked.has(key) ? ', has tasks' : ''}`}
@@ -131,6 +171,7 @@ function Month({
                     'size-9 items-center justify-center rounded-2xl',
                     chosen && 'bg-primary',
                     !chosen && key === today && 'border border-primary',
+                    !chosen && key === peeking && 'bg-muted',
                   )}
                 >
                   <Text
@@ -159,6 +200,7 @@ function Month({
           })}
         </View>
       ))}
+      {children}
       <View className="flex-row items-center justify-between px-3 pt-1">
         <Button
           label="Today"

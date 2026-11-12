@@ -119,7 +119,7 @@ export default function EditSubtask() {
         className="min-h-16"
         textAlignVertical="top"
       />
-      <DueFields due$={form$.due} />
+      <DueFields due$={form$.due} agenda />
       <ReminderField reminders$={form$.reminders} due={due} />
       <View className="gap-3">
         <Caption className="uppercase tracking-widest">Priority</Caption>
