@@ -270,7 +270,7 @@ export function WhenBands({
             <PopoverContent
               align="start"
               collisionPadding={12}
-              className="w-[min(22rem,calc(100vw-2rem))] overflow-hidden p-0"
+              className="w-[min(42rem,calc(100vw-2rem))] overflow-hidden p-0"
             >
               <DateLeaf value={due} onChange={onDueChange} withAgenda />
               <div className="flex items-center justify-end gap-2 border-t border-hairline px-3 py-2">

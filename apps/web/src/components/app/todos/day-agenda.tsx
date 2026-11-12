@@ -1,10 +1,16 @@
-import { useState } from 'react'
-import { addDays, endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
+import { useEffect, useRef, useState } from 'react'
+import {
+  addDays,
+  endOfMonth,
+  format,
+  parseISO,
+  startOfDay,
+  startOfMonth,
+} from 'date-fns'
 import { CalendarDays, NotebookPen } from 'lucide-react'
 import { toast } from 'sonner'
 import { MonthSheet } from './date-leaf'
 import { PRIORITY_SPINE } from './entry-fields'
-import type { ReactElement } from 'react'
 import type { Priority } from './entry-fields'
 import type { NoteTask } from '@/hooks/use-note-calendar'
 import type { Todo } from '@/types/global'
@@ -12,18 +18,13 @@ import { useNoteCalendar } from '@/hooks/use-note-calendar'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { dateKey } from '@/lib/calendar-month'
 import { cn } from '@/lib/utils'
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from '@/components/ui/hover-card'
 
 /**
  * ── What else is on that day ──
  *
- * The due-date month, with every day that already has work marked. Hovering
- * a marked day shows its todos and its Notes brainstorming tasks, each with
- * enough to recognise it and quick moves to another day.
+ * The due-date month, with every day that already has work marked, beside a
+ * panel of one day's todos and Notes brainstorming tasks, each with enough to
+ * recognise it and quick moves to another day.
  */
 
 type AgendaItem =
@@ -80,7 +81,11 @@ function useMonthAgenda(month: Date) {
   return { byDate, move }
 }
 
-/** The due-date month with each day's tasks a hover away. */
+/**
+ * The due-date month beside the tasks of one day: the day under the pointer
+ * (or keyboard focus) while browsing, otherwise the chosen day. Nothing
+ * floats, so the list can be scrolled and acted on without it closing.
+ */
 export function AgendaMonthSheet({
   selected,
   onSelect,
@@ -89,79 +94,89 @@ export function AgendaMonthSheet({
   onSelect: (date: Date) => void
 }) {
   const [month, setMonth] = useState(() => startOfMonth(selected ?? new Date()))
+  const [hovered, setHovered] = useState<Date>()
+  // A day takes the panel once the pointer rests on it, so crossing the row
+  // on the way to the panel doesn't swap what it shows.
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const rest = (day: Date) => {
+    clearTimeout(resting.current)
+    resting.current = setTimeout(() => setHovered(day), 180)
+  }
+  // Picking a day shows that day.
+  const selectedKey = selected ? dateKey(selected) : undefined
+  useEffect(() => {
+    setHovered(undefined)
+  }, [selectedKey])
+  useEffect(() => () => clearTimeout(resting.current), [])
   const { byDate, move } = useMonthAgenda(month)
+  const shown = hovered ?? selected ?? startOfDay(new Date())
+  const items = byDate.get(dateKey(shown)) ?? []
 
   return (
-    <MonthSheet
-      selected={selected}
-      onSelect={onSelect}
-      onMonthChange={setMonth}
-      decorateDay={(day, cell) => {
-        const items = byDate.get(dateKey(day))
-        if (!items?.length) return cell
-        return (
-          <DayHoverCard
-            key={dateKey(day)}
-            day={day}
-            items={items}
-            move={move}
-            cell={cell}
-          />
-        )
-      }}
-    />
-  )
-}
-
-function DayHoverCard({
-  day,
-  items,
-  move,
-  cell,
-}: {
-  day: Date
-  items: Array<AgendaItem>
-  move: (item: AgendaItem, dueDate: string) => void
-  cell: ReactElement
-}) {
-  return (
-    <HoverCard openDelay={250} closeDelay={120}>
-      {/* The day keeps its button; a dot beneath says something is due. */}
-      <span className="relative flex justify-center">
-        <HoverCardTrigger asChild>{cell}</HoverCardTrigger>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute bottom-0 size-1 rounded-full bg-primary"
-        />
-      </span>
-      <HoverCardContent
-        side="right"
-        align="start"
-        collisionPadding={12}
-        className="edge-lit flex max-h-[min(26rem,70vh)] w-80 flex-col rounded-lg border-hairline bg-card p-0 shadow-elev-3"
+    <div className="flex flex-col sm:flex-row">
+      <div
+        className="shrink-0 sm:w-[22rem]"
+        onMouseLeave={() => clearTimeout(resting.current)}
       >
-        <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline bg-surface-sunken px-4 py-2">
+        <MonthSheet
+          selected={selected}
+          onSelect={onSelect}
+          onMonthChange={setMonth}
+          decorateDay={(day, cell) => (
+            <span
+              key={dateKey(day)}
+              className="relative flex justify-center"
+              onMouseEnter={() => rest(day)}
+              onFocus={() => setHovered(day)}
+            >
+              {cell}
+              {byDate.has(dateKey(day)) && (
+                // Something is already due that day.
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-0 size-1 rounded-full bg-primary"
+                />
+              )}
+            </span>
+          )}
+        />
+      </div>
+
+      <section
+        aria-label={`Due ${format(shown, 'EEEE d MMMM')}`}
+        aria-live="polite"
+        className="flex min-h-0 min-w-0 flex-1 flex-col border-t border-hairline sm:h-[17.5rem] sm:border-t-0 sm:border-l"
+      >
+        <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline px-3 py-2">
           <span className="label-meta text-foreground">
-            {format(day, 'EEEE d MMM')}
+            {format(shown, 'EEE d MMM')}
           </span>
           <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-            {items.length} {items.length === 1 ? 'task' : 'tasks'}
+            {items.length
+              ? `${items.length} ${items.length === 1 ? 'task' : 'tasks'}`
+              : 'Clear'}
           </span>
         </div>
-        {/* The slip's dialog locks wheel scrolling outside itself, and this
-            card is portalled out of it, so the list scrolls itself. */}
-        <ul
-          onWheel={(event) => {
-            event.currentTarget.scrollTop += event.deltaY
-          }}
-          className="min-h-0 flex-1 divide-y divide-hairline overflow-y-auto overscroll-contain"
-        >
-          {items.map((item) => (
-            <AgendaRow key={item.key} item={item} day={day} move={move} />
-          ))}
-        </ul>
-      </HoverCardContent>
-    </HoverCard>
+        {items.length ? (
+          // The slip's dialog locks wheel scrolling outside itself, and this
+          // popover is portalled out of it, so the list scrolls itself.
+          <ul
+            onWheel={(event) => {
+              event.currentTarget.scrollTop += event.deltaY
+            }}
+            className="max-h-64 min-h-0 flex-1 divide-y divide-hairline overflow-y-auto overscroll-contain sm:max-h-none"
+          >
+            {items.map((item) => (
+              <AgendaRow key={item.key} item={item} day={shown} move={move} />
+            ))}
+          </ul>
+        ) : (
+          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+            Nothing due. Rest on a day with a dot to see what is on it.
+          </p>
+        )}
+      </section>
+    </div>
   )
 }
 

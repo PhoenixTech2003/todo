@@ -3,7 +3,7 @@ import { addMonths, format, isSameMonth, parseISO } from 'date-fns'
 import * as Haptics from 'expo-haptics'
 import { ChevronLeft, ChevronRight } from 'lucide-react-native'
 import { useState } from 'react'
-import { Modal, Pressable, View } from 'react-native'
+import { Modal, Pressable, StyleSheet, View } from 'react-native'
 import type { ReactNode } from 'react'
 import { Button, Caption, IconButton } from '@/components/ui'
 import { dateKey, getMonthGrid } from '@/lib/calendar-month'
@@ -58,11 +58,15 @@ export function CalendarDialog({
       animationType="fade"
       onRequestClose={month.onClose}
     >
-      <Pressable
-        accessibilityLabel="Close the calendar"
-        onPress={month.onClose}
-        className="flex-1 items-center justify-center bg-black/50 px-5"
-      >
+      <View className="flex-1 items-center justify-center bg-black/50 px-5">
+        {/* The backdrop sits behind the card rather than around it: a
+            touchable around the card would take the touches its scrolling
+            day panel needs. */}
+        <Pressable
+          accessibilityLabel="Close the calendar"
+          onPress={month.onClose}
+          style={StyleSheet.absoluteFill}
+        />
         {/* Keyed so each opening starts on the chosen day's month. */}
         {open &&
           (agenda ? (
@@ -70,7 +74,7 @@ export function CalendarDialog({
           ) : (
             <Month key={month.value} {...month} />
           ))}
-      </Pressable>
+      </View>
     </Modal>
   )
 }
@@ -99,11 +103,7 @@ export function Month({
   }
 
   return (
-    // Taps inside the card stay inside it.
-    <Pressable
-      onPress={() => undefined}
-      className="w-full max-w-[400px] rounded-[28px] border border-hairline bg-card pb-3"
-    >
+    <View className="w-full max-w-[400px] rounded-[28px] border border-hairline bg-card pb-3">
       <Text
         accessibilityRole="header"
         numberOfLines={1}
@@ -210,6 +210,6 @@ export function Month({
         />
         <Button label="Cancel" variant="ghost" size="sm" onPress={onClose} />
       </View>
-    </Pressable>
+    </View>
   )
 }
