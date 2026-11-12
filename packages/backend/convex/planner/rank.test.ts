@@ -98,3 +98,38 @@ describe('nextCandidate', () => {
 it('nextDay crosses month ends', () => {
   expect(nextDay('2026-10-31')).toBe('2026-11-01')
 })
+
+describe('subtasks in a plan', () => {
+  const parent = { key: 'todo:big', title: 'Big' }
+
+  it('never plans a task alongside one of its subtasks', () => {
+    const ranked = rank(
+      [
+        task('sub:first', { priority: 'medium', parent }),
+        task('todo:big', { priority: 'medium' }),
+        task('sub:second', { priority: 'medium', parent }),
+        task('todo:other', { priority: 'medium' }),
+      ],
+      day,
+    )
+    const { important } = draftSlots(ranked)
+    expect(important).toContain('sub:first')
+    expect(important).toContain('sub:second')
+    expect(important).not.toContain('todo:big')
+  })
+
+  it('skips the subtasks of a task already planned', () => {
+    const ranked = rank(
+      [
+        task('todo:big', { priority: 'high' }),
+        task('sub:first', { priority: 'high', parent }),
+        task('todo:other', { priority: 'high' }),
+      ],
+      day,
+    )
+    expect(draftSlots(ranked).deep).toEqual(['todo:big'])
+    expect(nextCandidate(ranked, 'important', ['todo:big'])?.key).toBe(
+      'todo:other',
+    )
+  })
+})

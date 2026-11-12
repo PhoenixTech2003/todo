@@ -8,6 +8,7 @@ import { todoMarks } from '../todos/marks'
 import { scheduleTodo } from '../todos/schedule'
 import { insertNoteTask, taskEntryValidator, transferredValidator } from './model'
 import { queueCalendarPush } from './calendar'
+import { act } from '../agent/model'
 import type { Doc, Id } from '../_generated/dataModel'
 
 const CODE_LIFETIME = 10 * 60_000
@@ -135,6 +136,14 @@ export const reschedule = internalMutation({
     if ((dueDate && !DATE.test(dueDate)) || (dueTime && !TIME.test(dueTime)))
       throw new ConvexError('Send the day as YYYY-MM-DD and the time as HH:mm')
     const todo = (await find(ctx, 'todos', owner, todoId)) as Doc<'todos'> | null
+    // A subtask moves by the app's own action; its time and reminders follow.
+    if (!todo) {
+      const subTask = await find(ctx, 'subTasks', owner, todoId)
+      if (!subTask || subTask.deleted)
+        throw new ConvexError('That subtask is no longer in To-do')
+      await act(ctx, owner, 'moveSubTaskToDate', { subTaskId: todoId, dueDate })
+      return null
+    }
     if (
       !todo ||
       todo.status === 'completed' ||
@@ -164,6 +173,31 @@ export const reschedule = internalMutation({
     })
     await scheduleTodo(ctx, todo._id)
     await bumpHead(ctx, owner)
+    return null
+  },
+})
+
+/** Ticks a todo or subtask off from Notes' calendar, or reopens it. */
+export const complete = internalMutation({
+  args: { owner: v.string(), id: v.string(), completed: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { owner, id, completed }) => {
+    const todo = (await find(ctx, 'todos', owner, id)) as Doc<'todos'> | null
+    if (todo && !todo.deleted) {
+      await act(ctx, owner, 'toggleTodoStatus', {
+        todoId: id,
+        status: completed
+          ? 'completed'
+          : isPastDue(todo)
+            ? 'overdue'
+            : 'pending',
+      })
+      return null
+    }
+    const subTask = await find(ctx, 'subTasks', owner, id)
+    if (!subTask || subTask.deleted)
+      throw new ConvexError('That task is no longer in To-do')
+    await act(ctx, owner, 'toggleSubTask', { subTaskId: id, completed })
     return null
   },
 })

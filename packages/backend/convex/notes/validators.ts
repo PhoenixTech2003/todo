@@ -11,6 +11,9 @@ export const noteCalendarTaskValidator = v.object({
   dueTime: v.string(),
   /** Missing from snapshots a Notes deployment sent before it carried priority. */
   priority: v.optional(priorityValidator),
+  /** Set on a subtask: the task it belongs to. */
+  parentEntryId: v.optional(v.string()),
+  parentTitle: v.optional(v.string()),
 })
 
 /** A brainstorming task not yet in To-do, for the page of the list its note sends to. */

@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  CornerDownRight,
   FolderOpen,
   MoreHorizontal,
   NotebookPen,
@@ -86,9 +87,12 @@ type Item = {
   priorityInk?: string
   subtasks?: Array<string>
   done?: boolean
-  /** The todo or habit an accepted plan's entry stands for. */
+  /** The todo, subtask or habit an accepted plan's entry stands for. */
   todoId?: string
+  subTaskId?: string
   habitId?: string
+  /** A subtask's task, by title. */
+  parent?: string
 }
 
 type Edit = {
@@ -155,8 +159,13 @@ export function PlanBlocks({
         location: c?.location ?? (c?.note ? 'No list yet' : undefined),
         priorityInk: c ? PRIORITY_SPINE[c.priority] : undefined,
         subtasks: c?.subtasks,
-        done: c?.todoId ? done?.[c.todoId] : undefined,
+        done:
+          c?.todoId || c?.subTaskId
+            ? done?.[(c.todoId ?? c.subTaskId)!]
+            : undefined,
         todoId: c?.todoId,
+        subTaskId: c?.subTaskId,
+        parent: c?.parent?.title,
       }
     })
 
@@ -422,8 +431,16 @@ function EntryCard({
   /** The accepted plan's date: the entry can then be ticked off and opened. */
   day?: string
 }) {
-  const todo = useLocalQuery('getTodo', { todoId: item.todoId ?? '' })
+  const subTask = useLocalQuery('getSubTask', {
+    subTaskId: item.subTaskId ?? '',
+  })
+  // A planned subtask opens, and focuses, as part of its todo.
+  const parentTodo = useLocalQuery('getTodo', {
+    todoId: item.todoId ?? subTask?.todoId ?? '',
+  })
+  const todo = item.subTaskId ? null : parentTodo
   const toggleTodo = useLocalMutation('toggleTodoStatus')
+  const toggleSubTask = useLocalMutation('toggleSubTask')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
   const startFocus = useStartFocus()
   const tick = () => {
@@ -434,11 +451,15 @@ function EntryCard({
         date: day,
         completed: !item.done,
       })
+    else if (subTask)
+      void toggleSubTask({ subTaskId: subTask._id, completed: !item.done })
     else if (todo)
       void toggleTodo({ todoId: todo._id, status: nextStatus(todo) })
   }
   const tickable =
-    !!day && item.done !== undefined && (!!item.habitId || !!todo)
+    !!day &&
+    item.done !== undefined &&
+    (!!item.habitId || !!todo || !!subTask)
 
   return (
     <li className="group rounded-xl border border-hairline bg-card px-4 py-3.5 shadow-elev-1">
@@ -472,7 +493,11 @@ function EntryCard({
               item.done && 'text-muted-foreground line-through',
             )}
           >
-            {day && todo ? (
+            {day && subTask && parentTodo ? (
+              <TodoLink todo={parentTodo} className="hover:underline">
+                {subTask.title}
+              </TodoLink>
+            ) : day && todo ? (
               <TodoLink todo={todo} className="hover:underline">
                 {todo.title}
               </TodoLink>
@@ -485,7 +510,7 @@ function EntryCard({
                 {item.title}
               </Link>
             ) : (
-              (todo?.title ?? item.title)
+              (subTask?.title ?? todo?.title ?? item.title)
             )}
           </p>
           <Meta item={item} />
@@ -606,6 +631,12 @@ function Meta({ item }: { item: Item }) {
         )}
         {item.meta}
       </span>
+      {item.parent && (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <CornerDownRight className="size-3 shrink-0" />
+          <span className="truncate">{item.parent}</span>
+        </span>
+      )}
       {item.location && (
         <span className="inline-flex min-w-0 items-center gap-1">
           <FolderOpen className="size-3 shrink-0" />

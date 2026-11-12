@@ -128,15 +128,40 @@ export const selectors = {
       (t) => t.dueDate && t.dueDate >= a.startDate && t.dueDate <= a.endDate,
     ),
   }),
+  /**
+   * Subtasks with a day of their own in the range, each with its todo's
+   * title, priority and place, for the calendars.
+   */
+  getSubTasksForDateRange: (
+    r: Replica,
+    a: { startDate: string; endDate: string },
+  ) => {
+    const parents = new Map(todos(r).map((t) => [t._id as string, t]))
+    return rows(r, 'subTasks').flatMap((row) => {
+      const parent = row.todoId ? parents.get(row.todoId) : undefined
+      if (
+        !parent ||
+        !row.dueDate ||
+        row.dueDate < a.startDate ||
+        row.dueDate > a.endDate
+      )
+        return []
+      return [{ ...doc<'subTasks'>(row), parent }]
+    })
+  },
   /** Whether each of a plan's todos and habits is done, for its day. */
   getPlanProgress: (
     r: Replica,
     a: { todoIds: Array<string>; habitIds: Array<string>; date: string },
   ) => {
     const done: Record<string, boolean> = {}
+    // Todo and subtask IDs alike: a planned subtask is done when ticked.
     for (const id of a.todoIds) {
       const row = r[id]
-      done[id] = !!row && isLive(r, row) && row.status === 'completed'
+      done[id] =
+        !!row &&
+        isLive(r, row) &&
+        (row.kind === 'subTasks' ? !!row.completed : row.status === 'completed')
     }
     for (const id of a.habitIds) done[id] = false
     for (const row of allRecords(r))

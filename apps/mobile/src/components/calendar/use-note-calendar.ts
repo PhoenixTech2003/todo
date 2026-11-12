@@ -23,6 +23,7 @@ export function useNoteCalendar(from: string, to: string) {
   const fill = useAction(api.notes.actions.syncNoteCalendar)
   const reschedule = useAction(api.notes.actions.rescheduleNoteTask)
   const transferTask = useAction(api.notes.actions.transferNoteTask)
+  const completeTask = useAction(api.notes.actions.completeNoteTask)
   const filled = useRef(false)
   // Moves made since the snapshot taken at `after`.
   const [moves, setMoves] = useState<{
@@ -91,9 +92,30 @@ export function useNoteCalendar(from: string, to: string) {
     }
   }
 
+  /** Ticks a task or subtask off in its note; it leaves the calendar. */
+  async function complete(task: NoteTask) {
+    const key = taskKey(task)
+    setSending((current) => new Set(current).add(key))
+    try {
+      await completeTask({
+        noteId: task.noteId,
+        entryId: task.entryId,
+        completed: true,
+      })
+    } catch (error) {
+      setSending((current) => {
+        const next = new Set(current)
+        next.delete(key)
+        return next
+      })
+      throw error
+    }
+  }
+
   return {
     tasks,
     transfer,
+    complete,
     moveToDate,
     removeFromDate: (task: NoteTask) => moveToDate(task, ''),
   }

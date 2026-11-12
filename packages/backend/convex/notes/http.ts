@@ -124,6 +124,25 @@ export const reschedule = httpAction(async (ctx, request) => {
   return json({ ok: true })
 })
 
+/** Ticks a todo or subtask off from Notes' calendar, or reopens it. */
+export const complete = httpAction(async (ctx, request) => {
+  const owner = await ownerOf(ctx, request)
+  if (!owner) return fail('Not connected', 401)
+  const body = await readBody(request)
+  if (typeof body?.id !== 'string' || typeof body.completed !== 'boolean')
+    return fail('Send a todo or subtask ID and whether it is done')
+  try {
+    await ctx.runMutation(internal.notes.mutations.complete, {
+      owner,
+      id: body.id,
+      completed: body.completed,
+    })
+  } catch (error) {
+    return fail(error instanceof ConvexError ? String(error.data) : 'Unable to update this task')
+  }
+  return json({ ok: true })
+})
+
 /** Notes' snapshot of its open brainstorming tasks and its lists' tasks, sent after each change. */
 export const calendarMirror = httpAction(async (ctx, request) => {
   const owner = await ownerOf(ctx, request)

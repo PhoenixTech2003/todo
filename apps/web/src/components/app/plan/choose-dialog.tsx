@@ -60,12 +60,15 @@ export function ChooseDialog({
     return candidate ? (
       <CommandItem
         key={key}
-        value={`${candidate.title} ${key}`}
+        value={`${candidate.title} ${candidate.parent?.title ?? ''} ${key}`}
         onSelect={() => onPick(key)}
         className="flex-col items-start gap-0.5"
       >
         <span className="w-full truncate font-medium">{candidate.title}</span>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          {candidate.parent && (
+            <span className="max-w-40 truncate">↳ {candidate.parent.title}</span>
+          )}
           {reason(candidate, day)}
           {candidate.location && <span>{candidate.location}</span>}
           {candidate.note && (

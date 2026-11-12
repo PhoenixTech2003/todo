@@ -261,6 +261,12 @@ export function noteCalendarTasks(tasks: Array<Record<string, unknown>>) {
     dueDate: String(task.dueDate ?? ''),
     dueTime: String(task.dueTime ?? ''),
     priority: PRIORITIES.find((p) => p === task.priority) ?? 'none',
+    ...(typeof task.parentEntryId === 'string' && task.parentEntryId
+      ? {
+          parentEntryId: task.parentEntryId,
+          parentTitle: String(task.parentTitle ?? ''),
+        }
+      : {}),
   }))
 }
 

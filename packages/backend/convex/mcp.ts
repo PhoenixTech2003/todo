@@ -496,8 +496,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           owner: user.userId,
           planId,
         })
-        const fromNotes = [...input.deep, ...input.important].some((key) =>
-          key.startsWith('note:'),
+        const fromNotes = [...input.deep, ...input.important].some(
+          (key) => key.startsWith('note:') || key.startsWith('notesub:'),
         )
         if (plan.status === 'accepted' && fromNotes)
           await ctx.runAction(internal.agent.actions.updateAcceptedPlanFor, {

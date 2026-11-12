@@ -7,6 +7,7 @@ import { useObservable, useValue } from '@legendapp/state/react'
 import { useAction, useMutation } from 'convex/react'
 import { Check, ChevronRight, RotateCcw, Sparkles } from 'lucide-react-native'
 import { api } from '@todo/backend/convex/_generated/api'
+import { fromNotes } from '@todo/backend/convex/planner/edit'
 import { BLOCKS, PlanBlocks } from '@/components/plan/plan-blocks'
 import { errorText, usePlan } from '@/components/plan/use-plan'
 import type { Plan } from '@/components/plan/use-plan'
@@ -258,7 +259,7 @@ function Draft({
         .filter(
           (c) =>
             picked.has(c.key) &&
-            c.key.startsWith('note:') &&
+            fromNotes(c.key) &&
             c.note &&
             !c.note.listId,
         )
@@ -368,8 +369,8 @@ function Today({ plan }: { plan: Plan }) {
   const updateSlots = useMutation(api.planner.mutations.updateSlots)
   const picked = new Set([...plan.deep, ...plan.important])
   const todoIds = plan.candidates
-    .filter((c) => c.todoId && picked.has(c.key))
-    .map((c) => c.todoId!)
+    .filter((c) => (c.todoId || c.subTaskId) && picked.has(c.key))
+    .map((c) => (c.todoId ?? c.subTaskId)!)
   const done = useLocalQuery('getPlanProgress', {
     todoIds,
     habitIds: plan.rest,

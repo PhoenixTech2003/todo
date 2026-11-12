@@ -125,6 +125,11 @@ export default function PlanChoose() {
                 ? 'Focus habit'
                 : 'Habit'}
           </Caption>
+          {candidate?.parent && (
+            <Caption numberOfLines={1} className="max-w-40">
+              ↳ {candidate.parent.title}
+            </Caption>
+          )}
           {candidate?.location && <Caption>{candidate.location}</Caption>}
           {candidate?.note && (
             <NotebookPen size={11} color={theme.mutedForeground} />

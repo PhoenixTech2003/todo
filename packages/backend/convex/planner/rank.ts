@@ -58,6 +58,22 @@ export function eligible(ranked: Array<Candidate>, slot: Exclude<Slot, 'rest'>) 
   )
 }
 
+/**
+ * Whether `candidate` can join a plan that uses `taken`: not already in it,
+ * and not a task whose subtask is in it, nor a subtask whose task is.
+ */
+export function fitsPlan(
+  candidate: Candidate,
+  taken: ReadonlySet<string>,
+  ranked: Array<Candidate>,
+) {
+  if (taken.has(candidate.key)) return false
+  if (candidate.parent && taken.has(candidate.parent.key)) return false
+  return !ranked.some(
+    (c) => c.parent?.key === candidate.key && taken.has(c.key),
+  )
+}
+
 /** The best candidate for a slot that the plan does not use yet. */
 export function nextCandidate(
   ranked: Array<Candidate>,
@@ -65,14 +81,17 @@ export function nextCandidate(
   used: Iterable<string>,
 ) {
   const taken = new Set(used)
-  return eligible(ranked, slot).find((c) => !taken.has(c.key))
+  return eligible(ranked, slot).find((c) => fitsPlan(c, taken, ranked))
 }
 
 /** The draft's picks: candidate keys for deep work and the important block. */
 export function draftSlots(ranked: Array<Candidate>) {
-  const deep = eligible(ranked, 'deep')
-    .slice(0, SLOT_SIZE.deep)
-    .map((c) => c.key)
+  const deep: Array<string> = []
+  while (deep.length < SLOT_SIZE.deep) {
+    const next = nextCandidate(ranked, 'deep', deep)
+    if (!next) break
+    deep.push(next.key)
+  }
   const important: Array<string> = []
   while (important.length < SLOT_SIZE.important) {
     const next = nextCandidate(ranked, 'important', [...deep, ...important])

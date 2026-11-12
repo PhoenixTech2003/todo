@@ -21,6 +21,7 @@ http.route({
   handler: notes.disconnect,
 })
 http.route({ path: '/notes/calendar', method: 'POST', handler: notes.calendar })
+http.route({ path: '/notes/complete', method: 'POST', handler: notes.complete })
 http.route({
   path: '/notes/reschedule',
   method: 'POST',

@@ -185,7 +185,7 @@ async function ownedDraft(ctx: MutationCtx, owner: string, planId: Id<'plans'>) 
   return plan
 }
 
-/** Picked todos without a due date fall due on the planned day. */
+/** Picked todos and subtasks without a due date fall due on the planned day. */
 async function dueOnPlanDay(
   ctx: MutationCtx,
   owner: string,
@@ -194,6 +194,12 @@ async function dueOnPlanDay(
   timeZone: string | undefined,
 ) {
   for (const key of keys) {
+    if (key.startsWith('sub:')) {
+      const sub = (await find(ctx, 'subTasks', owner, key.slice(4))) as Doc<'subTasks'> | null
+      if (sub && !sub.deleted && !sub.dueDate)
+        await ctx.db.patch(sub._id, { dueDate: date, updatedAt: Date.now() })
+      continue
+    }
     if (!key.startsWith('todo:')) continue
     const todo = (await find(ctx, 'todos', owner, key.slice(5))) as Doc<'todos'> | null
     if (!todo || todo.deleted || todo.dueDate) continue
@@ -217,7 +223,9 @@ type Slots = { deep: Array<string>; important: Array<string>; rest: Array<string
 function checkSlots(plan: Doc<'plans'>, slots: Slots, todosOnly: boolean) {
   const keys = new Set(
     plan.candidates
-      .filter((c) => !todosOnly || c.key.startsWith('todo:'))
+      .filter(
+        (c) => !todosOnly || c.key.startsWith('todo:') || c.key.startsWith('sub:'),
+      )
       .map((c) => c.key),
   )
   const habits = new Set(plan.habits.map((h) => h.id))
@@ -347,6 +355,11 @@ export const commitAccept = internalMutation({
           dueDate: plan.date,
         })
         renamed.set(`note:${note.noteId}:${task.entryId}`, `todo:${item.todoId}`)
+        for (const sub of item.subtasks)
+          renamed.set(
+            `notesub:${note.noteId}:${task.entryId}:${sub.entryId}`,
+            `sub:${sub.subTaskId}`,
+          )
         items.push(item)
       }
       const workspace = await ctx.db.get(list.workspaceId)
@@ -368,18 +381,26 @@ export const commitAccept = internalMutation({
 
     const picked = [...next.deep, ...next.important]
     // Sent from the note itself since the draft: the plan keeps the todo.
+    const fromNotes = (key: string) =>
+      key.startsWith('note:') || key.startsWith('notesub:')
     for (const key of picked) {
-      if (!key.startsWith('note:') || renamed.has(key)) continue
+      if (!fromNotes(key) || renamed.has(key)) continue
+      const sub = key.startsWith('notesub:')
       const entry = await ctx.db
         .query('noteEntries')
         .withIndex('by_createdBy_and_entryId', (q) =>
-          q.eq('createdBy', owner).eq('entryId', key.split(':')[2]),
+          q.eq('createdBy', owner).eq('entryId', key.split(':')[sub ? 3 : 2]),
         )
         .unique()
+      if (sub) {
+        const row = entry?.subTaskId ? await ctx.db.get(entry.subTaskId) : null
+        if (row && !row.deleted) renamed.set(key, `sub:${row.clientId ?? row._id}`)
+        continue
+      }
       const todo = entry?.todoId ? await ctx.db.get(entry.todoId) : null
       if (todo && !todo.deleted) renamed.set(key, `todo:${todo.clientId ?? todo._id}`)
     }
-    if (slots && picked.some((key) => key.startsWith('note:') && !renamed.has(key)))
+    if (slots && picked.some((key) => fromNotes(key) && !renamed.has(key)))
       throw new ConvexError('That task is no longer in Notes')
     const before = new Set(slots ? [...plan.deep, ...plan.important] : [])
     await dueOnPlanDay(
@@ -393,7 +414,7 @@ export const commitAccept = internalMutation({
     // A note task that left its note since the draft was made drops out.
     const rename = (keys: Array<string>) =>
       keys.flatMap((key) =>
-        key.startsWith('note:') ? (renamed.has(key) ? [renamed.get(key)!] : []) : [key],
+        fromNotes(key) ? (renamed.has(key) ? [renamed.get(key)!] : []) : [key],
       )
     await ctx.db.patch(plan._id, {
       status: 'accepted',
@@ -407,7 +428,16 @@ export const commitAccept = internalMutation({
         const key = renamed.get(c.key)
         // The note's other tasks know its list now, so it isn't asked again.
         if (!key) return { ...c, location, note: { ...c.note!, listId: note.listId } }
-        return { ...c, key, todoId: key.slice(5), location }
+        const parent = c.parent && renamed.get(c.parent.key)
+        return key.startsWith('sub:')
+          ? {
+              ...c,
+              key,
+              subTaskId: key.slice(4),
+              location,
+              ...(parent && { parent: { ...c.parent!, key: parent } }),
+            }
+          : { ...c, key, todoId: key.slice(5), location }
       }),
     })
     await bumpHead(ctx, owner)

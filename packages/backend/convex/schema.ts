@@ -163,7 +163,8 @@ export default defineSchema({
     .index('sync_owner', ['createdBy'])
     .index('sync_client', ['createdBy', 'clientId'])
     .index('sync_updated', ['createdBy', 'updatedAt'])
-    .index('by_todo_id', ['todoId']),
+    .index('by_todo_id', ['todoId'])
+    .index('by_createdBy_dueDate', ['createdBy', 'dueDate']),
   /**
    * A todo's description as an append-only log of Automerge changes. Devices
    * merge it themselves; the server only orders and deduplicates.

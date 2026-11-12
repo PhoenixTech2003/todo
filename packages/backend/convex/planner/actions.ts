@@ -71,7 +71,15 @@ async function noteTransfers(
   keys: Array<string>,
   lists: Array<{ noteId: string; listId: string }>,
 ): Promise<CommitArgs['notes']> {
-  const picked = new Set(keys.filter((key) => key.startsWith('note:')))
+  // A planned Notes subtask goes across with its task.
+  const picked = new Set(
+    keys.flatMap((key) => {
+      if (key.startsWith('note:')) return [key]
+      if (!key.startsWith('notesub:')) return []
+      const [, noteId, entryId] = key.split(':')
+      return [`note:${noteId}:${entryId}`]
+    }),
+  )
   const chosen = new Map(lists.map((l) => [l.noteId, l.listId]))
   const notes: CommitArgs['notes'] = []
   if (!picked.size) return notes

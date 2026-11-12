@@ -334,8 +334,12 @@ function Draft({
 function Today({ plan }: { plan: Plan }) {
   const slots = useSaveSlots(plan)
   const todoIds = plan.candidates
-    .filter((c) => c.todoId && [...plan.deep, ...plan.important].includes(c.key))
-    .map((c) => c.todoId!)
+    .filter(
+      (c) =>
+        (c.todoId || c.subTaskId) &&
+        [...plan.deep, ...plan.important].includes(c.key),
+    )
+    .map((c) => (c.todoId ?? c.subTaskId)!)
   const done = useLocalQuery('getPlanProgress', {
     todoIds,
     habitIds: plan.rest,

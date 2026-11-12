@@ -80,7 +80,11 @@ export function isTimeZone(value: string) {
   }
 }
 
-/** Open todos, with the titles of their open subtasks. */
+/**
+ * Open todos, with the titles of their open subtasks, and those subtasks as
+ * candidates of their own. A subtask without a priority or a due date takes
+ * its todo's, so it ranks with the work it is part of.
+ */
 export async function todoCandidates(ctx: QueryCtx, owner: string) {
   const result: Array<Candidate> = []
   const places = new Map<string, string>()
@@ -117,17 +121,34 @@ export async function todoCandidates(ctx: QueryCtx, owner: string) {
         .withIndex('by_todoId', (q) => q.eq('todoId', todo._id))
         .first()
       const id = todo.clientId ?? todo._id
+      const location = await placeOf(todo.listId)
+      const open = subtasks.filter((s) => !s.deleted && !s.completed)
+      for (const subtask of open) {
+        const subTaskId = subtask.clientId ?? subtask._id
+        result.push({
+          key: `sub:${subTaskId}`,
+          subTaskId,
+          location,
+          title: subtask.title,
+          priority:
+            subtask.priority && subtask.priority !== 'none'
+              ? subtask.priority
+              : todo.priority,
+          dueDate: subtask.dueDate ?? todo.dueDate,
+          createdAt: subtask.localCreatedAt ?? subtask._creationTime,
+          subtasks: [],
+          parent: { key: `todo:${id}`, title: todo.title },
+        })
+      }
       result.push({
         key: `todo:${id}`,
         todoId: id,
-        location: await placeOf(todo.listId),
+        location,
         title: todo.title,
         priority: todo.priority,
         dueDate: todo.dueDate,
         createdAt: todo.localCreatedAt ?? todo._creationTime,
-        subtasks: subtasks
-          .filter((s) => !s.deleted && !s.completed)
-          .map((s) => s.title),
+        subtasks: open.map((s) => s.title),
         // Keeps the "from Notes" mark on tasks that came from a note.
         ...(fromNote
           ? {
@@ -148,20 +169,8 @@ export function noteCandidates(notes: Array<NoteTasks>): Array<Candidate> {
   return notes.flatMap((note) =>
     note.tasks
       .filter((task) => task.title.trim())
-      .map((task, index) => ({
-        key: `note:${note.noteId}:${task.entryId}`,
-        title: task.title.trim(),
-        priority: task.priority,
-        dueDate: task.dueDate || undefined,
-        // Older entries lack their own time; their order in the note stands in.
-        createdAt: task.createdAt ?? note.createdAt + index,
-        location: note.link
-          ? `${note.link.workspaceTitle} › ${note.link.listTitle}`
-          : undefined,
-        subtasks: task.subtasks
-          .filter((s) => !s.completed && s.title.trim())
-          .map((s) => s.title.trim()),
-        note: {
+      .flatMap((task, index) => {
+        const source = {
           noteId: note.noteId,
           entryId: task.entryId,
           noteTitle: note.noteTitle || 'Untitled',
@@ -169,8 +178,43 @@ export function noteCandidates(notes: Array<NoteTasks>): Array<Candidate> {
           listTitle: note.link
             ? `${note.link.workspaceTitle} › ${note.link.listTitle}`
             : undefined,
-        },
-      })),
+        }
+        const location = note.link
+          ? `${note.link.workspaceTitle} › ${note.link.listTitle}`
+          : undefined
+        const createdAt = task.createdAt ?? note.createdAt + index
+        const parent = {
+          key: `note:${note.noteId}:${task.entryId}`,
+          title: task.title.trim(),
+        }
+        // Its open subtasks, ranked with their task's priority and date when
+        // they have none of their own. Planning one sends its task to To-do.
+        const subtasks: Array<Candidate> = task.subtasks
+          .filter((s) => !s.completed && s.title.trim())
+          .map((s, at) => ({
+            key: `notesub:${note.noteId}:${task.entryId}:${s.entryId}`,
+            title: s.title.trim(),
+            priority:
+              s.priority && s.priority !== 'none' ? s.priority : task.priority,
+            dueDate: s.dueDate || task.dueDate || undefined,
+            createdAt: createdAt + (at + 1) / 1000,
+            location,
+            subtasks: [],
+            parent,
+            note: source,
+          }))
+        return [...subtasks, {
+        key: parent.key,
+        title: parent.title,
+        priority: task.priority,
+        dueDate: task.dueDate || undefined,
+        // Older entries lack their own time; their order in the note stands in.
+        createdAt,
+        location,
+        subtasks: subtasks.map((s) => s.title),
+        note: source,
+      }]
+      }),
   )
 }
 
@@ -212,26 +256,32 @@ export async function withLiveTodos<P extends Doc<'plans'> | null>(
   const live = new Map(open.map((c) => [c.key, c]))
   const used = new Set([...plan.deep, ...plan.important])
   const gone = new Set<string>()
-  /** Done todos the plan uses, with their current title, priority and date. */
-  const done = new Map<string, Doc<'todos'>>()
+  /** Done todos and subtasks the plan uses, as they read now. */
+  const done = new Map<string, Doc<'todos'> | Doc<'subTasks'>>()
+  const inToDo = (key: string) => key.startsWith('todo:') || key.startsWith('sub:')
   for (const key of used) {
-    if (!key.startsWith('todo:') || live.has(key)) continue
-    const todo = await find(ctx, 'todos', plan.createdBy, key.slice(5))
-    if (!todo || (await deletedAncestor(ctx, 'todos', todo))) gone.add(key)
-    else done.set(key, todo as Doc<'todos'>)
+    if (!inToDo(key) || live.has(key)) continue
+    const kind = key.startsWith('sub:') ? 'subTasks' : 'todos'
+    const row = await find(ctx, kind, plan.createdBy, key.slice(key.indexOf(':') + 1))
+    if (!row || (await deletedAncestor(ctx, kind, row))) gone.add(key)
+    else done.set(key, row as Doc<'todos'> | Doc<'subTasks'>)
   }
   const known = new Set(plan.candidates.map((c) => c.key))
   const current = (c: Candidate): Candidate | undefined => {
-    if (!c.key.startsWith('todo:')) return c
+    if (!inToDo(c.key)) return c
     const fresh = live.get(c.key)
     if (fresh) return fresh
-    const todo = done.get(c.key)
-    if (!todo) return undefined
+    const row = done.get(c.key)
+    if (!row) return undefined
     return {
       ...c,
-      title: todo.title,
-      priority: todo.priority,
-      dueDate: todo.dueDate,
+      title: row.title,
+      // A subtask without its own priority or date keeps its todo's.
+      priority:
+        'status' in row || (row.priority && row.priority !== 'none')
+          ? (row.priority ?? c.priority)
+          : c.priority,
+      dueDate: 'status' in row ? row.dueDate : (row.dueDate ?? c.dueDate),
     }
   }
   const keep = (keys: Array<string>) => keys.filter((key) => !gone.has(key))

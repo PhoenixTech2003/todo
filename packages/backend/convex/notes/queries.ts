@@ -78,6 +78,9 @@ export const dueTodosFor = internalQuery({
       workspaceTitle: v.string(),
       listTitle: v.string(),
       recurring: v.boolean(),
+      /** Set on a subtask: the todo it belongs to. */
+      parentId: v.optional(v.string()),
+      parentTitle: v.optional(v.string()),
     }),
   ),
   handler: async (ctx, { owner, from, to }) => {
@@ -118,6 +121,44 @@ export const dueTodosFor = internalQuery({
         workspaceTitle: place?.workspaceTitle ?? '',
         listTitle: place?.listTitle ?? '',
         recurring: !!todo.recurrence,
+      })
+    }
+    // Subtasks with a day of their own, under their open todo's place.
+    const subTasks = await ctx.db
+      .query('subTasks')
+      .withIndex('by_createdBy_dueDate', (q) =>
+        q.eq('createdBy', owner).gte('dueDate', from).lte('dueDate', to),
+      )
+      .take(500)
+    for (const subTask of subTasks) {
+      if (!subTask.dueDate || subTask.completed || subTask.deleted) continue
+      const todo = await ctx.db.get(subTask.todoId)
+      if (
+        !todo ||
+        todo.status === 'completed' ||
+        (await deletedAncestor(ctx, 'todos', todo))
+      )
+        continue
+      if (todo.listId && !places.has(todo.listId)) {
+        const list = await ctx.db.get(todo.listId)
+        const workspace = list ? await ctx.db.get(list.workspaceId) : null
+        places.set(todo.listId, {
+          listTitle: list?.title ?? '',
+          workspaceTitle: workspace?.title ?? '',
+        })
+      }
+      const place = todo.listId ? places.get(todo.listId) : undefined
+      result.push({
+        id: subTask.clientId ?? subTask._id,
+        title: subTask.title,
+        dueDate: subTask.dueDate,
+        dueTime: subTask.dueTime ?? '',
+        priority: subTask.priority ?? 'none',
+        workspaceTitle: place?.workspaceTitle ?? '',
+        listTitle: place?.listTitle ?? '',
+        recurring: false,
+        parentId: todo.clientId ?? todo._id,
+        parentTitle: todo.title,
       })
     }
     return result

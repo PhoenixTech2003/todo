@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  CornerDownRight,
   FolderOpen,
   NotebookPen,
   Plus,
@@ -74,9 +75,12 @@ type Item = {
   priorityInk?: string
   subtasks?: Array<string>
   done?: boolean
-  /** The todo or habit an accepted plan's entry stands for. */
+  /** The todo, subtask or habit an accepted plan's entry stands for. */
   todoId?: string
+  subTaskId?: string
   habitId?: string
+  /** A subtask's task, by title. */
+  parent?: string
 }
 
 /** Hex colour at an alpha, for tints of a block's ink. */
@@ -137,8 +141,13 @@ export function PlanBlocks({
         location: c?.location ?? (c?.note ? 'No list yet' : undefined),
         priorityInk: c ? priorityColor(theme, c.priority) : undefined,
         subtasks: c?.subtasks,
-        done: c?.todoId ? done?.[c.todoId] : undefined,
+        done:
+          c?.todoId || c?.subTaskId
+            ? done?.[(c.todoId ?? c.subTaskId)!]
+            : undefined,
         todoId: c?.todoId,
+        subTaskId: c?.subTaskId,
+        parent: c?.parent?.title,
       }
     })
   const items = {
@@ -409,28 +418,41 @@ function EntryCard({
   /** The accepted plan's date: the entry can then be ticked off and opened. */
   day?: string
 }) {
-  const todo = useLocalQuery('getTodo', { todoId: item.todoId ?? '' })
+  const subTask = useLocalQuery('getSubTask', {
+    subTaskId: item.subTaskId ?? '',
+  })
+  // A planned subtask opens as part of its todo.
+  const parentTodo = useLocalQuery('getTodo', {
+    todoId: item.todoId ?? subTask?.todoId ?? '',
+  })
+  const todo = item.subTaskId ? null : parentTodo
   const toggleTodo = useLocalMutation('toggleTodoStatus')
+  const toggleSubTask = useLocalMutation('toggleSubTask')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
   const startFocus = useStartFocus()
   const theme = useTheme()
   const tickable =
-    !!day && item.done !== undefined && (!!item.habitId || !!todo)
+    !!day &&
+    item.done !== undefined &&
+    (!!item.habitId || !!todo || !!subTask)
   const tick = () => {
     if (!day || item.done === undefined) return
     void Haptics.selectionAsync()
     const write = item.habitId
       ? toggleHabit({ habitId: item.habitId, date: day, completed: !item.done })
-      : todo
-        ? toggleTodo({ todoId: todo._id, status: nextStatus(todo) })
-        : null
+      : subTask
+        ? toggleSubTask({ subTaskId: subTask._id, completed: !item.done })
+        : todo
+          ? toggleTodo({ todoId: todo._id, status: nextStatus(todo) })
+          : null
     write?.catch((error: Error) => showToast(error.message, 'error'))
   }
   // On a day under way, a todo's or habit's card opens its sheet; a long
   // press changes it.
+  const opens = todo ?? (subTask ? parentTodo : null)
   const page =
-    day && todo
-      ? () => router.push({ pathname: '/todo/[id]', params: { id: todo._id } })
+    day && opens
+      ? () => router.push({ pathname: '/todo/[id]', params: { id: opens._id } })
       : day && item.habitId
         ? () =>
             router.push({
@@ -446,7 +468,7 @@ function EntryCard({
       onLongPress={page ? onPress : undefined}
       accessibilityRole={open ? 'button' : undefined}
       accessibilityHint={
-        day && todo
+        day && opens
           ? onPress
             ? 'Opens the full todo details. Long-press to change this entry'
             : 'Opens the full todo details'
@@ -490,7 +512,7 @@ function EntryCard({
               textDecorationLine: item.done ? 'line-through' : 'none',
             }}
           >
-            {todo?.title ?? item.title}
+            {subTask?.title ?? todo?.title ?? item.title}
           </Text>
           <Meta item={item} />
         </View>
@@ -583,6 +605,14 @@ function Meta({ item }: { item: Item }) {
         )}
         <Text className="text-[12px] text-muted-foreground">{item.meta}</Text>
       </View>
+      {item.parent && (
+        <View className="min-w-0 flex-row items-center gap-1">
+          <CornerDownRight size={11} color={theme.mutedForeground} />
+          <Text numberOfLines={1} className="text-[12px] text-muted-foreground">
+            {item.parent}
+          </Text>
+        </View>
+      )}
       {item.location && (
         <View className="flex-row items-center gap-1">
           <FolderOpen size={11} color={theme.mutedForeground} />

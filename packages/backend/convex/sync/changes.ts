@@ -57,6 +57,8 @@ export type ActionArgs = {
   /** Push reminders for the mobile app; an empty list clears them. */
   setSubTaskReminders: { subTaskId: string; reminders: Array<number> }
   toggleSubTask: { subTaskId: string; completed: boolean }
+  /** Another day, keeping its time and its reminders' distance; '' clears it. */
+  moveSubTaskToDate: { subTaskId: string; dueDate: string }
   deleteSubTask: { subTaskId: string }
   createHabit: {
     title: string
@@ -318,6 +320,22 @@ export function changesFor<T extends keyof ActionArgs>(
       const row = get(a.subTaskId, 'subTasks')
       patch(row, { completed: a.completed })
       settle(get(row.todoId!, 'todos'), row.id, a.completed)
+      break
+    }
+    case 'moveSubTaskToDate': {
+      const row = get(a.subTaskId, 'subTasks')
+      if (a.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(a.dueDate))
+        throw new Error('Pick a day to move it to')
+      const from = row.dueDate
+      patch(row, {
+        dueDate: a.dueDate || null,
+        ...(!a.dueDate && { dueTime: null }),
+        ...(from &&
+          a.dueDate &&
+          reminderFields(
+            remindersOf(row).map((at) => shiftReminder(at, from, a.dueDate)),
+          )),
+      })
       break
     }
     case 'deleteSubTask': {

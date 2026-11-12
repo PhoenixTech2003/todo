@@ -69,6 +69,7 @@ export function TodoRow({
   showLocation = true,
   trailing,
   onPress,
+  onLongPress,
   accessibilityHint = 'Opens the full todo details',
 }: {
   todo: Todo
@@ -77,6 +78,7 @@ export function TodoRow({
   trailing?: ReactNode
   /** In place of opening the todo. */
   onPress?: () => void
+  onLongPress?: () => void
   accessibilityHint?: string
 }) {
   const theme = useTheme()
@@ -102,6 +104,7 @@ export function TodoRow({
           router.push({ pathname: '/todo/[id]', params: { id: todo._id } }))
       }
       accessibilityHint={accessibilityHint}
+      onLongPress={onLongPress}
       trailing={trailing}
       extra={
         todo.recurrence ? (
@@ -237,6 +240,7 @@ export function TaskCard({
   meta,
   trailing,
   onPress,
+  onLongPress,
   accessibilityHint,
 }: {
   check: ReactNode
@@ -251,6 +255,7 @@ export function TaskCard({
   /** An action at the card's end. */
   trailing?: ReactNode
   onPress?: () => void
+  onLongPress?: () => void
   accessibilityHint?: string
 }) {
   const theme = useTheme()
@@ -277,6 +282,7 @@ export function TaskCard({
     >
       <Pressable
         onPress={onPress}
+        onLongPress={onLongPress}
         accessibilityHint={accessibilityHint}
         className="mx-3 mb-3 flex-row items-center gap-3 overflow-hidden rounded-2xl border px-4 py-3 active:opacity-80"
         style={{

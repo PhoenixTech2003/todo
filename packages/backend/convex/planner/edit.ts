@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, parse } from 'date-fns'
-import { SLOT_SIZE, eligible } from './rank'
+import { SLOT_SIZE, eligible, fitsPlan } from './rank'
 import type { Slot } from './rank'
 import type { Candidate, HabitOption, PlanStatus } from './validators'
 
@@ -23,7 +23,9 @@ export const slotsOf = (plan: Slots): Slots => ({
 
 const used = (plan: Slots) => [...plan.deep, ...plan.important, ...plan.rest]
 
-export const fromNotes = (key: string) => key.startsWith('note:')
+/** A task or subtask still in Notes, which moves into To-do when planned. */
+export const fromNotes = (key: string) =>
+  key.startsWith('note:') || key.startsWith('notesub:')
 
 /**
  * What may fill a slot, best first; taken items are left out. Notes' tasks
@@ -31,15 +33,20 @@ export const fromNotes = (key: string) => key.startsWith('note:')
  */
 export function options(plan: Draft, slot: Slot): Array<string> {
   const taken = new Set(used(plan))
-  const keys =
-    slot === 'rest'
-      ? // Focus habits first, then the rest in the order they were made.
-        [...plan.habits]
-          .sort((a, b) => Number(b.focus) - Number(a.focus))
-          .map((h) => h.id)
-      : // Deep work prefers high priority but may take any task when chosen.
-        [...eligible(plan.candidates, slot), ...plan.candidates].map((c) => c.key)
-  return [...new Set(keys)].filter((key) => !taken.has(key))
+  if (slot === 'rest')
+    // Focus habits first, then the rest in the order they were made.
+    return [...plan.habits]
+      .sort((a, b) => Number(b.focus) - Number(a.focus))
+      .map((h) => h.id)
+      .filter((id) => !taken.has(id))
+  // Deep work prefers high priority but may take any task when chosen; a
+  // task and its subtask never share a plan.
+  const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
+  return [
+    ...new Set(
+      [...eligible(plan.candidates, slot), ...plan.candidates].map((c) => c.key),
+    ),
+  ].filter((key) => fitsPlan(byKey.get(key)!, taken, plan.candidates))
 }
 
 export function replaceAt(plan: Slots, slot: Slot, index: number, key: string): Slots {

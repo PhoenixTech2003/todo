@@ -5,6 +5,8 @@ import { router } from 'expo-router'
 import {
   CalendarDays,
   CalendarMinus,
+  Check,
+  CornerDownRight,
   Move,
   NotebookPen,
   Plus,
@@ -16,14 +18,20 @@ import type { ReactNode } from 'react'
 import { Pressable, SectionList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
-import { TodoRow } from '@/components/todos/todo-row'
-import { Caption } from '@/components/ui'
+import {
+  PriorityChip,
+  TaskCard,
+  TaskChip,
+  TodoRow,
+} from '@/components/todos/todo-row'
+import { Caption, Checkbox } from '@/components/ui'
 import { dateKey } from '@/lib/calendar-month'
 import { priorityColor, useTheme } from '@/lib/theme'
 import { RowsSkeleton, useFirstSync } from '@/components/paging'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
-import type { Todo } from '@/types/global'
+import type { SubTask, Todo } from '@/types/global'
+import { gutterTime } from '@/lib/todo-time'
 import { useNoteCalendar } from '@/components/calendar/use-note-calendar'
 import type { NoteTask } from '@/components/calendar/use-note-calendar'
 import { useMoneyCalendar } from '@/components/calendar/use-money-calendar'
@@ -40,22 +48,31 @@ const DOCK_HEIGHT = 82
 /** A task waiting for its new day, picked in the calendar dialog. */
 type Moving = { title: string; move: (dueDate: string) => Promise<unknown> }
 
+/** A subtask with a day of its own, and the todo it belongs to. */
+type DatedSubTask = SubTask & { parent: Todo }
+
 type Row =
   | { kind: 'todo'; todo: Todo }
+  | { kind: 'sub'; sub: DatedSubTask }
   | { kind: 'note'; task: NoteTask }
   | { kind: 'money'; item: MoneyItem }
   | { kind: 'label'; label: string; count: number }
   | { kind: 'empty' }
 type Day = { date: string; count: number; data: Array<Row> }
 
-/** One day of the timeline: its todos, then its Notes tasks, labelled once both are there. */
-function rowsFor(todos: Array<Todo>, notes: Array<NoteTask>, money: Array<MoneyItem>): Array<Row> {
-  const both = todos.length > 0 && notes.length > 0
+/** One day of the timeline: its todos and subtasks, then its Notes tasks, labelled once both are there. */
+function rowsFor(
+  todos: Array<Todo>,
+  subs: Array<DatedSubTask>,
+  notes: Array<NoteTask>,
+  money: Array<MoneyItem>,
+): Array<Row> {
+  const own = todos.length + subs.length
+  const both = own > 0 && notes.length > 0
   return [
-    ...(both
-      ? [{ kind: 'label', label: 'To-do', count: todos.length } as const]
-      : []),
+    ...(both ? [{ kind: 'label', label: 'To-do', count: own } as const] : []),
     ...todos.map((todo) => ({ kind: 'todo', todo }) as const),
+    ...subs.map((sub) => ({ kind: 'sub', sub }) as const),
     ...(notes.length
       ? [{ kind: 'label', label: 'From Notes', count: notes.length } as const]
       : []),
@@ -64,7 +81,7 @@ function rowsFor(todos: Array<Todo>, notes: Array<NoteTask>, money: Array<MoneyI
       ? [{ kind: 'label', label: 'From Money', count: money.length } as const]
       : []),
     ...money.map((item) => ({ kind: 'money', item }) as const),
-    ...(todos.length + notes.length + money.length === 0
+    ...(own + notes.length + money.length === 0
       ? [{ kind: 'empty' } as const]
       : []),
   ]
@@ -89,9 +106,17 @@ export default function Calendar() {
     startDate: '0000-01-01',
     endDate: '9999-12-31',
   })
+  const subTasks = useLocalQuery('getSubTasksForDateRange', {
+    startDate: '0000-01-01',
+    endDate: '9999-12-31',
+  })
   const notes = useNoteCalendar('0000-01-01', '9999-12-31')
   const money = useMoneyCalendar()
   const moveTodo = useLocalMutation('moveTodoToDate')
+  const moveSubTask = useLocalMutation('moveSubTaskToDate')
+  const toggleSubTask = useLocalMutation('toggleSubTask')
+  // A task picked up with a long press, dropped on a day's heading.
+  const [carrying, setCarrying] = useState<Moving | null>(null)
   const loading = useFirstSync()
   const [dialog, setDialog] = useState<
     { kind: 'jump' } | { kind: 'move'; moving: Moving } | null
@@ -99,21 +124,28 @@ export default function Calendar() {
 
   const marked = new Set([
     ...todos.flatMap((todo) => (todo.dueDate ? [todo.dueDate] : [])),
+    ...subTasks.flatMap((sub) => (sub.dueDate ? [sub.dueDate] : [])),
     ...notes.tasks.map((task) => task.dueDate),
     ...money.items.map((item) => item.dueDate),
   ])
-  const byDay = new Map<
-    string,
-    { todos: Array<Todo>; notes: Array<NoteTask>; money: Array<MoneyItem> }
-  >([[from, { todos: [], notes: [], money: [] }]])
+  type Bucket = {
+    todos: Array<Todo>
+    subs: Array<DatedSubTask>
+    notes: Array<NoteTask>
+    money: Array<MoneyItem>
+  }
+  const empty = (): Bucket => ({ todos: [], subs: [], notes: [], money: [] })
+  const byDay = new Map<string, Bucket>([[from, empty()]])
   const dayOf = (date: string) => {
-    const day = byDay.get(date) ?? { todos: [], notes: [], money: [] }
+    const day = byDay.get(date) ?? empty()
     byDay.set(date, day)
     return day
   }
   const shown = (date?: string | null) => !!date && date >= from && date <= to
   for (const todo of todos)
     if (shown(todo.dueDate)) dayOf(todo.dueDate!).todos.push(todo)
+  for (const sub of subTasks)
+    if (shown(sub.dueDate)) dayOf(sub.dueDate!).subs.push(sub)
   for (const task of notes.tasks)
     if (shown(task.dueDate)) dayOf(task.dueDate).notes.push(task)
   for (const item of money.items)
@@ -122,28 +154,58 @@ export default function Calendar() {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, day]) => ({
       date,
-      count: day.todos.length + day.notes.length + day.money.length,
-      data: rowsFor(day.todos, day.notes, day.money),
+      count:
+        day.todos.length +
+        day.subs.length +
+        day.notes.length +
+        day.money.length,
+      data: rowsFor(day.todos, day.subs, day.notes, day.money),
     }))
 
   const startMove = (moving: Moving) => {
     void Haptics.selectionAsync()
+    setCarrying(null)
     setDialog({ kind: 'move', moving })
+  }
+  /** Picks a task up: each day's heading then offers to take it. */
+  const pickUp = (moving: Moving) => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    setCarrying(moving)
+  }
+  const moveTo = (moving: Moving, key: string) =>
+    moving
+      .move(key)
+      .then(() =>
+        showToast(
+          `“${moving.title}” moved to ${format(parseISO(key), 'd MMMM')}`,
+        ),
+      )
+      .catch((error: unknown) => showToast(errorText(error), 'error'))
+  const drop = (key: string) => {
+    if (!carrying) return
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    setCarrying(null)
+    void moveTo(carrying, key)
   }
   const pick = (key: string) => {
     const current = dialog
     setDialog(null)
     if (current?.kind === 'jump') return setFrom(key)
     if (current?.kind !== 'move') return
-    current.moving
-      .move(key)
-      .then(() =>
-        showToast(
-          `“${current.moving.title}” moved to ${format(parseISO(key), 'd MMMM')}`,
-        ),
-      )
-      .catch((error: unknown) => showToast(errorText(error), 'error'))
+    void moveTo(current.moving, key)
   }
+  const todoMoving = (todo: Todo): Moving => ({
+    title: todo.title,
+    move: (dueDate) => moveTodo({ todoId: todo._id, dueDate }),
+  })
+  const subMoving = (sub: DatedSubTask): Moving => ({
+    title: sub.title,
+    move: (dueDate) => moveSubTask({ subTaskId: sub._id, dueDate }),
+  })
+  const noteMoving = (task: NoteTask): Moving => ({
+    title: task.title,
+    move: (dueDate) => notes.moveToDate(task, dueDate),
+  })
   // Above the floating tab bar, with a little air between them.
   const floating = Math.max(insets.bottom, 12) + DOCK_HEIGHT + 16
 
@@ -161,9 +223,11 @@ export default function Calendar() {
           keyExtractor={(row, index) =>
             row.kind === 'todo'
               ? row.todo._id
-              : row.kind === 'note'
-                ? `${row.task.noteId}:${row.task.entryId}`
-                : `${row.kind}-${index}`
+              : row.kind === 'sub'
+                ? row.sub._id
+                : row.kind === 'note'
+                  ? `${row.task.noteId}:${row.task.entryId}`
+                  : `${row.kind}-${index}`
           }
           stickySectionHeadersEnabled
           contentContainerStyle={{
@@ -176,6 +240,11 @@ export default function Calendar() {
               today={today}
               count={section.count}
               first={section.date === days[0]?.date}
+              onDrop={
+                carrying && section.date >= today
+                  ? () => drop(section.date)
+                  : undefined
+              }
             />
           )}
           renderItem={({ item }) => (
@@ -203,29 +272,49 @@ export default function Calendar() {
               ) : item.kind === 'todo' ? (
                 <TodoRow
                   todo={item.todo}
+                  onLongPress={
+                    item.todo.status !== 'completed'
+                      ? () => pickUp(todoMoving(item.todo))
+                      : undefined
+                  }
                   trailing={
                     item.todo.status !== 'completed' && (
                       <MoveButton
                         title={item.todo.title}
-                        onPress={() =>
-                          startMove({
-                            title: item.todo.title,
-                            move: (dueDate) =>
-                              moveTodo({ todoId: item.todo._id, dueDate }),
-                          })
-                        }
+                        onPress={() => startMove(todoMoving(item.todo))}
                       />
                     )
                   }
                 />
+              ) : item.kind === 'sub' ? (
+                <SubTaskRow
+                  sub={item.sub}
+                  onToggle={(completed) =>
+                    toggleSubTask({ subTaskId: item.sub._id, completed }).catch(
+                      (error: unknown) => showToast(errorText(error), 'error'),
+                    )
+                  }
+                  onLongPress={
+                    item.sub.completed
+                      ? undefined
+                      : () => pickUp(subMoving(item.sub))
+                  }
+                  onMove={() => startMove(subMoving(item.sub))}
+                />
               ) : (
                 <NoteTaskRow
                   task={item.task}
-                  onMove={() =>
-                    startMove({
-                      title: item.task.title,
-                      move: (dueDate) => notes.moveToDate(item.task, dueDate),
-                    })
+                  onLongPress={() => pickUp(noteMoving(item.task))}
+                  onMove={() => startMove(noteMoving(item.task))}
+                  onComplete={() =>
+                    notes
+                      .complete(item.task)
+                      .then(() =>
+                        showToast(`“${item.task.title}” ticked off in Notes`),
+                      )
+                      .catch((error: unknown) =>
+                        showToast(errorText(error), 'error'),
+                      )
                   }
                   onTransfer={() =>
                     notes
@@ -254,6 +343,50 @@ export default function Calendar() {
             </Railed>
           )}
         />
+      )}
+
+      {carrying && (
+        <View
+          className="absolute left-4 right-4 flex-row items-center gap-3 rounded-2xl border border-primary/40 bg-card px-4 py-3"
+          style={{
+            bottom: floating + 64,
+            shadowColor: '#000',
+            shadowOpacity: 0.2,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 8,
+          }}
+        >
+          <Move size={18} color={theme.primary} />
+          <View className="min-w-0 flex-1">
+            <Text
+              numberOfLines={1}
+              className="text-[14px] font-sans-semibold text-foreground"
+            >
+              {carrying.title}
+            </Text>
+            <Caption>Tap “Drop here” on a day</Caption>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => startMove(carrying)}
+            className="h-9 justify-center rounded-full border border-control-border px-3 active:opacity-70"
+          >
+            <Text className="text-[13px] font-sans-medium text-foreground">
+              Pick a date…
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => setCarrying(null)}
+          >
+            <Text className="text-[13px] font-sans-semibold text-primary">
+              Cancel
+            </Text>
+          </Pressable>
+        </View>
       )}
 
       <View
@@ -338,12 +471,15 @@ function DayHeading({
   today,
   count,
   first,
+  onDrop,
 }: {
   date: string
   today: string
   count: number
   /** The rail starts at the first day's bubble. */
   first: boolean
+  /** While a task is picked up: moves it to this day. */
+  onDrop?: () => void
 }) {
   const theme = useTheme()
   const day = parseISO(date)
@@ -386,16 +522,33 @@ function DayHeading({
             {count > 0 ? ` · ${count} ${count === 1 ? 'task' : 'tasks'}` : ''}
           </Caption>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Add a todo on ${format(day, 'EEEE d MMMM')}`}
-          onPress={() =>
-            router.push({ pathname: '/todo/edit', params: { date } })
-          }
-          className="size-11 items-center justify-center rounded-2xl bg-primary/10 active:opacity-70"
-        >
-          <Plus size={18} color={theme.primary} />
-        </Pressable>
+        {onDrop ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Move it to ${format(day, 'EEEE d MMMM')}`}
+            onPress={onDrop}
+            className="h-11 flex-row items-center gap-1.5 rounded-2xl bg-primary px-4 active:opacity-80"
+          >
+            <Check size={16} color={theme.primaryForeground} />
+            <Text
+              className="text-[13px] font-sans-semibold"
+              style={{ color: theme.primaryForeground }}
+            >
+              Drop here
+            </Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Add a todo on ${format(day, 'EEEE d MMMM')}`}
+            onPress={() =>
+              router.push({ pathname: '/todo/edit', params: { date } })
+            }
+            className="size-11 items-center justify-center rounded-2xl bg-primary/10 active:opacity-70"
+          >
+            <Plus size={18} color={theme.primary} />
+          </Pressable>
+        )}
       </View>
     </View>
   )
@@ -444,16 +597,27 @@ function MoneyItemRow({
   return (
     <View
       className="mx-3 mb-3 flex-row items-center gap-3 rounded-2xl border px-4 py-3"
-      style={{ backgroundColor: theme.taskBackground, borderColor: theme.hairline }}
+      style={{
+        backgroundColor: theme.taskBackground,
+        borderColor: theme.hairline,
+      }}
     >
       <Wallet size={18} color={theme.mutedForeground} />
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-[15px] font-sans-medium text-foreground">
+        <Text
+          numberOfLines={1}
+          className="text-[15px] font-sans-medium text-foreground"
+        >
           {item.title}
         </Text>
         <Caption numberOfLines={1}>
           {item.income ? '+' : ''}
-          {item.amount} · Money / {item.kind === 'bill' ? (item.autoPost ? 'Posts by itself' : 'Bill') : 'Loan'}
+          {item.amount} · Money /{' '}
+          {item.kind === 'bill'
+            ? item.autoPost
+              ? 'Posts by itself'
+              : 'Bill'
+            : 'Loan'}
         </Caption>
       </View>
       {item.kind === 'bill' && !item.autoPost && (
@@ -463,7 +627,9 @@ function MoneyItemRow({
           onPress={onMarkPaid}
           className="h-9 items-center justify-center rounded-full border border-control-border px-3 active:opacity-70"
         >
-          <Text className="text-[13px] font-sans-medium text-foreground">Mark paid</Text>
+          <Text className="text-[13px] font-sans-medium text-foreground">
+            Mark paid
+          </Text>
         </Pressable>
       )}
     </View>
@@ -476,35 +642,52 @@ function NoteTaskRow({
   onMove,
   onRemove,
   onTransfer,
+  onComplete,
+  onLongPress,
 }: {
   task: NoteTask
   onMove: () => void
   onRemove: () => void
   onTransfer: () => void
+  onComplete: () => void
+  onLongPress: () => void
 }) {
   const theme = useTheme()
   const accent =
     task.priority === 'none'
       ? theme.mutedForeground
       : priorityColor(theme, task.priority)
+  /** A subtask goes to To-do with its task, so it has no transfer of its own. */
+  const isSubtask = !!task.parentEntryId
   return (
     <Pressable
       onPress={() =>
         router.push({
           pathname: '/note-task',
-          params: { noteId: task.noteId, entryId: task.entryId },
+          // A subtask opens on its task's page.
+          params: {
+            noteId: task.noteId,
+            entryId: task.parentEntryId ?? task.entryId,
+          },
         })
       }
-      accessibilityHint="Opens the task from Notes"
+      onLongPress={onLongPress}
+      accessibilityHint="Opens the task from Notes. Long-press to pick it up and move it"
       className="mx-3 mb-3 flex-row items-center gap-3 rounded-2xl border px-4 py-3 active:opacity-80"
       style={{
+        marginLeft: isSubtask ? 24 : undefined,
         backgroundColor: theme.taskBackground,
         borderColor: theme.hairline,
         borderLeftWidth: task.priority === 'none' ? undefined : 3,
         borderLeftColor: task.priority === 'none' ? undefined : accent,
       }}
     >
-      <NotebookPen size={18} color={accent} />
+      <Checkbox
+        checked={false}
+        color={task.priority === 'none' ? undefined : accent}
+        label={`Tick ${task.title} off in Notes`}
+        onChange={onComplete}
+      />
       <View className="min-w-0 flex-1">
         <Text
           numberOfLines={1}
@@ -512,20 +695,31 @@ function NoteTaskRow({
         >
           {task.title}
         </Text>
-        <Caption numberOfLines={1}>
-          {task.dueTime || 'Any time'} · Notes / {task.noteTitle || 'Untitled'}
-        </Caption>
+        <View className="flex-row items-center gap-1">
+          {isSubtask ? (
+            <CornerDownRight size={11} color={theme.mutedForeground} />
+          ) : (
+            <NotebookPen size={11} color={theme.mutedForeground} />
+          )}
+          <Caption numberOfLines={1} className="flex-1">
+            {isSubtask ? `${task.parentTitle || 'A task'} · ` : ''}
+            {task.dueTime || 'Any time'} · Notes /{' '}
+            {task.noteTitle || 'Untitled'}
+          </Caption>
+        </View>
       </View>
       {/* A note that names no list sends its tasks to the inbox. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Transfer ${task.title} to ${task.listId ? 'To-do' : 'the inbox'}`}
-        hitSlop={8}
-        onPress={onTransfer}
-        className="-mr-2 size-9 items-center justify-center rounded-xl active:opacity-70"
-      >
-        <SendHorizontal size={18} color={theme.mutedForeground} />
-      </Pressable>
+      {!isSubtask && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Transfer ${task.title} to ${task.listId ? 'To-do' : 'the inbox'}`}
+          hitSlop={8}
+          onPress={onTransfer}
+          className="-mr-2 size-9 items-center justify-center rounded-xl active:opacity-70"
+        >
+          <SendHorizontal size={18} color={theme.mutedForeground} />
+        </Pressable>
+      )}
       <MoveButton title={task.title} onPress={onMove} />
       <Pressable
         accessibilityRole="button"
@@ -537,5 +731,68 @@ function NoteTaskRow({
         <CalendarMinus size={18} color={theme.mutedForeground} />
       </Pressable>
     </Pressable>
+  )
+}
+
+/** A subtask on its own day: ticked here, opened on its todo, held to move. */
+function SubTaskRow({
+  sub,
+  onToggle,
+  onMove,
+  onLongPress,
+}: {
+  sub: DatedSubTask
+  onToggle: (completed: boolean) => void
+  onMove: () => void
+  onLongPress?: () => void
+}) {
+  const theme = useTheme()
+  const priority = sub.priority ?? 'none'
+  return (
+    <View style={{ marginLeft: 24 }}>
+      <TaskCard
+        check={
+          <Checkbox
+            checked={sub.completed}
+            color={
+              priority !== 'none' ? priorityColor(theme, priority) : undefined
+            }
+            label={`Mark ${sub.title} ${sub.completed ? 'incomplete' : 'complete'}`}
+            onChange={onToggle}
+          />
+        }
+        title={sub.title}
+        done={sub.completed}
+        due={gutterTime(sub.dueDate, sub.dueTime)}
+        onPress={() =>
+          router.push({ pathname: '/todo/[id]', params: { id: sub.todoId } })
+        }
+        onLongPress={onLongPress}
+        accessibilityHint="Opens its todo. Long-press to pick it up and move it"
+        meta={
+          <>
+            <TaskChip
+              icon={CornerDownRight}
+              label={sub.parent.title}
+              accessibilityLabel={`Subtask of ${sub.parent.title}`}
+              maxWidth={150}
+            />
+            {priority !== 'none' && (
+              <PriorityChip
+                priority={priority}
+                accent={
+                  sub.completed
+                    ? theme.mutedForeground
+                    : priorityColor(theme, priority)
+                }
+              />
+            )}
+          </>
+        }
+        trailing={
+          !sub.completed && <MoveButton title={sub.title} onPress={onMove} />
+        }
+      />
+    </View>
   )
 }
