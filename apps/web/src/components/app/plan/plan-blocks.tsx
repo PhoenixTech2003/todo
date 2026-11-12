@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'
 import { isPastDue } from '@todo/backend/convex/todos/due'
+import { bySubtaskOrder } from '@todo/backend/convex/todos/order'
 import {
   ArrowDown,
   ArrowUp,
@@ -37,6 +38,7 @@ import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
 import { PRIORITY_SPINE } from '@/components/app/todos/entry-fields'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import {
   DropdownMenu,
@@ -85,7 +87,8 @@ type Item = {
   /** `Workspace › List` the task is filed in. */
   location?: string
   priorityInk?: string
-  subtasks?: Array<string>
+  /** Its subtasks as the draft saw them, for a task To-do can't show live. */
+  subtasks?: Array<SubRow>
   done?: boolean
   /** The todo, subtask or habit an accepted plan's entry stands for. */
   todoId?: string
@@ -94,6 +97,20 @@ type Item = {
   /** A subtask's task, by title. */
   parent?: string
 }
+
+/** A subtask as the plan shows it, live from To-do or from the draft. */
+type SubRow = {
+  key: string
+  title: string
+  priority?: Doc<'subTasks'>['priority']
+  dueDate?: string
+  dueTime?: string
+  completed: boolean
+  /** Set when it can be ticked off here. */
+  subTaskId?: string
+}
+
+const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' } as const
 
 type Edit = {
   swap?: () => void
@@ -158,7 +175,16 @@ export function PlanBlocks({
         note: c?.note ? c.note.noteTitle || 'Notes' : undefined,
         location: c?.location ?? (c?.note ? 'No list yet' : undefined),
         priorityInk: c ? PRIORITY_SPINE[c.priority] : undefined,
-        subtasks: c?.subtasks,
+        subtasks: plan.candidates
+          .filter((s) => s.parent?.key === key)
+          .map((s) => ({
+            key: s.key,
+            title: s.title,
+            priority: s.priority,
+            dueDate: s.dueDate,
+            completed: false,
+          }))
+          .sort(bySubtaskOrder),
         done:
           c?.todoId || c?.subTaskId
             ? done?.[(c.todoId ?? c.subTaskId)!]
@@ -439,6 +465,22 @@ function EntryCard({
     todoId: item.todoId ?? subTask?.todoId ?? '',
   })
   const todo = item.subTaskId ? null : parentTodo
+  const { subtasks: live } = useLocalQuery('GetAllSubtasks', {
+    todoId: todo?._id ?? '',
+  })
+  // A task in To-do shows its subtasks as they are now; one from Notes, as
+  // the draft saw them.
+  const subtasks: Array<SubRow> = todo
+    ? live.map((s) => ({
+        key: s._id,
+        title: s.title,
+        priority: s.priority,
+        dueDate: s.dueDate,
+        dueTime: s.dueTime,
+        completed: s.completed,
+        subTaskId: s._id,
+      }))
+    : (item.subtasks ?? [])
   const toggleTodo = useLocalMutation('toggleTodoStatus')
   const toggleSubTask = useLocalMutation('toggleSubTask')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
@@ -530,25 +572,7 @@ function EntryCard({
         )}
         {edit && <ItemMenu edit={edit} />}
       </div>
-      {day && todo ? (
-        <PlanSubtasks todoId={todo._id} />
-      ) : (
-        item.subtasks &&
-        item.subtasks.length > 0 && (
-          <ul className="mt-3 ml-11 flex flex-col gap-1.5 border-t border-hairline pt-3">
-            {item.subtasks.map((subtask, i) => (
-              <li
-                key={i}
-                className="flex items-start gap-2.5 text-[13px] leading-snug text-foreground/80"
-              >
-                {/* A bullet, not a box: a draft's subtasks can't be ticked yet. */}
-                <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
-                {subtask}
-              </li>
-            ))}
-          </ul>
-        )
-      )}
+      <PlanSubtasks rows={subtasks} />
     </li>
   )
 }
@@ -586,37 +610,107 @@ function TodoLink({
   )
 }
 
-/** A planned todo's subtasks, ticked off right here. */
-function PlanSubtasks({ todoId }: { todoId: string }) {
-  const { subtasks } = useLocalQuery('GetAllSubtasks', { todoId })
+/**
+ * A task's subtasks, in the order subtasks keep everywhere: open first, then
+ * by priority and due date. Each carries its priority stroke and label and
+ * the gutter of time its todo keeps; those in To-do tick off right here.
+ */
+function PlanSubtasks({ rows }: { rows: Array<SubRow> }) {
   const toggle = useLocalMutation('toggleSubTask')
-  if (!subtasks.length) return null
+  if (!rows.length) return null
+  const finished = rows.filter((row) => row.completed).length
   return (
-    <ul className="mt-3 ml-11 flex flex-col gap-1.5 border-t border-hairline pt-3">
-      {subtasks.map((subtask) => (
-        <li key={subtask._id}>
-          <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-foreground/80">
-            <Checkbox
-              className="mt-px"
-              checked={subtask.completed}
-              onCheckedChange={(checked) =>
-                void toggle({
-                  subTaskId: subtask._id,
-                  completed: checked === true,
-                })
-              }
-            />
-            <span
-              className={cn(
-                subtask.completed && 'text-muted-foreground line-through',
-              )}
+    <div className="mt-3 ml-11 border-t border-hairline pt-3">
+      <div className="mb-1.5 flex items-center gap-3">
+        <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          Subtasks
+        </span>
+        <span
+          aria-hidden="true"
+          className="h-1 max-w-24 flex-1 overflow-hidden rounded-full bg-surface-sunken"
+        >
+          <span
+            className="block h-full rounded-full bg-(--ink) transition-[width] duration-[var(--dur-3)]"
+            style={{ width: `${(finished / rows.length) * 100}%` }}
+          />
+        </span>
+        <span data-numeric className="text-[11px] text-muted-foreground">
+          {finished} of {rows.length} done
+        </span>
+      </div>
+      <ul className="flex flex-col">
+        {[...rows].sort(bySubtaskOrder).map((row) => {
+          const due = gutterTime(row.dueDate, row.dueTime)
+          const priority =
+            row.priority && row.priority !== 'none' ? row.priority : undefined
+          const subTaskId = row.subTaskId
+          return (
+            <li
+              key={row.key}
+              className="-mx-2 flex items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/40"
             >
-              {subtask.title}
-            </span>
-          </label>
-        </li>
-      ))}
-    </ul>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'mt-0.5 h-4 w-[3px] shrink-0 rounded-full',
+                  row.completed && 'opacity-30',
+                )}
+                style={{
+                  background: priority ? PRIORITY_SPINE[priority] : 'transparent',
+                }}
+              />
+              {subTaskId ? (
+                <Checkbox
+                  className="mt-0.5"
+                  checked={row.completed}
+                  aria-label={`Mark ${row.title} ${row.completed ? 'not done' : 'done'}`}
+                  onCheckedChange={(checked) =>
+                    void toggle({ subTaskId, completed: checked === true })
+                  }
+                />
+              ) : (
+                // A ring, not a box: a Notes task's subtasks tick off once
+                // it is in To-do.
+                <span className="mt-0.5 size-4 shrink-0 rounded-full border border-dashed border-hairline-strong" />
+              )}
+              <span
+                className={cn(
+                  'min-w-0 flex-1 text-[13px] leading-5',
+                  row.completed &&
+                    'text-muted-foreground line-through decoration-muted-foreground/50',
+                )}
+              >
+                {row.title}
+              </span>
+              {priority && (
+                <span
+                  className={cn(
+                    'mt-0.5 shrink-0 rounded px-1.5 text-[10px] leading-4 font-semibold',
+                    row.completed && 'opacity-40',
+                  )}
+                  style={{
+                    color: PRIORITY_SPINE[priority],
+                    background: `color-mix(in srgb, ${PRIORITY_SPINE[priority]} 12%, transparent)`,
+                  }}
+                >
+                  {PRIORITY_LABEL[priority]}
+                </span>
+              )}
+              <span
+                data-numeric
+                title={due.long}
+                className={cn(
+                  'w-12 shrink-0 text-right font-mono text-[11px] leading-5 font-semibold',
+                  row.completed ? 'text-muted-foreground/40' : gutterInk[due.tone],
+                )}
+              >
+                {due.short}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

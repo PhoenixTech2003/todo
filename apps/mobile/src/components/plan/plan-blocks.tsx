@@ -24,6 +24,8 @@ import {
   swapAt,
 } from '@todo/backend/convex/planner/edit'
 import { SLOT_SIZE } from '@todo/backend/convex/planner/rank'
+import { bySubtaskOrder } from '@todo/backend/convex/todos/order'
+import type { Doc } from '@todo/backend/convex/_generated/dataModel'
 import type { Slots } from '@todo/backend/convex/planner/edit'
 import type { Slot } from '@todo/backend/convex/planner/rank'
 import type { LucideIcon } from 'lucide-react-native'
@@ -37,6 +39,8 @@ import { nextStatus } from '@/components/todos/todo-row'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { showToast } from '@/state/ui'
 import { useStartFocus } from '@/components/focus/use-focus'
+import { gutterTime } from '@/lib/todo-time'
+import type { GutterTone } from '@/lib/todo-time'
 
 export const BLOCKS: Array<{
   slot: Slot
@@ -73,7 +77,8 @@ type Item = {
   /** `Workspace › List` the task is filed in. */
   location?: string
   priorityInk?: string
-  subtasks?: Array<string>
+  /** Its subtasks as the draft saw them, for a task To-do can't show live. */
+  subtasks?: Array<SubRow>
   done?: boolean
   /** The todo, subtask or habit an accepted plan's entry stands for. */
   todoId?: string
@@ -82,6 +87,20 @@ type Item = {
   /** A subtask's task, by title. */
   parent?: string
 }
+
+/** A subtask as the plan shows it, live from To-do or from the draft. */
+type SubRow = {
+  key: string
+  title: string
+  priority?: Doc<'subTasks'>['priority']
+  dueDate?: string
+  dueTime?: string
+  completed: boolean
+  /** Set when it can be ticked off here. */
+  subTaskId?: string
+}
+
+const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' } as const
 
 /** Hex colour at an alpha, for tints of a block's ink. */
 const tint = (hex: string, alpha: number) =>
@@ -140,7 +159,16 @@ export function PlanBlocks({
         note: c?.note ? c.note.noteTitle || 'Notes' : undefined,
         location: c?.location ?? (c?.note ? 'No list yet' : undefined),
         priorityInk: c ? priorityColor(theme, c.priority) : undefined,
-        subtasks: c?.subtasks,
+        subtasks: plan.candidates
+          .filter((s) => s.parent?.key === key)
+          .map((s) => ({
+            key: s.key,
+            title: s.title,
+            priority: s.priority,
+            dueDate: s.dueDate,
+            completed: false,
+          }))
+          .sort(bySubtaskOrder),
         done:
           c?.todoId || c?.subTaskId
             ? done?.[(c.todoId ?? c.subTaskId)!]
@@ -426,6 +454,22 @@ function EntryCard({
     todoId: item.todoId ?? subTask?.todoId ?? '',
   })
   const todo = item.subTaskId ? null : parentTodo
+  const { subtasks: live } = useLocalQuery('GetAllSubtasks', {
+    todoId: todo?._id ?? '',
+  })
+  // A task in To-do shows its subtasks as they are now; one from Notes, as
+  // the draft saw them.
+  const subtasks: Array<SubRow> = todo
+    ? live.map((s) => ({
+        key: s._id,
+        title: s.title,
+        priority: s.priority,
+        dueDate: s.dueDate,
+        dueTime: s.dueTime,
+        completed: s.completed,
+        subTaskId: s._id,
+      }))
+    : (item.subtasks ?? [])
   const toggleTodo = useLocalMutation('toggleTodoStatus')
   const toggleSubTask = useLocalMutation('toggleSubTask')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
@@ -528,67 +572,131 @@ function EntryCard({
           </Pressable>
         )}
       </View>
-      {day && todo ? (
-        <PlanSubtasks todoId={todo._id} ink={ink} />
-      ) : (
-        item.subtasks &&
-        item.subtasks.length > 0 && (
-          <View className="ml-[42px] mt-3 gap-2 border-t border-hairline pt-3">
-            {item.subtasks.map((subtask, i) => (
-              <View key={i} className="flex-row items-start gap-2.5">
-                {/* A bullet, not a box: a draft's subtasks can't be ticked yet. */}
-                <View className="mt-[7px] size-1.5 rounded-full bg-muted-foreground/50" />
-                <Text
-                  className="flex-1 text-[13px] leading-[18px]"
-                  style={{ color: theme.foreground }}
-                >
-                  {subtask}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )
-      )}
+      <PlanSubtasks rows={subtasks} ink={ink} />
     </Pressable>
   )
 }
 
-/** A planned todo's subtasks, ticked off right here. */
-function PlanSubtasks({ todoId, ink }: { todoId: string; ink: string }) {
-  const { subtasks } = useLocalQuery('GetAllSubtasks', { todoId })
+/**
+ * A task's subtasks, in the order subtasks keep everywhere: open first, then
+ * by priority and due date. Each carries its priority stroke and label and
+ * the gutter of time its todo keeps; those in To-do tick off right here.
+ */
+function PlanSubtasks({ rows, ink }: { rows: Array<SubRow>; ink: string }) {
   const toggle = useLocalMutation('toggleSubTask')
   const theme = useTheme()
-  if (!subtasks.length) return null
+  if (!rows.length) return null
+  const finished = rows.filter((row) => row.completed).length
+  // Colours are styles: NativeWind renders some colour classes wrongly on
+  // Android, and keeps a mounted row's old classes.
+  const dueInk: Record<GutterTone, string> = {
+    late: theme.destructive,
+    now: theme.primary,
+    soon: theme.foreground,
+    later: theme.mutedForeground,
+    none: theme.mutedForeground,
+  }
   return (
-    <View className="ml-[42px] mt-3 gap-2.5 border-t border-hairline pt-3">
-      {subtasks.map((subtask) => (
-        <View key={subtask._id} className="flex-row items-center gap-2.5">
-          <Checkbox
-            size={18}
-            color={ink}
-            checked={subtask.completed}
-            label={`Mark ${subtask.title} ${subtask.completed ? 'incomplete' : 'complete'}`}
-            onChange={(completed) =>
-              toggle({ subTaskId: subtask._id, completed }).catch(
-                (error: Error) => showToast(error.message, 'error'),
-              )
-            }
-          />
-          {/* Colours are styles: NativeWind renders `text-foreground/80` near
-              black on Android, and keeps a mounted row's old classes. */}
-          <Text
-            className="flex-1 text-[13px] leading-[18px]"
+    <View className="ml-[42px] mt-3 border-t border-hairline pt-3">
+      <View className="mb-1 flex-row items-center gap-3">
+        <Text
+          className="text-[11px] font-sans-semibold uppercase tracking-wide"
+          style={{ color: theme.mutedForeground }}
+        >
+          Subtasks
+        </Text>
+        <View
+          className="h-1 max-w-24 flex-1 overflow-hidden rounded-full"
+          style={{ backgroundColor: theme.muted }}
+        >
+          <View
+            className="h-full rounded-full"
             style={{
-              color: subtask.completed
-                ? theme.mutedForeground
-                : theme.foreground,
-              textDecorationLine: subtask.completed ? 'line-through' : 'none',
+              width: `${(finished / rows.length) * 100}%`,
+              backgroundColor: ink,
             }}
-          >
-            {subtask.title}
-          </Text>
+          />
         </View>
-      ))}
+        <Text className="text-[11px]" style={{ color: theme.mutedForeground }}>
+          {finished} of {rows.length} done
+        </Text>
+      </View>
+      {[...rows].sort(bySubtaskOrder).map((row) => {
+        const due = gutterTime(row.dueDate, row.dueTime)
+        const priority =
+          row.priority && row.priority !== 'none' ? row.priority : undefined
+        const hue = priorityColor(theme, priority)
+        const subTaskId = row.subTaskId
+        return (
+          <View
+            key={row.key}
+            className="min-h-9 flex-row items-center gap-2.5 py-1.5"
+            style={{ opacity: row.completed ? 0.6 : 1 }}
+          >
+            <View
+              className="h-[18px] w-[3px] rounded-full"
+              style={{ backgroundColor: priority ? hue : 'transparent' }}
+            />
+            {subTaskId ? (
+              <Checkbox
+                size={18}
+                color={ink}
+                checked={row.completed}
+                label={`Mark ${row.title} ${row.completed ? 'incomplete' : 'complete'}`}
+                onChange={(completed) =>
+                  toggle({ subTaskId, completed }).catch((error: Error) =>
+                    showToast(error.message, 'error'),
+                  )
+                }
+              />
+            ) : (
+              // A ring, not a box: a Notes task's subtasks tick off once it
+              // is in To-do.
+              <View
+                className="size-[18px] rounded-full"
+                style={{
+                  borderWidth: 1,
+                  borderStyle: 'dashed',
+                  borderColor: theme.controlBorder,
+                }}
+              />
+            )}
+            <Text
+              numberOfLines={2}
+              className="flex-1 text-[13px] leading-[18px]"
+              style={{
+                color: row.completed ? theme.mutedForeground : theme.foreground,
+                textDecorationLine: row.completed ? 'line-through' : 'none',
+              }}
+            >
+              {row.title}
+            </Text>
+            {priority && (
+              <View
+                className="rounded px-1.5 py-px"
+                style={{ backgroundColor: tint(hue, 0.14) }}
+              >
+                <Text
+                  className="text-[10px] font-sans-semibold"
+                  style={{ color: hue }}
+                >
+                  {PRIORITY_LABEL[priority]}
+                </Text>
+              </View>
+            )}
+            <Text
+              accessibilityLabel={due.long}
+              className="w-11 text-right text-[11px] font-sans-semibold"
+              style={{
+                color: row.completed ? theme.mutedForeground : dueInk[due.tone],
+                opacity: due.tone === 'none' ? 0.4 : 1,
+              }}
+            >
+              {due.short}
+            </Text>
+          </View>
+        )
+      })}
     </View>
   )
 }
