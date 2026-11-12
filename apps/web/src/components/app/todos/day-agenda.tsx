@@ -125,7 +125,7 @@ export function AgendaMonthSheet({
           decorateDay={(day, cell) => (
             <span
               key={dateKey(day)}
-              className="relative flex justify-center"
+              className="relative flex justify-center pb-1.5"
               onMouseEnter={() => rest(day)}
               onFocus={() => setHovered(day)}
             >
@@ -134,7 +134,7 @@ export function AgendaMonthSheet({
                 // Something is already due that day.
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute bottom-0 size-1 rounded-full bg-primary"
+                  className="pointer-events-none absolute bottom-0 left-1/2 size-1 -translate-x-1/2 rounded-full bg-primary"
                 />
               )}
             </span>
@@ -145,7 +145,7 @@ export function AgendaMonthSheet({
       <section
         aria-label={`Due ${format(shown, 'EEEE d MMMM')}`}
         aria-live="polite"
-        className="flex min-h-0 min-w-0 flex-1 flex-col border-t border-hairline sm:h-[17.5rem] sm:border-t-0 sm:border-l"
+        className="flex min-h-0 min-w-0 flex-1 flex-col border-t border-hairline sm:h-[20rem] sm:border-t-0 sm:border-l"
       >
         <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline px-3 py-2">
           <span className="label-meta text-foreground">
