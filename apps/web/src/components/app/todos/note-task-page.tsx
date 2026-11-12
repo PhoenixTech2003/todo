@@ -4,6 +4,7 @@ import { CheckIcon, Inbox, NotebookPen, Repeat, SendHorizontal } from 'lucide-re
 import { toast } from 'sonner'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
 import { describeReminders } from '@todo/backend/convex/notifications/reminderTimes'
+import { bySubtaskOrder } from '@todo/backend/convex/todos/order'
 import { BackButton } from '../back-button'
 import { PRIORITY_SPINE } from './entry-fields'
 import type { ReactNode } from 'react'
@@ -85,7 +86,9 @@ function LoadedNoteTask({
   const [sending, setSending] = useState(false)
   const due = gutterTime(task.dueDate || undefined, task.dueTime || undefined)
   const place = link ? link.listTitle : 'the inbox'
-  const subtasks = task.subtasks.filter((subtask) => subtask.title.trim())
+  const subtasks = task.subtasks
+    .filter((subtask) => subtask.title.trim())
+    .sort(bySubtaskOrder)
   const done = subtasks.filter((subtask) => subtask.completed).length
 
   const handleTransfer = () => {
@@ -250,6 +253,19 @@ function LoadedNoteTask({
                     key={subtask.entryId}
                     className="flex items-start gap-3 py-2.5 text-sm"
                   >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'mt-0.5 h-4 w-[3px] shrink-0 rounded-full',
+                        subtask.completed && 'opacity-30',
+                      )}
+                      style={{
+                        background:
+                          subtask.priority && subtask.priority !== 'none'
+                            ? PRIORITY_SPINE[subtask.priority]
+                            : 'transparent',
+                      }}
+                    />
                     <span
                       className={cn(
                         'mt-px flex size-4 shrink-0 items-center justify-center rounded-[5px] border',

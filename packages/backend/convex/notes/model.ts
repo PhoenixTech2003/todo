@@ -50,6 +50,8 @@ const entryFields = {
 export const subtaskEntryValidator = v.object({
   ...entryFields,
   completed: v.boolean(),
+  /** Missing from Notes builds before subtasks had priorities. */
+  priority: v.optional(priorityValidator),
 })
 /** A brainstorming task as Notes sends it. */
 export const taskEntryValidator = v.object({
@@ -148,6 +150,7 @@ export async function insertNoteTask(
       dueDate: subtask.dueDate || undefined,
       dueTime: subtask.dueDate ? subtask.dueTime || undefined : undefined,
       completed: subtask.completed,
+      priority: subtask.priority ?? 'none',
       ...reminders(subtask.reminders),
     })
     const row = await entryRow(ctx, owner, subtask.entryId)

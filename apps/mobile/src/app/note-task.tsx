@@ -5,6 +5,7 @@ import { View } from 'react-native'
 import { useState } from 'react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
 import { describeReminders } from '@todo/backend/convex/notifications/reminderTimes'
+import { bySubtaskOrder } from '@todo/backend/convex/todos/order'
 import type { ReactNode } from 'react'
 import type { NoteTaskDetails } from '@/components/todos/use-note-task'
 import { useNoteTask } from '@/components/todos/use-note-task'
@@ -147,7 +148,9 @@ function LoadedNoteTask({
   const [sending, setSending] = useState(false)
   const due = gutterTime(task.dueDate || undefined, task.dueTime || undefined)
   const place = link ? link.listTitle : 'the inbox'
-  const subtasks = task.subtasks.filter((subtask) => subtask.title.trim())
+  const subtasks = task.subtasks
+    .filter((subtask) => subtask.title.trim())
+    .sort(bySubtaskOrder)
   const done = subtasks.filter((subtask) => subtask.completed).length
   const accent =
     task.priority === 'none'
@@ -325,12 +328,27 @@ function LoadedNoteTask({
                 subtask.dueTime || undefined,
               )}
               meta={
-                subtask.reminders.length > 0 && !subtask.completed ? (
-                  <TaskChip
-                    icon={Bell}
-                    label={describeReminders(subtask.reminders)}
-                    color={theme.primary}
-                  />
+                (subtask.priority && subtask.priority !== 'none') ||
+                (subtask.reminders.length > 0 && !subtask.completed) ? (
+                  <>
+                    {subtask.priority && subtask.priority !== 'none' && (
+                      <PriorityChip
+                        priority={subtask.priority}
+                        accent={
+                          subtask.completed
+                            ? theme.mutedForeground
+                            : priorityColor(theme, subtask.priority)
+                        }
+                      />
+                    )}
+                    {subtask.reminders.length > 0 && !subtask.completed && (
+                      <TaskChip
+                        icon={Bell}
+                        label={describeReminders(subtask.reminders)}
+                        color={theme.primary}
+                      />
+                    )}
+                  </>
                 ) : undefined
               }
             />

@@ -19,18 +19,18 @@ export function KeepAddingBar() {
   const on = useKeepAdding()
   return (
     <View
-      className="-mx-6 flex-row items-center justify-end gap-2.5 px-6 py-1.5"
+      className="-mx-6 flex-row items-center gap-2.5 px-6 py-1.5"
       style={{ backgroundColor: theme.card }}
     >
-      <Text className="text-[13px] font-sans-medium text-muted-foreground">
-        Keep adding
-      </Text>
       <Switch
         accessibilityLabel="Keep the sheet open after adding"
         value={on}
         onValueChange={(value) => preferences$.keepAdding.set(value)}
         trackColor={{ true: theme.primary }}
       />
+      <Text className="text-[13px] font-sans-medium text-muted-foreground">
+        Keep adding
+      </Text>
     </View>
   )
 }

@@ -342,6 +342,7 @@ export const noteTask = action({
           dueTime: subtask.dueTime,
           reminders: subtask.reminders,
           completed: subtask.completed,
+          priority: subtask.priority,
         })),
       },
     }

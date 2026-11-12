@@ -1,5 +1,9 @@
 import { format, subDays } from 'date-fns'
 import { isPastDue } from '@todo/backend/convex/todos/due'
+import {
+  byPriorityThenDue,
+  bySubtaskOrder,
+} from '@todo/backend/convex/todos/order'
 import { computeHabitXp } from '@todo/backend/convex/habits/xp'
 import {
   cleanRun,
@@ -35,14 +39,6 @@ const match = (row: RecordData, args: Search) =>
 function progress(parts: Array<SubTask>) {
   const done = parts.filter((p) => p.completed).length
   return { total: parts.length, done, remaining: parts.length - done }
-}
-const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 }
-/** Highest priority first; within a priority, earliest due first, undated last. */
-function byPriorityThenDue(a: RecordData, b: RecordData) {
-  const rank = (row: RecordData) => PRIORITY_RANK[row.priority ?? ''] ?? 3
-  const due = (row: RecordData) =>
-    row.dueDate ? `${row.dueDate} ${row.dueTime ?? '99:99'}` : '\uffff'
-  return rank(a) - rank(b) || due(a).localeCompare(due(b))
 }
 function todos(r: Replica, args: Search = {}) {
   const parts = rows(r, 'subTasks').map((row) => doc<'subTasks'>(row))
@@ -159,14 +155,9 @@ export const selectors = {
     return row ? doc<'subTasks'>(row) : null
   },
   GetAllSubtasks: (r: Replica, a: { todoId: string }) => {
-    // Open parts first, each half ordered the way todos are.
     const subtasks = rows(r, 'subTasks')
       .filter((row) => row.todoId === a.todoId)
-      .sort(
-        (x, y) =>
-          Number(!!x.completed) - Number(!!y.completed) ||
-          byPriorityThenDue(x, y),
-      )
+      .sort(bySubtaskOrder)
       .map((row) => doc<'subTasks'>(row))
     return { subtasks, progress: progress(subtasks) }
   },
