@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
-import { FolderInput, Inbox, Pencil, Repeat, Timer, Trash2 } from 'lucide-react'
+import {
+  FolderInput,
+  Inbox,
+  Maximize2,
+  Pencil,
+  Repeat,
+  Timer,
+  Trash2,
+} from 'lucide-react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
 import { toast } from 'sonner'
 import { DeleteDialog } from '../delete-dialog'
@@ -14,6 +22,7 @@ import { MoveTodoDialog } from './move-todo-dialog'
 import { PRIORITY_SPINE } from './entry-fields'
 import { SubtaskItem } from './subtask-item'
 import { SubtaskMeter } from './subtask-meter'
+import { SubtasksDialog } from './subtasks-dialog'
 import { TodoCheckInput } from './todo-check-input'
 import { TodoDescription } from './todo-description'
 import { UpdateTodoForm } from './update-todo-form'
@@ -282,6 +291,7 @@ function Subtasks({ todo }: { todo: Todo }) {
   })
   const toggleSubtask = useLocalMutation('toggleSubTask')
   const deleteSubtask = useLocalMutation('deleteSubTask')
+  const [maximised, setMaximised] = useState(false)
 
   const handleToggle = (id: Id<'subTasks'>, checked: boolean) => {
     const finishesTodo = checked && progress.remaining === 1
@@ -297,7 +307,26 @@ function Subtasks({ todo }: { todo: Todo }) {
         count={progress.total > 0 ? progress.total : undefined}
       >
         <CreateSubtaskDialog todoId={todo._id} destination={todo.title} />
+        <button
+          type="button"
+          onClick={() => setMaximised(true)}
+          aria-label="Open subtasks in a larger view"
+          title="Maximise"
+          className="rounded-sm p-1 text-muted-foreground transition-colors duration-[var(--dur-2)] hover:bg-accent/60 hover:text-foreground"
+        >
+          <Maximize2 className="size-3.5" />
+        </button>
       </DocketHeader>
+      <SubtasksDialog
+        open={maximised}
+        onOpenChange={setMaximised}
+        todoId={todo._id}
+        todoTitle={todo.title}
+        subtasks={subtasks}
+        progress={progress}
+        onToggle={handleToggle}
+        onDelete={(id) => deleteSubtask({ subTaskId: id })}
+      />
       {progress.total > 0 && (
         <SubtaskMeter
           variant="bar"

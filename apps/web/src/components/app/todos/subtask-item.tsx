@@ -1,6 +1,11 @@
 import { useState } from 'react'
-import { CheckIcon, Pencil, Trash2 } from 'lucide-react'
+import { format } from 'date-fns'
+import { CheckIcon, Info, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  describeReminders,
+  remindersOf,
+} from '@todo/backend/convex/notifications/reminderTimes'
 import { DeleteDialog } from '../delete-dialog'
 import { EntrySlip } from './entry-slip'
 import { UpdateSubtaskForm } from './subtask-form'
@@ -9,6 +14,11 @@ import type { SubTask } from '@/types/global'
 import { cn } from '@/lib/utils'
 import { GUTTER } from '@/components/app/docket'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from '@/components/ui/hover-card'
 
 /**
  * A part, printed as the entry it is: the same checkbox, the same title, the
@@ -19,10 +29,13 @@ export function SubtaskItem({
   st,
   onToggle,
   onDelete,
+  showInfo = false,
 }: {
   st: SubTask
   onToggle: (id: string, checked: boolean) => void
   onDelete: (id: string) => Promise<unknown>
+  /** An ⓘ that shows everything about the part on hover. */
+  showInfo?: boolean
 }) {
   const [isOpenUpdate, setIsOpenUpdate] = useState(false)
   const [isOpenDelete, setIsOpenDelete] = useState(false)
@@ -76,6 +89,8 @@ export function SubtaskItem({
           </span>
         </span>
       </label>
+
+      {showInfo && <SubtaskInfo st={st} />}
 
       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-[var(--dur-2)] group-hover:opacity-100 focus-within:opacity-100">
         <button
@@ -140,5 +155,114 @@ export function SubtaskItem({
         }}
       />
     </div>
+  )
+}
+
+/** One line of the info card: label in the structural voice, value in ink. */
+function InfoLine({
+  label,
+  children,
+}: {
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-baseline gap-3 py-1.5">
+      <dt className="label-meta w-[4.5rem] shrink-0 text-muted-foreground/70">
+        {label}
+      </dt>
+      <dd className="min-w-0 flex-1 text-[13px] break-words">{children}</dd>
+    </div>
+  )
+}
+
+/** Everything about a part, on hover or focus of its ⓘ. */
+function SubtaskInfo({ st }: { st: SubTask }) {
+  const due = gutterTime(st.dueDate, st.dueTime)
+  const reminders = remindersOf(st)
+  const priority = st.priority ?? 'none'
+  return (
+    <HoverCard openDelay={150} closeDelay={80}>
+      <HoverCardTrigger asChild>
+        <button
+          type="button"
+          aria-label={`About ${st.title}`}
+          className="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:text-foreground"
+        >
+          <Info className="size-3.5" />
+        </button>
+      </HoverCardTrigger>
+      <HoverCardContent
+        align="end"
+        collisionPadding={12}
+        className="edge-lit w-80 rounded-lg border-hairline bg-card p-0 shadow-elev-3"
+      >
+        <div
+          className="spine border-b border-hairline py-3 pr-4 pl-5"
+          style={
+            {
+              '--spine': PRIORITY_SPINE[priority],
+            } as React.CSSProperties
+          }
+        >
+          <p
+            className={cn(
+              'text-sm leading-snug font-semibold break-words',
+              st.completed &&
+                'text-muted-foreground line-through decoration-muted-foreground/50',
+            )}
+          >
+            {st.title}
+          </p>
+        </div>
+        <dl className="divide-y divide-hairline px-4 py-1">
+          <InfoLine label="Priority">
+            {priority === 'none' ? (
+              <span className="text-muted-foreground">Unset</span>
+            ) : (
+              <span className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="h-3 w-[3px] rounded-full"
+                  style={{ background: PRIORITY_SPINE[priority] }}
+                />
+                <span className="capitalize">{priority}</span>
+              </span>
+            )}
+          </InfoLine>
+          <InfoLine label="Status">
+            {st.completed
+              ? st.completedAt
+                ? `Done ${format(st.completedAt, 'd MMM yyyy, HH:mm')}`
+                : 'Done'
+              : 'Open'}
+          </InfoLine>
+          <InfoLine label="Due">
+            {st.dueDate ? (
+              <span className={cn(!st.completed && gutterInk[due.tone])}>
+                {due.long}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">No due date</span>
+            )}
+          </InfoLine>
+          <InfoLine label="Reminders">
+            {reminders.length ? (
+              describeReminders(reminders)
+            ) : (
+              <span className="text-muted-foreground">None</span>
+            )}
+          </InfoLine>
+          {st.description && (
+            <InfoLine label="Note">
+              <span className="whitespace-pre-wrap">{st.description}</span>
+            </InfoLine>
+          )}
+          <InfoLine label="Added">
+            {format(st._creationTime, 'd MMM yyyy, HH:mm')}
+          </InfoLine>
+        </dl>
+      </HoverCardContent>
+    </HoverCard>
   )
 }
