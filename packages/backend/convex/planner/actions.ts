@@ -62,6 +62,33 @@ export const planTomorrow = action({
 })
 
 /**
+ * Reads Notes' open tasks into a plan, draft or accepted, so the task
+ * choosers offer what was brainstormed since the draft. Quietly does nothing
+ * when Notes can't be reached.
+ */
+export const refreshNotes = action({
+  args: { planId: v.id('plans') },
+  returns: v.null(),
+  handler: async (ctx, { planId }) => {
+    const user = await authComponent.getAuthUser(ctx)
+    try {
+      const body = (await callNotes(ctx, user._id, '/todo/tasks', {})) as {
+        notes?: Array<NoteTasks>
+      } | null
+      if (!body?.notes) return null
+      await ctx.runMutation(internal.planner.mutations.mergeNotes, {
+        owner: user._id,
+        planId,
+        notes: body.notes,
+      })
+    } catch (error) {
+      console.error('Unable to bring Notes tasks into the plan', error)
+    }
+    return null
+  },
+})
+
+/**
  * The brainstorming tasks among `keys`, read again from Notes so edits made
  * since the draft go across, with the list each one goes to.
  */

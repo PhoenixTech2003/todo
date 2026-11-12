@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { useAction } from 'convex/react'
+import { api } from '@todo/backend/convex/_generated/api'
 import { format, parseISO } from 'date-fns'
 import { isPastDue } from '@todo/backend/convex/todos/due'
 import { bySubtaskOrder } from '@todo/backend/convex/todos/order'
@@ -141,6 +143,14 @@ export function PlanBlocks({
     slot: Slot
     index: number
   } | null>(null)
+  const refreshNotes = useAction(api.planner.actions.refreshNotes)
+  // Brings in what was brainstormed since the draft, when the plan opens and
+  // again each time a task is chosen.
+  const choosingTask = !!choosing && choosing.slot !== 'rest'
+  useEffect(() => {
+    if (editable && plan.status !== 'denied')
+      void refreshNotes({ planId: plan._id }).catch(() => {})
+  }, [plan._id, plan.status, editable, choosingTask, refreshNotes])
   const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
   const habits = new Map(plan.habits.map((h) => [h.id, h]))
   const change = (slots: Slots | null) => slots && onChange?.(slots)

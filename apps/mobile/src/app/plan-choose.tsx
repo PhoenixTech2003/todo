@@ -34,11 +34,17 @@ export default function PlanChoose() {
   const search$ = useObservable('')
   const search = useValue(search$).trim().toLowerCase()
   const [busy, setBusy] = useState(false)
+  const rest = params.slot === 'rest'
   /** Stops waiting for a note's list to be chosen in the list picker. */
   const waiting = useRef<() => void>(undefined)
   useEffect(() => () => waiting.current?.(), [])
   const plan = params.date === today ? overview?.today : overview?.tomorrow
-  const rest = params.slot === 'rest'
+  const refreshNotes = useAction(api.planner.actions.refreshNotes)
+  // Brings in what was brainstormed since the draft.
+  const planId = plan && plan.status !== 'denied' && !rest ? plan._id : undefined
+  useEffect(() => {
+    if (planId) void refreshNotes({ planId }).catch(() => {})
+  }, [planId, refreshNotes])
   /** A todo the create sheet made for this slot, picked once it syncs. */
   const made = useValue(planCreated$)
   const picked = useRef(false)

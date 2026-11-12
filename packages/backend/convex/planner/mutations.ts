@@ -3,7 +3,7 @@ import { fromZonedTime } from 'date-fns-tz'
 import { internalMutation, mutation } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { authComponent } from '../auth'
-import { insertNoteTask, taskEntryValidator, transferredValidator } from '../notes/model'
+import { entryRow, insertNoteTask, taskEntryValidator, transferredValidator } from '../notes/model'
 import { bumpHead, deletedAncestor, find } from '../sync/model'
 import { scheduleTodo } from '../todos/schedule'
 import {
@@ -21,6 +21,7 @@ import {
   withLiveTodos,
 } from './model'
 import { SLOT_SIZE, draftSlots, nextDay, rank } from './rank'
+import { fromNotes } from './edit'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 
@@ -168,6 +169,47 @@ export const saveDraft = internalMutation({
         categoryId: 'plan',
         data: { date },
       })
+    return null
+  },
+})
+
+/**
+ * Puts Notes' open tasks, as they stand now, among a plan's candidates, so
+ * ideas jotted down since its draft, or after it was accepted, can be picked.
+ * Tasks already sent to To-do are left out: they are candidates as todos.
+ */
+export const mergeNotes = internalMutation({
+  args: { owner: v.string(), planId: v.id('plans'), notes: v.array(noteTasksValidator) },
+  returns: v.null(),
+  handler: async (ctx, { owner, planId, notes }) => {
+    const plan = await ctx.db.get(planId)
+    if (!plan || plan.createdBy !== owner || plan.status === 'denied') return null
+    const inToDo = new Map<string, boolean>()
+    const fresh = []
+    for (const candidate of noteCandidates(notes)) {
+      // `note:<note>:<task>` and `notesub:<note>:<task>:<subtask>` alike.
+      const entryId = candidate.key.split(':')[2]
+      if (!inToDo.has(entryId)) {
+        const row = await entryRow(ctx, owner, entryId)
+        const todo = row?.todoId ? await ctx.db.get(row.todoId) : null
+        inToDo.set(entryId, !!todo && !todo.deleted)
+      }
+      if (!inToDo.get(entryId)) fresh.push(candidate)
+    }
+    const keys = new Set(fresh.map((c) => c.key))
+    const used = new Set([...plan.deep, ...plan.important])
+    const candidates = rank(
+      [
+        // A planned Notes task that left its note stays until it is swapped.
+        ...plan.candidates.filter(
+          (c) => !fromNotes(c.key) || (used.has(c.key) && !keys.has(c.key)),
+        ),
+        ...fresh,
+      ],
+      plan.date,
+    )
+    if (JSON.stringify(candidates) !== JSON.stringify(plan.candidates))
+      await ctx.db.patch(plan._id, { candidates })
     return null
   },
 })

@@ -1,5 +1,7 @@
 import { Text } from '@/components/typography'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useAction } from 'convex/react'
+import { api } from '@todo/backend/convex/_generated/api'
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
@@ -127,6 +129,12 @@ export function PlanBlocks({
 }) {
   const theme = useTheme()
   const [selected, setSelected] = useState<string | null>(null)
+  const refreshNotes = useAction(api.planner.actions.refreshNotes)
+  // Brings in what was brainstormed since the draft, so the chooser offers it.
+  useEffect(() => {
+    if (editable && plan.status !== 'denied')
+      void refreshNotes({ planId: plan._id }).catch(() => {})
+  }, [plan._id, plan.status, editable, refreshNotes])
   const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
   const habits = new Map(plan.habits.map((h) => [h.id, h]))
   const change = (slots: Slots | null) => {

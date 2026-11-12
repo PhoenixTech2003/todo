@@ -39,14 +39,13 @@ export function options(plan: Draft, slot: Slot): Array<string> {
       .sort((a, b) => Number(b.focus) - Number(a.focus))
       .map((h) => h.id)
       .filter((id) => !taken.has(id))
-  // Deep work prefers high priority but may take any task when chosen; a
-  // task and its subtask never share a plan.
-  const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
+  // Deep work prefers high priority but may take any task when chosen. A
+  // subtask may join beside its task: chosen by hand, it is the step to do.
   return [
     ...new Set(
       [...eligible(plan.candidates, slot), ...plan.candidates].map((c) => c.key),
     ),
-  ].filter((key) => fitsPlan(byKey.get(key)!, taken, plan.candidates))
+  ].filter((key) => !taken.has(key))
 }
 
 export function replaceAt(plan: Slots, slot: Slot, index: number, key: string): Slots {
@@ -58,12 +57,17 @@ export function replaceAt(plan: Slots, slot: Slot, index: number, key: string): 
 }
 
 /**
- * Swaps an item for the next best one the plan does not use yet. An
- * accepted plan swaps among To-do's tasks; Notes' are picked by hand.
+ * Swaps an item for the next best one the plan does not use yet, never a
+ * task beside its own subtask. An accepted plan swaps among To-do's tasks;
+ * Notes' are picked by hand.
  */
 export function swapAt(plan: Draft, slot: Slot, index: number): Slots | null {
+  const taken = new Set(used(plan))
+  const byKey = new Map(plan.candidates.map((c) => [c.key, c]))
   const next = options(plan, slot).find(
-    (key) => plan.status !== 'accepted' || !fromNotes(key),
+    (key) =>
+      (plan.status !== 'accepted' || !fromNotes(key)) &&
+      (slot === 'rest' || fitsPlan(byKey.get(key)!, taken, plan.candidates)),
   )
   return next ? replaceAt(plan, slot, index, next) : null
 }
