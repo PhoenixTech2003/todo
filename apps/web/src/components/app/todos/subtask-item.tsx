@@ -92,7 +92,7 @@ export function SubtaskItem({
 
       {showInfo && <SubtaskInfo st={st} />}
 
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-[var(--dur-2)] group-hover:opacity-100 focus-within:opacity-100">
+      <div className="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
           onClick={() => setIsOpenUpdate(true)}
