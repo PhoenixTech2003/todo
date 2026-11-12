@@ -79,7 +79,9 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
   const due = gutterTime(todo.dueDate, todo.dueTime, status)
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6">
+    // On wide screens the page fits the window: the description fills what is
+    // left and scrolls inside, and the subtasks scroll in their own panel.
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:min-h-0 lg:flex-1">
       <EntrySlip
         open={editOpen}
         onOpenChange={setEditOpen}
@@ -194,17 +196,17 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
         </span>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        {/* No overflow clipping here, so the editor's toolbar can stick. */}
+      <div className="grid items-start gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch">
+        {/* It scrolls itself on wide screens; the editor's toolbar sticks to its top. */}
         <section
           aria-label="Description"
-          className="edge-lit rounded-lg border border-hairline bg-card px-4 pt-3 pb-4 shadow-elev-2 sm:px-6 lg:order-1"
+          className="edge-lit flex flex-col rounded-lg border border-hairline bg-card px-4 pt-3 pb-4 shadow-elev-2 sm:px-6 lg:order-1 lg:min-h-0 lg:overflow-y-auto [&_.de-content]:flex [&_.de-content]:flex-1 [&_.de-content]:flex-col [&_.de-root]:flex-1 [&_.tiptap]:flex-1"
         >
           <TodoDescription todo={todo} />
         </section>
 
-        <div className="flex flex-col gap-6 lg:order-2">
-          <Docket>
+        <div className="flex flex-col gap-6 lg:order-2 lg:min-h-0">
+          <Docket className="shrink-0">
             <DocketHeader label="Particulars" />
             <dl className="divide-y divide-hairline">
               <Particular label="Due">
@@ -289,7 +291,7 @@ function Subtasks({ todo }: { todo: Todo }) {
   }
 
   return (
-    <Docket>
+    <Docket className="flex max-h-[70vh] min-h-0 flex-col lg:max-h-none">
       <DocketHeader
         label="Subtasks"
         count={progress.total > 0 ? progress.total : undefined}
@@ -315,7 +317,7 @@ function Subtasks({ todo }: { todo: Todo }) {
           </p>
         }
       >
-        <div className="divide-y divide-hairline px-4">
+        <div className="min-h-0 flex-1 divide-y divide-hairline overflow-y-auto px-4">
           {subtasks.map((subtask) => (
             <SubtaskItem
               key={subtask._id}

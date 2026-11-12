@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { DeleteDialog } from '../delete-dialog'
 import { EntrySlip } from './entry-slip'
 import { UpdateSubtaskForm } from './subtask-form'
+import { PRIORITY_SPINE } from './entry-fields'
 import type { SubTask } from '@/types/global'
 import { cn } from '@/lib/utils'
 import { GUTTER } from '@/components/app/docket'
@@ -31,6 +32,20 @@ export function SubtaskItem({
   return (
     <div className="group flex items-start gap-3 py-2.5 transition-colors duration-[var(--dur-2)] ease-[var(--ease-standard)] hover:bg-accent/45">
       <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+        {/* Its priority, as the stroke a todo carries in its margin. */}
+        <span
+          aria-hidden
+          className={cn(
+            'mt-0.5 h-4 w-[3px] shrink-0 rounded-full',
+            st.completed && 'opacity-30',
+          )}
+          style={{
+            background:
+              st.priority && st.priority !== 'none'
+                ? PRIORITY_SPINE[st.priority]
+                : 'transparent',
+          }}
+        />
         {/* The same two states as a todo: a shallow well, or ink laid down. */}
         <span className="relative mt-0.5 flex size-4 shrink-0">
           <input
@@ -55,6 +70,9 @@ export function SubtaskItem({
             )}
           >
             {st.title}
+            {st.priority && st.priority !== 'none' && (
+              <span className="sr-only">, {st.priority} priority</span>
+            )}
           </span>
         </span>
       </label>
@@ -96,7 +114,7 @@ export function SubtaskItem({
         open={isOpenUpdate}
         onOpenChange={setIsOpenUpdate}
         label="Edit part"
-        description="Change this subtask's title, note or due date."
+        description="Change this subtask's title, note, due date or priority."
       >
         <UpdateSubtaskForm
           subtask={st}

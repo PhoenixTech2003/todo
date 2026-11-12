@@ -121,7 +121,7 @@ export function UpdateTodoForm({
     >
       {/* A leaf can make the slip taller than the screen; the bands scroll and
           the actions stay put. */}
-      <div className="max-h-[60vh] overflow-y-auto">
+      <div className="relative max-h-[60vh] overflow-y-auto">
         <form.Subscribe
           selector={(state) => ({
             priority: state.values.priority,

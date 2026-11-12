@@ -20,6 +20,7 @@ import {
 import type { ReactNode } from 'react'
 import {
   TaskCard,
+  PriorityChip,
   TaskChip,
   TodoCheck,
   gutterColor,
@@ -393,11 +394,17 @@ function SubtaskRow({
   onToggle: (completed: boolean) => void
 }) {
   const theme = useTheme()
+  const priority = subtask.priority ?? 'none'
+  const reminders = remindersOf(subtask)
+  const showReminders = reminders.length > 0 && !subtask.completed
   return (
     <TaskCard
       check={
         <Checkbox
           checked={subtask.completed}
+          color={
+            priority !== 'none' ? priorityColor(theme, priority) : undefined
+          }
           onChange={onToggle}
           label={`Mark ${subtask.title} ${subtask.completed ? 'incomplete' : 'complete'}`}
         />
@@ -413,12 +420,26 @@ function SubtaskRow({
       }
       accessibilityHint="Opens the subtask"
       meta={
-        remindersOf(subtask).length > 0 && !subtask.completed ? (
-          <TaskChip
-            icon={Bell}
-            label={describeReminders(remindersOf(subtask))}
-            color={theme.primary}
-          />
+        priority !== 'none' || showReminders ? (
+          <>
+            {priority !== 'none' && (
+              <PriorityChip
+                priority={priority}
+                accent={
+                  subtask.completed
+                    ? theme.mutedForeground
+                    : priorityColor(theme, priority)
+                }
+              />
+            )}
+            {showReminders && (
+              <TaskChip
+                icon={Bell}
+                label={describeReminders(reminders)}
+                color={theme.primary}
+              />
+            )}
+          </>
         ) : undefined
       }
     />

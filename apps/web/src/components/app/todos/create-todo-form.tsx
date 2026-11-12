@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { toast } from 'sonner'
 import { formatInTimeZone } from 'date-fns-tz'
@@ -22,6 +22,7 @@ import {
   LineError,
   SlipActions,
   submitOnModEnter,
+  useKeepAdding,
 } from './entry-slip'
 import type z from 'zod'
 import type { Id } from '@todo/backend/convex/_generated/dataModel'
@@ -57,6 +58,10 @@ export function CreateTodoForm({
   }
 
   const [reminders, setReminders] = useState<Array<ReminderChoice>>([])
+  // A plan slot takes exactly one new todo, so it always closes.
+  const [keepAdding, setKeepAdding] = useKeepAdding()
+  const keepOpen = keepAdding && !onCreated
+  const formRef = useRef<HTMLFormElement>(null)
   const [destination, setDestination] = useState<Id<'lists'> | undefined>(
     listId,
   )
@@ -87,7 +92,14 @@ export function CreateTodoForm({
       toast.promise(addTodoPromise, {
         loading: 'Adding your todo…',
         success: (todoId) => {
-          setCreateDialogIsOpen(false)
+          if (keepOpen) {
+            // Ready for the next line: same day, priority and list.
+            form.setFieldValue('title', '')
+            readTitle('')
+            formRef.current
+              ?.querySelector<HTMLInputElement>('[name="title"]')
+              ?.focus()
+          } else setCreateDialogIsOpen(false)
           if (todoId) onCreated?.(todoId)
           return `"${title}" added`
         },
@@ -120,6 +132,7 @@ export function CreateTodoForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault()
         form.handleSubmit()
@@ -128,7 +141,7 @@ export function CreateTodoForm({
     >
       {/* A leaf can make the slip taller than the screen; the bands scroll and
           the actions stay put. */}
-      <div className="max-h-[60vh] overflow-y-auto">
+      <div className="relative max-h-[60vh] overflow-y-auto">
         {/* ── The line being written ──
           The margin takes the priority you choose and the gutter shows the
           mark this entry will carry, so the form reads as the row it becomes. */}
@@ -240,6 +253,9 @@ export function CreateTodoForm({
             submitLabel="Add todo"
             hint="to add"
             onCancel={() => setCreateDialogIsOpen(false)}
+            keepAdding={
+              onCreated ? undefined : { on: keepAdding, onChange: setKeepAdding }
+            }
             disabled={isSubmitting && !isSubmitSuccessful}
           />
         )}

@@ -7,8 +7,12 @@ export type ThemeMode = 'system' | 'light' | 'dark'
 
 /** Device-level preferences, kept across sign-outs. */
 export const preferences$ = observable(
-  persisted<{ theme: ThemeMode }>({
-    initial: { theme: 'system' },
+  persisted<{
+    theme: ThemeMode
+    /** Create sheets stay open after adding, for writing several in a row. */
+    keepAdding?: boolean
+  }>({
+    initial: { theme: 'system', keepAdding: false },
     persist: { name: 'todo-preferences-v1' },
   }),
 )

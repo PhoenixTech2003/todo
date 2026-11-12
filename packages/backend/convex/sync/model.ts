@@ -45,6 +45,7 @@ export const allowed: Record<Kind, Array<string>> = {
     'description',
     'todoId',
     'completed',
+    'priority',
     'dueDate',
     'dueTime',
     'reminderAt',

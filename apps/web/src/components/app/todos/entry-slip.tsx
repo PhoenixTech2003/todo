@@ -1,6 +1,8 @@
+import { useId, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { Switch } from '@/components/ui/switch'
 import {
   Dialog,
   DialogContent,
@@ -113,23 +115,67 @@ export function LineError({ children }: { children: ReactNode }) {
 }
 
 /** The foot of every slip: the shortcut, then Cancel and the one action. */
+const KEEP_ADDING_KEY = 'todo:keep-adding'
+
+/**
+ * Whether a create slip stays open after adding, so entries can be written
+ * one after another. Remembered on this device.
+ */
+export function useKeepAdding() {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(KEEP_ADDING_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const set = (next: boolean) => {
+    setOn(next)
+    try {
+      localStorage.setItem(KEEP_ADDING_KEY, next ? '1' : '0')
+    } catch {
+      // Storage may be unavailable; the choice still holds for this slip.
+    }
+  }
+  return [on, set] as const
+}
+
 export function SlipActions({
   submitLabel,
   hint,
   onCancel,
   disabled,
+  keepAdding,
 }: {
   submitLabel: string
   /** What Enter does, e.g. "to add". */
   hint: string
   onCancel: () => void
   disabled?: boolean
+  /** Shows the "keep adding" switch beside the actions. */
+  keepAdding?: { on: boolean; onChange: (on: boolean) => void }
 }) {
+  const id = useId()
   return (
     <div className="flex items-center justify-between gap-3 border-t border-hairline bg-surface-sunken px-4 py-3">
-      <span className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
-        <Kbd>⏎</Kbd> {hint}
-      </span>
+      {keepAdding ? (
+        <label
+          htmlFor={id}
+          className="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground select-none"
+          title="Keep the slip open after adding"
+        >
+          <Switch
+            id={id}
+            checked={keepAdding.on}
+            onCheckedChange={keepAdding.onChange}
+          />
+          Keep adding
+        </label>
+      ) : (
+        <span className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
+          <Kbd>⏎</Kbd> {hint}
+        </span>
+      )}
       <div className="ml-auto flex items-center gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel

@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigation } from 'expo-router'
 import type { Observable } from '@legendapp/state'
 import type { LucideIcon } from 'lucide-react-native'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type {
   TextInput as NativeTextInput,
   PressableProps,
@@ -139,16 +139,20 @@ export function Field({
   label,
   className,
   autoFocus,
+  inputRef,
   ...props
 }: Omit<TextInputProps, 'value' | 'onChangeText'> & {
   value$: Observable<string>
   label?: string
   className?: string
+  /** For focusing the input from outside, e.g. after adding an entry. */
+  inputRef?: RefObject<NativeTextInput | null>
 }) {
   const theme = useTheme()
   const value = useValue(value$)
   const navigation = useNavigation()
-  const input = useRef<NativeTextInput>(null)
+  const ownInput = useRef<NativeTextInput>(null)
+  const input = inputRef ?? ownInput
   // Focusing while a sheet is still sliding in measures the field mid-slide,
   // so the keyboard-aware scroller jumps to the bottom. Wait for it to settle.
   useEffect(() => {
@@ -159,7 +163,7 @@ export function Field({
         if (!event.data?.closing) input.current?.focus()
       },
     )
-  }, [autoFocus, navigation])
+  }, [autoFocus, navigation, input])
   return (
     <View className="gap-2.5">
       {label ? (

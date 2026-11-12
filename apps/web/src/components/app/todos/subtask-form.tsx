@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { formatInTimeZone } from 'date-fns-tz'
 import { isValid, parse } from 'date-fns'
 import { toast } from 'sonner'
 import {
+  Band,
   EntryMark,
+  PRIORITY_SPINE,
+  PriorityMargin,
   ReminderBand,
   WhenBands,
   reminderChoicesFor,
@@ -20,9 +23,11 @@ import {
   NoteInput,
   SlipActions,
   submitOnModEnter,
+  useKeepAdding,
 } from './entry-slip'
 import type z from 'zod'
 import type { Id } from '@todo/backend/convex/_generated/dataModel'
+import type { Priority } from './entry-fields'
 import type { SubTask } from '@/types/global'
 import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import { useLocalMutation } from '@/state/hooks'
@@ -34,8 +39,8 @@ import { useNaturalDueDate } from '@/hooks/use-natural-due-date'
  *
  * A subtask is written on the same slip as the entry it belongs to: the same
  * ruled bands, the same live gutter, the same date read out of the title as
- * you type. It carries no priority and no repetition — those are properties of
- * the entry above it, and a part inherits its parent's urgency by definition.
+ * you type, the same priority in the margin. It carries no repetition — that
+ * belongs to the entry above it.
  */
 
 type SubtaskFormValues = z.input<typeof createSubtaskFormSchema>
@@ -44,27 +49,37 @@ interface SubtaskPayload {
   title: string
   description?: string
   dueDate?: string
+  priority: Priority
   reminders: Array<number>
 }
 
 interface SubtaskSlipProps {
   defaultValues: SubtaskFormValues
+  defaultPriority?: Priority
   defaultReminders?: Array<ReminderChoice>
   submitLabel: string
   messages: { loading: string; success: string; error: string }
   submit: (payload: SubtaskPayload) => Promise<unknown>
   onClose: () => void
+  /** Offer the "keep adding" switch; only when creating. */
+  repeatable?: boolean
 }
 
 function SubtaskSlip({
   defaultValues,
+  defaultPriority = 'none',
   defaultReminders = [],
   submitLabel,
   messages,
   submit,
   onClose,
+  repeatable = false,
 }: SubtaskSlipProps) {
+  const [keepAdding, setKeepAdding] = useKeepAdding()
+  const keepOpen = repeatable && keepAdding
+  const formRef = useRef<HTMLFormElement>(null)
   const [reminders, setReminders] = useState(defaultReminders)
+  const [priority, setPriority] = useState(defaultPriority)
   const form = useForm({
     defaultValues,
     validators: {
@@ -82,13 +97,21 @@ function SubtaskSlip({
               "yyyy-MM-dd'T'HH:mm",
             )
           : undefined,
+        priority,
         reminders: remindersFor(reminders, formData.value.dueDate),
       })
 
       toast.promise(promise, {
         loading: messages.loading,
         success: () => {
-          onClose()
+          if (keepOpen) {
+            form.setFieldValue('title', '')
+            form.setFieldValue('description', undefined)
+            readTitle('')
+            formRef.current
+              ?.querySelector<HTMLInputElement>('[name="title"]')
+              ?.focus()
+          } else onClose()
           return messages.success
         },
         error: messages.error,
@@ -104,17 +127,21 @@ function SubtaskSlip({
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault()
         form.handleSubmit()
       }}
       onKeyDown={submitOnModEnter(() => form.handleSubmit())}
     >
-      <div className="max-h-[60vh] overflow-y-auto">
+      <div className="relative max-h-[60vh] overflow-y-auto">
         <form.Subscribe
           selector={(state) => state.values.dueDate}
           children={(dueDate) => (
-            <EntryLine mark={<EntryMark date={dueDate} />}>
+            <EntryLine
+              spine={PRIORITY_SPINE[priority]}
+              mark={<EntryMark date={dueDate} />}
+            >
               <form.Field
                 name="title"
                 children={(field) => {
@@ -194,6 +221,14 @@ function SubtaskSlip({
             />
           )}
         />
+
+        <Band label="Priority">
+          <PriorityMargin
+            name="subtask-priority"
+            value={priority}
+            onChange={setPriority}
+          />
+        </Band>
       </div>
 
       <form.Subscribe
@@ -203,6 +238,11 @@ function SubtaskSlip({
             submitLabel={submitLabel}
             hint="to save"
             onCancel={onClose}
+            keepAdding={
+              repeatable
+                ? { on: keepAdding, onChange: setKeepAdding }
+                : undefined
+            }
             disabled={isSubmitting && !isSubmitSuccessful}
           />
         )}
@@ -230,6 +270,7 @@ export function CreateSubtaskForm({
         error: 'The subtask could not be added. Try again.',
       }}
       submit={(payload) => addSubtask({ todoId, ...payload })}
+      repeatable
       onClose={() => setCreateDialogIsOpen(false)}
     />
   )
@@ -266,6 +307,7 @@ export function UpdateSubtaskForm({
         description: subtask.description,
         dueDate: subtaskDueDate(subtask),
       }}
+      defaultPriority={subtask.priority ?? 'none'}
       defaultReminders={reminderChoicesFor(subtask)}
       submitLabel="Save subtask"
       messages={{

@@ -1,4 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router'
+import { View } from 'react-native'
+import { useRef } from 'react'
+import type { TextInput as NativeTextInput } from 'react-native'
+import { KeepAddingBar, useKeepAdding } from '@/components/todos/keep-adding'
 import { Trash2 } from 'lucide-react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { DueFields, dueArgument } from '@/components/date-fields'
@@ -10,11 +14,22 @@ import {
 } from '@todo/backend/convex/notifications/reminderTimes'
 import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import type { Due } from '@/components/date-fields'
-import { Button, Field, SheetBody, SheetTitle } from '@/components/ui'
+import {
+  Button,
+  Caption,
+  Field,
+  Segmented,
+  SheetBody,
+  SheetTitle,
+} from '@/components/ui'
+import { useTheme } from '@/lib/theme'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { showToast } from '@/state/ui'
+import type { SubTask } from '@/types/global'
 
-/** A subtask carries the same particulars a todo does: title, note, due date. */
+type Priority = NonNullable<SubTask['priority']>
+
+/** A subtask carries the same particulars a todo does: title, note, due date, priority. */
 export default function EditSubtask() {
   const params = useLocalSearchParams<{
     todoId: string
@@ -23,6 +38,9 @@ export default function EditSubtask() {
     title?: string
   }>()
   const { todoId, id } = params
+  const theme = useTheme()
+  const keepAdding = useKeepAdding() && !id
+  const titleInput = useRef<NativeTextInput>(null)
   const parent = useLocalQuery('getTodo', { todoId })
   const subtask = useLocalQuery('GetAllSubtasks', { todoId }).subtasks.find(
     (s) => s._id === id,
@@ -34,6 +52,7 @@ export default function EditSubtask() {
     title: subtask?.title ?? params.title ?? '',
     description: subtask?.description ?? '',
     due: { date: subtask?.dueDate ?? '', time: subtask?.dueTime ?? '' } as Due,
+    priority: (subtask?.priority ?? 'none') as Priority,
     reminders: reminderChoices(
       subtask ? remindersOf(subtask) : [],
       subtask?.dueDate,
@@ -46,10 +65,12 @@ export default function EditSubtask() {
 
   const save = () => {
     const form = form$.peek()
+    if (!form.title.trim()) return
     const fields = {
       title: form.title,
       description: form.description.trim() || undefined,
       dueDate: dueArgument(form.due),
+      priority: form.priority,
       reminders: resolveReminders(
         form.reminders,
         form.due.date || null,
@@ -63,12 +84,18 @@ export default function EditSubtask() {
         .catch(fail)
     else
       add({ todoId, ...fields })
-        .then(done)
+        .then(() => {
+          if (!keepAdding) return done()
+          form$.assign({ title: '', description: '' })
+          titleInput.current?.focus()
+          showToast(`Added “${fields.title.trim()}”`)
+        })
         .catch(fail)
   }
 
   return (
-    <SheetBody>
+    <SheetBody stickyHeaderIndices={id ? undefined : [0]}>
+      {id ? null : <KeepAddingBar />}
       <SheetTitle
         eyebrow="Subtask"
         title={id ? 'Edit subtask' : 'New subtask'}
@@ -79,6 +106,10 @@ export default function EditSubtask() {
         label="Title"
         placeholder="One concrete step"
         autoFocus={!id}
+        inputRef={titleInput}
+        returnKeyType={keepAdding ? 'next' : undefined}
+        onSubmitEditing={keepAdding ? save : undefined}
+        submitBehavior={keepAdding ? 'submit' : undefined}
       />
       <Field
         value$={form$.description}
@@ -90,6 +121,18 @@ export default function EditSubtask() {
       />
       <DueFields due$={form$.due} />
       <ReminderField reminders$={form$.reminders} due={due} />
+      <View className="gap-3">
+        <Caption className="uppercase tracking-widest">Priority</Caption>
+        <Segmented
+          value$={form$.priority}
+          options={[
+            { value: 'none', label: 'None' },
+            { value: 'low', label: 'Low', color: theme.low },
+            { value: 'medium', label: 'Medium', color: theme.medium },
+            { value: 'high', label: 'High', color: theme.destructive },
+          ]}
+        />
+      </View>
       <Button
         label={id ? 'Save changes' : 'Add subtask'}
         disabled={!title.trim()}

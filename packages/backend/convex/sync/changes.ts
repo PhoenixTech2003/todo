@@ -41,6 +41,7 @@ export type ActionArgs = {
     title: string
     description?: string
     dueDate?: string
+    priority?: RecordData['priority']
     reminders?: Array<number>
   }
   updateSubTask: {
@@ -48,6 +49,8 @@ export type ActionArgs = {
     title: string
     description?: string
     dueDate?: string
+    /** Left out, the priority stays as it was. */
+    priority?: RecordData['priority']
     /** Left out, the reminders stay as they were. */
     reminders?: Array<number>
   }
@@ -294,6 +297,7 @@ export function changesFor<T extends keyof ActionArgs>(
         title: title(a.title),
         description: a.description ?? null,
         ...due(a.dueDate),
+        priority: a.priority ?? 'none',
         completed: false,
         ...reminderFields(a.reminders ?? []),
       })
@@ -303,6 +307,7 @@ export function changesFor<T extends keyof ActionArgs>(
         title: title(a.title),
         description: a.description ?? null,
         ...due(a.dueDate),
+        ...(a.priority && { priority: a.priority }),
         ...(a.reminders && reminderFields(a.reminders)),
       })
       break

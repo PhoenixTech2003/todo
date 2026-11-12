@@ -3,11 +3,15 @@ import { format } from 'date-fns'
 import { router, useLocalSearchParams } from 'expo-router'
 import { CalendarCheck } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
+import { useRef } from 'react'
+import type { TextInput as NativeTextInput } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { RECURRENCE_PRESETS } from '@todo/backend/convex/todos/recurrence'
 import type { RecurrenceRule } from '@todo/backend/convex/todos/recurrence'
 import { DueFields, dueArgument } from '@/components/date-fields'
 import { ReminderField } from '@/components/reminder-field'
+import { ListField } from '@/components/todos/list-field'
+import { KeepAddingBar, useKeepAdding } from '@/components/todos/keep-adding'
 import {
   reminderChoices,
   remindersOf,
@@ -63,6 +67,10 @@ export default function EditTodo() {
   const createTodo = useLocalMutation('createTodo')
   const updateTodo = useLocalMutation('updateTodo')
   const editing = !!params.id
+  // A plan slot takes exactly one new todo, so that sheet always closes.
+  const repeatable = !editing && !params.plan
+  const keepAdding = useKeepAdding() && repeatable
+  const titleInput = useRef<NativeTextInput>(null)
 
   const form$ = useObservable({
     title: todo?.title ?? '',
@@ -71,6 +79,8 @@ export default function EditTodo() {
       time: todo?.dueTime ?? '',
     } as Due,
     priority: (todo?.priority ?? 'none') as Priority,
+    /** Where a new todo is filed; '' is the inbox. */
+    listId: params.listId ?? '',
     repeat: presetOf(todo?.recurrence),
     reminders: reminderChoices(
       todo ? remindersOf(todo) : [],
@@ -92,6 +102,7 @@ export default function EditTodo() {
 
   const save = async () => {
     const form = form$.peek()
+    if (!form.title.trim() || form.saving) return
     const rule =
       form.repeat === 'custom'
         ? todo?.recurrence
@@ -112,8 +123,18 @@ export default function EditTodo() {
     try {
       if (editing) await updateTodo({ todoId: params.id!, ...fields })
       else {
-        const id = await createTodo({ ...fields, listId: params.listId })
+        const id = await createTodo({
+          ...fields,
+          listId: form.listId || undefined,
+        })
         if (params.plan) planCreated$.set(id)
+        if (keepAdding) {
+          // Ready for the next one: same day, priority, reminders and list.
+          form$.assign({ title: '', saving: false })
+          titleInput.current?.focus()
+          showToast(`Added “${fields.title.trim()}”`)
+          return
+        }
       }
       router.back()
     } catch (error) {
@@ -134,7 +155,8 @@ export default function EditTodo() {
     )
 
   return (
-    <SheetBody>
+    <SheetBody stickyHeaderIndices={repeatable ? [0] : undefined}>
+      {repeatable ? <KeepAddingBar /> : null}
       <SheetTitle
         eyebrow="Todo"
         title={editing ? 'Edit todo' : params.capture ? 'Capture' : 'New todo'}
@@ -151,7 +173,11 @@ export default function EditTodo() {
         label="Title"
         placeholder="Send the report tomorrow at 9"
         autoFocus={!editing}
-        returnKeyType="done"
+        inputRef={titleInput}
+        returnKeyType={keepAdding ? 'next' : 'done'}
+        // Keeping on, Return adds it and leaves the keyboard up for the next.
+        onSubmitEditing={keepAdding ? save : undefined}
+        submitBehavior={keepAdding ? 'submit' : undefined}
         maxLength={1000}
       />
       {offerDetected && (
@@ -201,6 +227,7 @@ export default function EditTodo() {
           ]}
         />
       </View>
+      {!editing && <ListField value$={form$.listId} />}
       <Button
         label={editing ? 'Save changes' : 'Add todo'}
         disabled={!title.trim() || saving}

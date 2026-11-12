@@ -29,6 +29,12 @@ import type {
 } from '@todo/backend/convex/todos/recurrence'
 import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
 import { GUTTER } from '@/components/app/docket'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import { Button } from '@/components/ui/button'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { dateKey } from '@/lib/calendar-month'
 import { cn } from '@/lib/utils'
@@ -41,8 +47,8 @@ import { cn } from '@/lib/utils'
  * live while you type. Composing a task and reading one use the same two
  * columns, so the form is a preview of the line it will print.
  *
- * Nothing here floats. Bands that need more room unfold a leaf beneath
- * themselves — see `date-leaf.tsx`.
+ * The due date's month opens in a popover beside its chip; the repeat rule
+ * unfolds a leaf beneath its band — see `date-leaf.tsx`.
  */
 
 export type Priority = 'high' | 'medium' | 'low' | 'none'
@@ -157,9 +163,8 @@ export function WeekdayChips({
 }
 
 /**
- * When an entry is due and how it comes back. Both bands unfold into the same
- * kind of leaf, and only one is ever open — so the sheet never grows in two
- * places at once and the control is always where you left it.
+ * When an entry is due and how it comes back. The date is picked in a popover
+ * so the slip keeps its size; the repeat rule unfolds beneath its band.
  */
 export function WhenBands({
   due,
@@ -175,7 +180,8 @@ export function WhenBands({
   onRecurrenceChange: (rule?: RecurrenceRule) => void
   withRepeat?: boolean
 }) {
-  const [openLeaf, setOpenLeaf] = useState<'due' | 'repeat' | null>(null)
+  const [openLeaf, setOpenLeaf] = useState<'repeat' | null>(null)
+  const [picking, setPicking] = useState(false)
 
   const dayFromNow = (days: number) => addDays(startOfDay(new Date()), days)
 
@@ -190,6 +196,7 @@ export function WhenBands({
     // A rule with nothing to repeat from is no rule at all.
     onRecurrenceChange(undefined)
     setOpenLeaf(null)
+    setPicking(false)
   }
 
   const matchedQuick = due
@@ -248,21 +255,45 @@ export function WhenBands({
             </button>
           ))}
 
-          <button
-            type="button"
-            aria-expanded={openLeaf === 'due'}
-            onClick={() =>
-              setOpenLeaf((current) => (current === 'due' ? null : 'due'))
-            }
-            className={cn(
-              chipClasses(
-                openLeaf === 'due' || (Boolean(due) && !matchedQuick),
-              ),
-              due && 'tabular-nums',
-            )}
-          >
-            {due ? format(due, 'd MMM HH:mm') : 'Pick a date'}
-          </button>
+          <Popover open={picking} onOpenChange={setPicking}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  chipClasses(picking || (Boolean(due) && !matchedQuick)),
+                  due && 'tabular-nums',
+                )}
+              >
+                {due ? format(due, 'd MMM HH:mm') : 'Pick a date'}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              collisionPadding={12}
+              className="w-[min(22rem,calc(100vw-2rem))] overflow-hidden p-0"
+            >
+              <DateLeaf value={due} onChange={onDueChange} />
+              <div className="flex items-center justify-end gap-2 border-t border-hairline px-3 py-2">
+                {due && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearDue}
+                  >
+                    Clear
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setPicking(false)}
+                >
+                  Done
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
 
           {due && (
             <button
@@ -276,10 +307,6 @@ export function WhenBands({
           )}
         </div>
       </Band>
-
-      <Leaf open={openLeaf === 'due'}>
-        <DateLeaf value={due} onChange={onDueChange} />
-      </Leaf>
 
       {withRepeat && (
         <>
@@ -477,10 +504,12 @@ export function PriorityMargin({
       {options.map((option) => {
         const selected = value === option.value
         return (
+          // `relative` keeps the hidden radio inside its label: loose, it sat
+          // at its unscrolled spot and focusing it scrolled the dialog.
           <label
             key={option.value}
             className={cn(
-              'flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 transition-colors duration-[var(--dur-1)] ease-[var(--ease-standard)]',
+              'relative flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 transition-colors duration-[var(--dur-1)] ease-[var(--ease-standard)]',
               'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
               selected
                 ? 'border-hairline-strong bg-surface-sunken text-foreground'

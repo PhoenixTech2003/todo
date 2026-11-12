@@ -159,8 +159,14 @@ export const selectors = {
     return row ? doc<'subTasks'>(row) : null
   },
   GetAllSubtasks: (r: Replica, a: { todoId: string }) => {
+    // Open parts first, each half ordered the way todos are.
     const subtasks = rows(r, 'subTasks')
       .filter((row) => row.todoId === a.todoId)
+      .sort(
+        (x, y) =>
+          Number(!!x.completed) - Number(!!y.completed) ||
+          byPriorityThenDue(x, y),
+      )
       .map((row) => doc<'subTasks'>(row))
     return { subtasks, progress: progress(subtasks) }
   },

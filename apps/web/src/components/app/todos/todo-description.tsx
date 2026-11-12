@@ -56,7 +56,7 @@ export function TodoDescription({ todo }: { todo: Todo }) {
     )
   if (!session) return <EditorSkeleton />
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-1 flex-col gap-2">
       <SyncStatus session={session} />
       <Suspense fallback={<EditorSkeleton />}>
         <DescriptionEditor handle={session.handle} />

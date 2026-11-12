@@ -127,7 +127,7 @@ export default defineSchema({
     .index('by_status_createdBy_listId', ['status', 'createdBy', 'listId']),
   /**
    * A subtask is a task in its own right: it carries the same particulars a
-   * todo does — a title, a note and a due date — but it belongs to a parent
+   * todo does — a title, a note, a due date and a priority — but it belongs to a parent
    * and settles that parent's status when the last one is ticked off.
    */
   subTasks: defineTable({
@@ -135,6 +135,15 @@ export default defineSchema({
     todoId: v.id('todos'),
     title: v.string(),
     description: v.optional(v.string()),
+    /** Orders it among its siblings, as a todo's priority does. */
+    priority: v.optional(
+      v.union(
+        v.literal('high'),
+        v.literal('medium'),
+        v.literal('low'),
+        v.literal('none'),
+      ),
+    ),
     dueDate: v.optional(v.string()),
     dueTime: v.optional(v.string()),
     completed: v.boolean(),

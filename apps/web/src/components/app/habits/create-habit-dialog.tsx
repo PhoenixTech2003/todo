@@ -99,7 +99,7 @@ function CreateHabitForm({ onClose }: { onClose: () => void }) {
       }}
       onKeyDown={submitOnModEnter(submit)}
     >
-      <div className="max-h-[60vh] overflow-y-auto">
+      <div className="relative max-h-[60vh] overflow-y-auto">
         <EntryLine>
           <TitleInput
             value={title}
