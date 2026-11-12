@@ -8,6 +8,7 @@ import { planOverview } from '../planner/queries'
 import { nextDay } from '../planner/rank'
 import { find } from '../sync/model'
 import { allRecords, isLive } from '../sync/replica'
+import { bySubtaskOrder } from '../todos/order'
 import { timeZoneOf } from '../wrapped/model'
 import { clockOf, dueText, replicaFor } from './model'
 import type { RecordData, Replica } from '../sync/replica'
@@ -159,10 +160,12 @@ export const todo = internalQuery({
         .filter(
           (r) => r.kind === 'subTasks' && r.todoId === todo.id && !r.deleted,
         )
+        .sort(bySubtaskOrder)
         .map((s) => ({
           id: s.id,
           title: s.title ?? '',
           completed: !!s.completed,
+          priority: s.priority ?? 'none',
           description: s.description ?? null,
           due: dueText(s),
           reminders: (s.reminders ?? []).map((at) => clockOf(at, timeZone)),

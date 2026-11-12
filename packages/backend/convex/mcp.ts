@@ -64,14 +64,14 @@ export const mcp: McpServer = new McpServer(components.mcp, {
   instructions:
     "The user's to-do app: workspaces hold lists, lists hold tasks (todos) with subtasks; tasks without a list are in the inbox. " +
     'It also tracks habits (to build, with check-ins, or to break, with slips) and drafts a daily 3-3-3 plan: one deep-work task, ' +
-    'three important tasks and three focus habits. Start with overview for today, the time zone and the IDs of workspaces and lists. ' +
+    'three important tasks and three focus habits, and runs a pomodoro timer shared by every device. Start with overview for today, the time zone and the IDs of workspaces and lists. ' +
     "Dates and times are on the user's clock. Completing a recurring task creates its next occurrence and completing every subtask " +
     'completes the task, as in the app. Delete tools cannot be undone, so only use them when the user asked.',
   consentUrl: `${process.env.SITE_URL}/connect/agent`,
   scopes: {
-    'todo:read': 'See your tasks, lists, habits, plans and wraps',
+    'todo:read': 'See your tasks, lists, habits, plans, wraps and focus time',
     'todo:write':
-      'Add, change, complete and delete your tasks, lists and habits, and plan your days',
+      'Add, change, complete and delete your tasks, lists and habits, plan your days and run the focus timer',
   },
   tools: {
     overview: tool({
@@ -113,7 +113,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         }),
     }),
     get_todo: tool({
-      description: 'One task with its description, reminders and subtasks.',
+      description:
+        'One task with its description, reminders and subtasks (open first, then by priority and due date, as the app lists them).',
       args: { todoId: v.string() },
       annotations: read,
       scope: 'todo:read',
@@ -326,12 +327,13 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         }),
     }),
     add_subtask: tool({
-      description: `Add a subtask to a task. due is ${due}.`,
+      description: `Add a subtask to a task. due is ${due}; priority orders it among its siblings, as a task's does.`,
       args: {
         todoId: v.string(),
         title: v.string(),
         description: v.optional(v.string()),
         due: v.optional(v.string()),
+        priority: v.optional(priority),
         reminders: v.optional(reminders),
       },
       annotations: add,
@@ -349,6 +351,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         title: v.optional(v.string()),
         description: v.optional(v.union(v.string(), v.null())),
         due: v.optional(v.union(v.string(), v.null())),
+        priority: v.optional(priority),
         reminders: v.optional(reminders),
       },
       annotations: edit,
@@ -560,6 +563,110 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       scope: 'todo:write',
       handler: async (ctx, args, user) => {
         await ctx.runMutation(internal.agent.mutations.setPlanTime, {
+          owner: user.userId,
+          ...args,
+        })
+        return 'Saved'
+      },
+    }),
+
+    focus_timer: tool({
+      description:
+        'The pomodoro timer every device shows: its phase (focus, shortBreak, longBreak), status (idle, running, paused, or waiting ' +
+        'for the next phase to be started), the task or subtask it counts towards, minutes left, its settings, progress on the ' +
+        "day's first 3 hours (the plan's deep-work task) and today's focus time.",
+      annotations: read,
+      scope: 'todo:read',
+      handler: async (ctx, _args, user) =>
+        ctx.runQuery(internal.agent.focus.timer, { owner: user.userId }),
+    }),
+    focus_stats: tool({
+      description:
+        'Focus time over the week, month or year holding date (YYYY-MM-DD, default today): minutes, pomodoros, streaks, ' +
+        'minutes per day and where the time went by task and list, with the period before for comparison.',
+      args: {
+        period: v.union(
+          v.literal('week'),
+          v.literal('month'),
+          v.literal('year'),
+        ),
+        date: v.optional(v.string()),
+      },
+      annotations: read,
+      scope: 'todo:read',
+      handler: async (ctx, args, user) =>
+        ctx.runQuery(internal.agent.focus.stats, {
+          owner: user.userId,
+          ...args,
+        }),
+    }),
+    start_focus: tool({
+      description:
+        'Start a focus block now, on a task or subtask (taskId, from list_todos or get_todo) or none. Whatever was under way ' +
+        "ends and its time is kept. Today's first-3-hours task counts towards them.",
+      args: { taskId: v.optional(v.string()) },
+      annotations: add,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.focus.start, {
+          owner: user.userId,
+          ...args,
+        })
+        return ctx.runQuery(internal.agent.focus.timer, { owner: user.userId })
+      },
+    }),
+    control_focus: tool({
+      description:
+        'Pause or resume the timer, skip to the next phase, or stop it. A focus block skipped or stopped keeps the time spent.',
+      args: {
+        action: v.union(
+          v.literal('pause'),
+          v.literal('resume'),
+          v.literal('skip'),
+          v.literal('stop'),
+        ),
+      },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.focus.control, {
+          owner: user.userId,
+          ...args,
+        })
+        return ctx.runQuery(internal.agent.focus.timer, { owner: user.userId })
+      },
+    }),
+    set_focus_task: tool({
+      description:
+        'Change the task or subtask the timer counts towards (null for none); the whole block goes to the one it ends on.',
+      args: { taskId: v.union(v.string(), v.null()) },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.focus.assign, {
+          owner: user.userId,
+          ...args,
+        })
+        return 'Saved'
+      },
+    }),
+    set_focus_settings: tool({
+      description:
+        'Change the pomodoro settings: only what you send changes. Minutes for focus (1-180), short (1-60) and long breaks ' +
+        '(1-120), a long break every 2-12 pomodoros, whether breaks and focus start on their own, and the alert sound.',
+      args: {
+        focusMinutes: v.optional(v.number()),
+        shortBreakMinutes: v.optional(v.number()),
+        longBreakMinutes: v.optional(v.number()),
+        longBreakEvery: v.optional(v.number()),
+        autoStartBreaks: v.optional(v.boolean()),
+        autoStartFocus: v.optional(v.boolean()),
+        sound: v.optional(v.boolean()),
+      },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.focus.updateSettings, {
           owner: user.userId,
           ...args,
         })

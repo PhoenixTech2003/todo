@@ -27,6 +27,7 @@ import {
 } from './timer'
 import type { MutationCtx } from '../_generated/server'
 import type { Doc } from '../_generated/dataModel'
+import type { PomodoroSettings, TimerTask } from './timer'
 
 /** How far back a command queued while offline may date itself. */
 const MAX_OFFLINE_MS = 60 * 60 * 1000
@@ -42,17 +43,18 @@ const whenOf = (at: number | undefined, row: Doc<'pomodoros'> | null) => {
   return Math.min(now, Math.max(now - MAX_OFFLINE_MS, at))
 }
 
-async function load(ctx: MutationCtx) {
-  const { _id: owner } = await authComponent.getAuthUser(ctx)
+async function load(ctx: MutationCtx, owner: string) {
   const settings = settingsOf(await settingsRow(ctx, owner))
   const row = await timerRow(ctx, owner)
   return {
-    owner,
     settings,
     row,
     state: row ? stateOf(row) : idleTimer(settings),
   }
 }
+
+const me = async (ctx: MutationCtx) =>
+  (await authComponent.getAuthUser(ctx))._id
 
 /** The server's clock, so a device with a wrong one still counts down right. */
 export const serverNow = mutation({
@@ -68,6 +70,7 @@ const seen = {
   device: v.optional(v.string()),
 }
 type Seen = { at?: number; base?: number; device?: string }
+type Link = { task?: TimerTask; planDate?: string }
 
 /**
  * A device waking up can act on a timer that has since moved on, from a tap on
@@ -81,15 +84,17 @@ function outdated(row: Doc<'pomodoros'> | null, { at, base, device }: Seen) {
   )
 }
 
-export const start = mutation({
-  args: {
-    ...seen,
-    task: v.optional(taskValidator),
-    /** The day whose first 3 hours this counts towards. */
-    planDate: v.optional(v.string()),
-  },
-  handler: async (ctx, { task, planDate, ...command }) => {
-    const { owner, settings, row, state } = await load(ctx)
+/**
+ * The timer's commands for `owner`, shared by the app's screens and MCP
+ * agents. An agent sends no `Seen`, so its command takes effect now.
+ */
+export const commands = {
+  async start(
+    ctx: MutationCtx,
+    owner: string,
+    { task, planDate, ...command }: Seen & Link,
+  ) {
+    const { settings, row, state } = await load(ctx, owner)
     if (outdated(row, command)) return
     const at = whenOf(command.at, row)
     // Whatever was under way ends here; its time still counts.
@@ -98,16 +103,17 @@ export const start = mutation({
       ctx,
       owner,
       row,
-      startTimer(state, settings, at, await openTask(ctx, owner, { task, planDate })),
+      startTimer(
+        state,
+        settings,
+        at,
+        await openTask(ctx, owner, { task, planDate }),
+      ),
       { at, device: command.device },
     )
   },
-})
-
-export const pause = mutation({
-  args: seen,
-  handler: async (ctx, command) => {
-    const { owner, row, state } = await load(ctx)
+  async pause(ctx: MutationCtx, owner: string, command: Seen) {
+    const { row, state } = await load(ctx, owner)
     if (outdated(row, command)) return
     const at = whenOf(command.at, row)
     await saveTimer(ctx, owner, row, pauseTimer(state, at), {
@@ -115,12 +121,8 @@ export const pause = mutation({
       device: command.device,
     })
   },
-})
-
-export const resume = mutation({
-  args: seen,
-  handler: async (ctx, command) => {
-    const { owner, settings, row, state } = await load(ctx)
+  async resume(ctx: MutationCtx, owner: string, command: Seen) {
+    const { settings, row, state } = await load(ctx, owner)
     if (outdated(row, command)) return
     const at = whenOf(command.at, row)
     await saveTimer(ctx, owner, row, resumeTimer(state, settings, at), {
@@ -128,12 +130,8 @@ export const resume = mutation({
       device: command.device,
     })
   },
-})
-
-export const skip = mutation({
-  args: seen,
-  handler: async (ctx, command) => {
-    const { owner, settings, row, state } = await load(ctx)
+  async skip(ctx: MutationCtx, owner: string, command: Seen) {
+    const { settings, row, state } = await load(ctx, owner)
     if (outdated(row, command)) return
     const at = whenOf(command.at, row)
     await logSession(ctx, owner, state, settings, 'stoppedEarly', at)
@@ -142,12 +140,8 @@ export const skip = mutation({
       device: command.device,
     })
   },
-})
-
-export const stop = mutation({
-  args: seen,
-  handler: async (ctx, command) => {
-    const { owner, settings, row, state } = await load(ctx)
+  async stop(ctx: MutationCtx, owner: string, command: Seen) {
+    const { settings, row, state } = await load(ctx, owner)
     if (outdated(row, command)) return
     const at = whenOf(command.at, row)
     await logSession(ctx, owner, state, settings, 'stoppedEarly', at)
@@ -156,39 +150,22 @@ export const stop = mutation({
       device: command.device,
     })
   },
-})
-
-/** A device saw the timer's task done: shows at once there, even offline. */
-export const endTask = mutation({
-  args: { ...seen, taskId: v.string() },
-  handler: async (ctx, { taskId, ...command }) => {
-    const { owner, row } = await load(ctx)
-    if (outdated(row, command)) return
-    await endTimerOnTask(ctx, owner, [taskId], whenOf(command.at, row))
-  },
-})
-
-/** Changes what the block counts towards; all of it goes to the task it ends on. */
-export const assign = mutation({
-  args: {
-    task: v.optional(taskValidator),
-    planDate: v.optional(v.string()),
-  },
-  handler: async (ctx, { task, planDate }) => {
-    const { owner, row, state } = await load(ctx)
+  /** Changes what the block counts towards; all of it goes to the task it ends on. */
+  async assign(ctx: MutationCtx, owner: string, link: Link) {
+    const { row, state } = await load(ctx, owner)
     await saveTimer(ctx, owner, row, {
       ...state,
       task: undefined,
       planDate: undefined,
-      ...(await openTask(ctx, owner, { task, planDate })),
+      ...(await openTask(ctx, owner, link)),
     })
   },
-})
-
-export const updateSettings = mutation({
-  args: settingsFields,
-  handler: async (ctx, args) => {
-    const { owner, row, state } = await load(ctx)
+  async updateSettings(
+    ctx: MutationCtx,
+    owner: string,
+    args: PomodoroSettings,
+  ) {
+    const { row, state } = await load(ctx, owner)
     for (const [field, { min, max }] of Object.entries(LIMITS)) {
       const value = args[field as keyof typeof LIMITS]
       if (!Number.isInteger(value) || value < min || value > max)
@@ -204,6 +181,59 @@ export const updateSettings = mutation({
         durationMs: durationOf(state.phase, args),
       })
   },
+}
+
+const link = {
+  task: v.optional(taskValidator),
+  /** The day whose first 3 hours this counts towards. */
+  planDate: v.optional(v.string()),
+}
+
+export const start = mutation({
+  args: { ...seen, ...link },
+  handler: async (ctx, args) => commands.start(ctx, await me(ctx), args),
+})
+
+export const pause = mutation({
+  args: seen,
+  handler: async (ctx, args) => commands.pause(ctx, await me(ctx), args),
+})
+
+export const resume = mutation({
+  args: seen,
+  handler: async (ctx, args) => commands.resume(ctx, await me(ctx), args),
+})
+
+export const skip = mutation({
+  args: seen,
+  handler: async (ctx, args) => commands.skip(ctx, await me(ctx), args),
+})
+
+export const stop = mutation({
+  args: seen,
+  handler: async (ctx, args) => commands.stop(ctx, await me(ctx), args),
+})
+
+/** A device saw the timer's task done: shows at once there, even offline. */
+export const endTask = mutation({
+  args: { ...seen, taskId: v.string() },
+  handler: async (ctx, { taskId, ...command }) => {
+    const owner = await me(ctx)
+    const { row } = await load(ctx, owner)
+    if (outdated(row, command)) return
+    await endTimerOnTask(ctx, owner, [taskId], whenOf(command.at, row))
+  },
+})
+
+export const assign = mutation({
+  args: link,
+  handler: async (ctx, args) => commands.assign(ctx, await me(ctx), args),
+})
+
+export const updateSettings = mutation({
+  args: settingsFields,
+  handler: async (ctx, args) =>
+    commands.updateSettings(ctx, await me(ctx), args),
 })
 
 /** A phase's time is up: log it, move on and tell the phone. */

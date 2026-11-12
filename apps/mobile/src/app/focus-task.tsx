@@ -6,16 +6,16 @@ import { Check, Plus } from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api } from '@todo/backend/convex/_generated/api'
-import { useFocus } from '@/components/focus/use-focus'
+import { useFocus, useFocusTasks } from '@/components/focus/use-focus'
 import { TodoRow } from '@/components/todos/todo-row'
 import { Caption, SearchBar, SheetBody } from '@/components/ui'
-import { useTheme } from '@/lib/theme'
+import { priorityColor, useTheme } from '@/lib/theme'
 import { focusTask$ } from '@/state/focus'
 import { useLocalQuery } from '@/state/hooks'
 import { showDialog } from '@/state/ui'
 import type { TimerTask } from '@todo/backend/convex/pomodoro/timer'
 
-/** Every open task by list, to choose what the time counts towards. */
+/** Every open task and subtask by list, to choose what the time counts towards. */
 export default function FocusTask() {
   const theme = useTheme()
   // Landscape puts the cut-out or navigation bar at the side.
@@ -25,7 +25,22 @@ export default function FocusTask() {
   const assign = useMutation(api.pomodoro.mutations.assign)
   const search$ = useObservable('')
   const searchTerm = useValue(search$)
-  const todos = useLocalQuery('GetOpenTodos', { searchTerm })
+  const { todos: matched, subtasks } = useFocusTasks(searchTerm)
+  const allTodos = useLocalQuery('GetOpenTodos', {})
+  // A todo that matches shows all its subtasks; a subtask that matches
+  // brings its todo along.
+  const term = searchTerm.trim().toLocaleLowerCase()
+  const shown = new Set<string>(matched.map((todo) => todo._id))
+  const parts = subtasks.filter(
+    (part) =>
+      shown.has(part.todoId) ||
+      (!!term && part.title.toLocaleLowerCase().includes(term)),
+  )
+  const withParts = new Set([...shown, ...parts.map((part) => part.todoId)])
+  const todos = allTodos.filter((todo) => withParts.has(todo._id))
+  const partsOf = new Map<string, typeof parts>()
+  for (const part of parts)
+    partsOf.set(part.todoId, [...(partsOf.get(part.todoId) ?? []), part])
   const chosen = useValue(focusTask$)
   const idle = !timer || timer.status === 'idle'
   const current = idle ? chosen : timer.task
@@ -91,22 +106,41 @@ export default function FocusTask() {
             {name}
           </Caption>
           {rows.map((todo) => (
-            <TodoRow
-              key={todo._id}
-              todo={todo}
-              showLocation={false}
-              accessibilityHint="Focuses on this task"
-              onPress={() => pick({ id: todo._id, title: todo.title })}
-              trailing={
-                current?.id === todo._id ? (
-                  <Check
-                    size={16}
-                    color={theme.primary}
-                    accessibilityLabel="Selected"
+            <View key={todo._id}>
+              <TodoRow
+                todo={todo}
+                showLocation={false}
+                accessibilityHint="Focuses on this task"
+                onPress={() => pick({ id: todo._id, title: todo.title })}
+                trailing={
+                  current?.id === todo._id ? (
+                    <Check
+                      size={16}
+                      color={theme.primary}
+                      accessibilityLabel="Selected"
+                    />
+                  ) : undefined
+                }
+              />
+              {partsOf.get(todo._id)?.map((part) => (
+                <View
+                  key={part._id}
+                  className="ml-4 border-l border-hairline pl-3"
+                >
+                  <Row
+                    title={part.title}
+                    subtitle="Subtask"
+                    accent={
+                      part.priority && part.priority !== 'none'
+                        ? priorityColor(theme, part.priority)
+                        : undefined
+                    }
+                    selected={current?.id === part._id}
+                    onPress={() => pick({ id: part._id, title: part.title })}
                   />
-                ) : undefined
-              }
-            />
+                </View>
+              ))}
+            </View>
           ))}
         </View>
       ))}
@@ -121,11 +155,16 @@ export default function FocusTask() {
 
 function Row({
   title,
+  subtitle,
+  accent,
   selected,
   muted,
   onPress,
 }: {
   title: string
+  subtitle?: string
+  /** The priority's colour, as a todo row's spine shows it. */
+  accent?: string
   selected?: boolean
   muted?: boolean
   onPress: () => void
@@ -138,13 +177,24 @@ function Row({
       onPress={onPress}
       className="min-h-12 flex-row items-center gap-3 border-b border-hairline py-3 active:bg-muted"
     >
-      <Text
-        numberOfLines={2}
-        className="flex-1 text-[15px]"
-        style={{ color: muted ? theme.mutedForeground : theme.foreground }}
-      >
-        {title}
-      </Text>
+      {accent && (
+        <View
+          className="w-[3px] self-stretch rounded-full"
+          style={{ backgroundColor: accent }}
+        />
+      )}
+      <View className="min-w-0 flex-1">
+        <Text
+          numberOfLines={2}
+          className="text-[15px]"
+          style={{ color: muted ? theme.mutedForeground : theme.foreground }}
+        >
+          {title}
+        </Text>
+        {subtitle && (
+          <Text className="text-[12px] text-muted-foreground">{subtitle}</Text>
+        )}
+      </View>
       {selected && <Check size={16} color={theme.primary} />}
     </Pressable>
   )

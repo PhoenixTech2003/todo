@@ -22,7 +22,7 @@ import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
-import { useFocus } from '@/components/focus/use-focus'
+import { useFocus, useFocusTasks } from '@/components/focus/use-focus'
 import { FocusTimeline, TodayCards } from '@/components/focus/focus-record'
 import { FocusDial, PomoBeads } from '@/components/focus/focus-dial'
 import {
@@ -34,7 +34,7 @@ import { Button, IconButton } from '@/components/ui'
 import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import { focusTask$ } from '@/state/focus'
-import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { useLocalMutation } from '@/state/hooks'
 import { showToast } from '@/state/ui'
 
 const GAP = 24
@@ -75,14 +75,16 @@ export default function Focus() {
     today,
   } = useFocus()
   const picked = useValue(focusTask$)
-  const openTodos = useLocalQuery('GetOpenTodos', {})
+  const focusTasks = useFocusTasks()
   // A task finished since it was picked is no longer the next one up.
-  const chosen = openTodos.some((todo) => todo._id === picked?.id)
-    ? picked
-    : undefined
+  const chosen = focusTasks.find(picked?.id).todo ? picked : undefined
   const toggleTodo = useLocalMutation('toggleTodoStatus')
+  const toggleSubTask = useLocalMutation('toggleSubTask')
   const markDone = (id: string) =>
-    toggleTodo({ todoId: id, status: 'completed' })
+    (taskSub
+      ? toggleSubTask({ subTaskId: id, completed: true })
+      : toggleTodo({ todoId: id, status: 'completed' })
+    )
       .then(() => endTask(id))
       .catch((error: Error) => showToast(error.message, 'error'))
   // The timer stays in view through a long block; the alert still sounds.
@@ -92,11 +94,16 @@ export default function Focus() {
   const isDeep = !!task && task.id === deep?.taskId
   // Side by side when wide, so the task button is never pushed off the screen.
   const wide = body.width > body.height
-  const taskTodo = openTodos.find((todo) => todo._id === task?.id)
-  const priority = taskTodo?.priority ?? 'none'
+  const { todo: taskTodo, subtask: taskSub } = focusTasks.find(task?.id)
+  const priority = (taskSub ? taskSub.priority : taskTodo?.priority) ?? 'none'
   const below = (isDeep ? DEEP_BELOW : BELOW) + (taskTodo ? FACTS : 0)
-  const due = taskTodo?.dueDate
-    ? gutterTime(taskTodo.dueDate, taskTodo.dueTime, taskTodo.status)
+  const dueOf = taskSub ?? taskTodo
+  const due = dueOf?.dueDate
+    ? gutterTime(
+        dueOf.dueDate,
+        dueOf.dueTime,
+        taskSub ? undefined : taskTodo?.status,
+      )
     : undefined
   const dial = Math.max(
     MIN_DIAL,
@@ -263,7 +270,10 @@ export default function Focus() {
                         color: task ? theme.foreground : theme.mutedForeground,
                       }}
                     >
-                      {taskTodo?.title ?? task?.title ?? 'Choose a task'}
+                      {taskSub?.title ??
+                        taskTodo?.title ??
+                        task?.title ??
+                        'Choose a task'}
                     </Text>
                     <ChevronRight size={16} color={theme.mutedForeground} />
                   </View>
@@ -276,10 +286,15 @@ export default function Focus() {
                         />
                       )}
                       <TaskChip
-                        label={taskTodo.location.listTitle ?? 'Inbox'}
-                        maxWidth={120}
+                        icon={taskSub ? ListChecks : undefined}
+                        label={
+                          taskSub
+                            ? `Part of ${taskTodo.title}`
+                            : (taskTodo.location.listTitle ?? 'Inbox')
+                        }
+                        maxWidth={taskSub ? 180 : 120}
                       />
-                      {taskTodo.subTasks.total > 0 && (
+                      {!taskSub && taskTodo.subTasks.total > 0 && (
                         <TaskChip
                           icon={ListChecks}
                           label={`${taskTodo.subTasks.done}/${taskTodo.subTasks.total}`}
@@ -287,7 +302,7 @@ export default function Focus() {
                           maxWidth={80}
                         />
                       )}
-                      {taskTodo.recurrence && (
+                      {!taskSub && taskTodo.recurrence && (
                         <Repeat
                           size={13}
                           color={theme.mutedForeground}

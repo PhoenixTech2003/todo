@@ -31,10 +31,29 @@ export function useEndFinishedTask() {
   const { timer, endTask } = useFocus()
   const taskId = timer?.task?.id
   const todo = useLocalQuery('getTodo', taskId ? { todoId: taskId } : 'skip')
-  const done = todo?.status === 'completed'
+  const part = useLocalQuery(
+    'getSubTask',
+    taskId ? { subTaskId: taskId } : 'skip',
+  )
+  const done = todo?.status === 'completed' || !!part?.completed
   useEffect(() => {
     if (taskId && done) void endTask(taskId).catch(() => {})
   }, [taskId, done, endTask])
+}
+
+/**
+ * The open todos and subtasks the timer can count towards, and what a task ID
+ * is: a subtask comes with the todo it belongs to.
+ */
+export function useFocusTasks(searchTerm?: string) {
+  const todos = useLocalQuery('GetOpenTodos', { searchTerm })
+  const subtasks = useLocalQuery('GetOpenSubTasks', undefined)
+  const find = (id?: string) => {
+    const subtask = id ? subtasks.find((s) => s._id === id) : undefined
+    const todo = subtask?.parent ?? todos.find((t) => t._id === id)
+    return { todo, subtask }
+  }
+  return { todos, subtasks, find }
 }
 
 export const phaseInk = (theme: Palette, phase: Phase) =>

@@ -434,7 +434,7 @@ function EntryCard({
   const subTask = useLocalQuery('getSubTask', {
     subTaskId: item.subTaskId ?? '',
   })
-  // A planned subtask opens, and focuses, as part of its todo.
+  // A planned subtask opens as part of its todo, and is focused on itself.
   const parentTodo = useLocalQuery('getTodo', {
     todoId: item.todoId ?? subTask?.todoId ?? '',
   })
@@ -443,6 +443,7 @@ function EntryCard({
   const toggleSubTask = useLocalMutation('toggleSubTask')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
   const startFocus = useStartFocus()
+  const focusable = subTask ?? todo
   const tick = () => {
     if (!day || item.done === undefined) return
     if (item.habitId)
@@ -457,9 +458,7 @@ function EntryCard({
       void toggleTodo({ todoId: todo._id, status: nextStatus(todo) })
   }
   const tickable =
-    !!day &&
-    item.done !== undefined &&
-    (!!item.habitId || !!todo || !!subTask)
+    !!day && item.done !== undefined && (!!item.habitId || !!todo || !!subTask)
 
   return (
     <li className="group rounded-xl border border-hairline bg-card px-4 py-3.5 shadow-elev-1">
@@ -515,14 +514,16 @@ function EntryCard({
           </p>
           <Meta item={item} />
         </div>
-        {day && todo && !item.done && (
+        {day && focusable && !item.done && (
           <Button
             variant="ghost"
             size="icon-sm"
             className="text-muted-foreground hover:text-primary"
-            aria-label={`Focus on ${todo.title}`}
+            aria-label={`Focus on ${focusable.title}`}
             title="Start a pomodoro"
-            onClick={() => startFocus({ id: todo._id, title: todo.title })}
+            onClick={() =>
+              startFocus({ id: focusable._id, title: focusable.title })
+            }
           >
             <Timer className="size-4" />
           </Button>

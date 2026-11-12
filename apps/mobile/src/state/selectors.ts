@@ -192,6 +192,24 @@ export const selectors = {
     ),
   }),
   /**
+   * Open subtasks of tasks not yet done, each with its todo, ordered as the
+   * todo lists them, for the timer's task picker.
+   */
+  GetOpenSubTasks: (r: Replica) => {
+    const parents = new Map(
+      todos(r)
+        .filter((t) => t.status !== 'completed')
+        .map((t) => [t._id as string, t]),
+    )
+    return rows(r, 'subTasks')
+      .filter((row) => !row.completed && row.todoId && parents.has(row.todoId))
+      .sort(bySubtaskOrder)
+      .map((row) => ({
+        ...doc<'subTasks'>(row),
+        parent: parents.get(row.todoId!)!,
+      }))
+  },
+  /**
    * Subtasks with a day of their own in the range, each with its todo's
    * title, priority and place, for the calendars.
    */

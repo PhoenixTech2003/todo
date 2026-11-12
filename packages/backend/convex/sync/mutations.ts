@@ -157,7 +157,10 @@ export async function writeRecord(
     if (args.fields.status !== undefined)
       await queueTodoCompletion(ctx, todoId, previous?.status)
     // Finished anywhere, by any device or agent, the timer stops working on it.
-    if (args.fields.status === 'completed' && previous?.status !== 'completed') {
+    if (
+      args.fields.status === 'completed' &&
+      previous?.status !== 'completed'
+    ) {
       const { clientId } = row as Doc<'todos'>
       await endTimerOnTask(ctx, owner, [args.id, row._id, clientId], Date.now())
     }
@@ -167,6 +170,13 @@ export async function writeRecord(
     if (subTask) await scheduleSubTaskReminder(ctx, subTask)
     if (subTask && args.fields.completed !== undefined)
       await queueSubTaskCompletion(ctx, subTask, previous?.completed)
+    if (subTask?.completed && !previous?.completed)
+      await endTimerOnTask(
+        ctx,
+        owner,
+        [args.id, subTask._id, subTask.clientId],
+        Date.now(),
+      )
   }
   if (args.kind === 'habits' && args.fields.focus) {
     const habit = await ctx.db.get(ctx.db.normalizeId('habits', row._id)!)

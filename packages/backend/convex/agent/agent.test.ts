@@ -71,6 +71,44 @@ describe('MCP agent', () => {
     expect(mcp.lint()).toEqual([])
   })
 
+  it('runs the focus timer on a subtask, and ends it when ticked off', async () => {
+    const { agent } = await setup()
+    const call = await agent('owner')
+    const [todo] = await call('create_todo', { title: 'Write report' })
+    const [part] = await call('add_subtask', {
+      todoId: todo.id,
+      title: 'Draft the intro',
+    })
+    await call('set_focus_settings', { focusMinutes: 50 })
+    const running = await call('start_focus', { taskId: part.id })
+    expect(running).toMatchObject({
+      phase: 'focus',
+      status: 'running',
+      task: { id: part.id, title: 'Draft the intro' },
+      settings: { focusMinutes: 50, shortBreakMinutes: 5 },
+    })
+    expect(running.minutesLeft).toBeGreaterThan(49)
+    expect(await call('control_focus', { action: 'pause' })).toMatchObject({
+      status: 'paused',
+    })
+    await call('set_focus_task', { taskId: todo.id })
+    expect((await call('focus_timer')).task).toMatchObject({ id: todo.id })
+    await call('set_focus_task', { taskId: part.id })
+
+    await call('set_subtask_completed', { subTaskId: part.id, completed: true })
+    expect(await call('focus_timer')).toMatchObject({
+      status: 'idle',
+      task: null,
+    })
+    await expect(call('start_focus', { taskId: part.id })).rejects.toThrow(
+      'already done',
+    )
+    expect(await call('focus_stats', { period: 'week' })).toMatchObject({
+      minutes: 0,
+      pomos: 0,
+    })
+  })
+
   it('runs the app’s actions: lists, tasks, subtasks and recurrence', async () => {
     const { agent } = await setup()
     const call = await agent('owner')
@@ -90,7 +128,9 @@ describe('MCP agent', () => {
     const [subtask] = await call('add_subtask', {
       todoId: todo.id,
       title: 'Fill the can',
+      priority: 'low',
     })
+    await call('update_subtask', { subTaskId: subtask.id, priority: 'medium' })
 
     const overview = await call('overview')
     expect(overview.workspaces).toEqual([
@@ -107,7 +147,14 @@ describe('MCP agent', () => {
       priority: 'high',
       description: 'The ones on the balcony',
       list: { id: list.id, title: 'Chores', workspace: 'Home' },
-      subtasks: [{ id: subtask.id, title: 'Fill the can', completed: false }],
+      subtasks: [
+        {
+          id: subtask.id,
+          title: 'Fill the can',
+          completed: false,
+          priority: 'medium',
+        },
+      ],
     })
 
     // Ticking the last subtask completes the task, which prints the next one.

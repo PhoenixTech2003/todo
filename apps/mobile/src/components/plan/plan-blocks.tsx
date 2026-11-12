@@ -430,11 +430,10 @@ function EntryCard({
   const toggleSubTask = useLocalMutation('toggleSubTask')
   const toggleHabit = useLocalMutation('toggleHabitCompletion')
   const startFocus = useStartFocus()
+  const focusable = subTask ?? todo
   const theme = useTheme()
   const tickable =
-    !!day &&
-    item.done !== undefined &&
-    (!!item.habitId || !!todo || !!subTask)
+    !!day && item.done !== undefined && (!!item.habitId || !!todo || !!subTask)
   const tick = () => {
     if (!day || item.done === undefined) return
     void Haptics.selectionAsync()
@@ -516,12 +515,14 @@ function EntryCard({
           </Text>
           <Meta item={item} />
         </View>
-        {day && todo && !item.done && (
+        {day && focusable && !item.done && (
           <Pressable
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel={`Focus on ${todo.title}`}
-            onPress={() => startFocus({ id: todo._id, title: todo.title })}
+            accessibilityLabel={`Focus on ${focusable.title}`}
+            onPress={() =>
+              startFocus({ id: focusable._id, title: focusable.title })
+            }
           >
             <Timer size={18} color={theme.mutedForeground} />
           </Pressable>

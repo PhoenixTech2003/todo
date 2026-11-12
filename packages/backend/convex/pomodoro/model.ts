@@ -2,6 +2,7 @@ import { formatInTimeZone } from 'date-fns-tz'
 import { internal } from '../_generated/api'
 import { timeZoneOf } from '../wrapped/model'
 import { planFor } from '../planner/model'
+import { find } from '../sync/model'
 import {
   DEFAULT_SETTINGS,
   MIN_SESSION_MS,
@@ -25,15 +26,25 @@ export const timerRow = (ctx: QueryCtx, owner: string) =>
     .withIndex('by_createdBy', (q) => q.eq('createdBy', owner))
     .unique()
 
-export function settingsOf(row: Doc<'pomodoroSettings'> | null): PomodoroSettings {
+export function settingsOf(
+  row: Doc<'pomodoroSettings'> | null,
+): PomodoroSettings {
   if (!row) return DEFAULT_SETTINGS
   const { _id, _creationTime, createdBy, ...settings } = row
   return settings
 }
 
 export function stateOf(row: Doc<'pomodoros'>): TimerState {
-  const { _id, _creationTime, createdBy, changedAt, rev, changedBy, job, ...state } =
-    row
+  const {
+    _id,
+    _creationTime,
+    createdBy,
+    changedAt,
+    rev,
+    changedBy,
+    job,
+    ...state
+  } = row
   return state
 }
 
@@ -82,16 +93,27 @@ const emptyTimer = {
   focusEndedAt: undefined,
 }
 
-/** The todo a task's local ID refers to, for where its time belongs. */
-async function todoOf(ctx: QueryCtx, owner: string, id: string) {
-  const byClient = await ctx.db
-    .query('todos')
-    .withIndex('sync_client', (q) => q.eq('createdBy', owner).eq('clientId', id))
-    .first()
-  if (byClient) return byClient
-  const normalized = ctx.db.normalizeId('todos', id)
-  const row = normalized ? await ctx.db.get(normalized) : null
-  return row?.createdBy === owner ? row : null
+/**
+ * What a timer's task ID refers to: a todo, or a subtask with the todo it
+ * belongs to, for where its time goes and whether it's done.
+ */
+async function taskOf(ctx: QueryCtx, owner: string, id: string) {
+  const todo = (await find(ctx, 'todos', owner, id)) as Doc<'todos'> | null
+  if (todo)
+    return { todo, done: todo.status === 'completed', title: todo.title }
+  const part = (await find(
+    ctx,
+    'subTasks',
+    owner,
+    id,
+  )) as Doc<'subTasks'> | null
+  if (!part) return null
+  return {
+    todo: await ctx.db.get(part.todoId),
+    done: part.completed,
+    title: part.title,
+    subtask: true,
+  }
 }
 
 /** What a timer may be pointed at: a task finished elsewhere doesn't count. */
@@ -100,8 +122,8 @@ export async function openTask(
   owner: string,
   link: { task?: TimerTask; planDate?: string },
 ) {
-  const todo = link.task ? await todoOf(ctx, owner, link.task.id) : null
-  return todo?.status === 'completed' ? {} : link
+  const task = link.task ? await taskOf(ctx, owner, link.task.id) : null
+  return task?.done ? {} : link
 }
 
 /** Records a focus block's time. False starts and breaks leave no trace. */
@@ -121,16 +143,19 @@ export async function logSession(
   )
     return
   const timeZone = await timeZoneOf(ctx, owner)
-  const todo = state.task ? await todoOf(ctx, owner, state.task.id) : null
+  const task = state.task ? await taskOf(ctx, owner, state.task.id) : null
+  const todo = task?.todo
   await ctx.db.insert('pomodoroSessions', {
     createdBy: owner,
     taskId: state.task?.id,
-    taskTitle: todo?.title ?? state.task?.title,
+    taskTitle: task?.title ?? state.task?.title,
     // A task deleted or moved later keeps the time where it was spent.
     listId: todo?.listId,
-    seriesId:
-      todo?.seriesId ??
-      (todo?.recurrence ? (todo.clientId ?? todo._id) : undefined),
+    // A subtask is done once, so its time is its own, not its series'.
+    seriesId: task?.subtask
+      ? undefined
+      : (todo?.seriesId ??
+        (todo?.recurrence ? (todo.clientId ?? todo._id) : undefined)),
     planDate: state.planDate,
     planTarget: state.planDate ? firstHoursPomos(settings) : undefined,
     startedAt: state.startedAt,
@@ -169,7 +194,8 @@ export async function deepProgress(
   const plan = await planFor(ctx, owner, date)
   if (plan?.status !== 'accepted') return null
   const candidate = plan.candidates.find((c) => c.key === plan.deep[0])
-  if (!candidate?.todoId) return null
+  const taskId = candidate?.subTaskId ?? candidate?.todoId
+  if (!candidate || !taskId) return null
   const sessions = await ctx.db
     .query('pomodoroSessions')
     .withIndex('by_createdBy_and_planDate', (q) =>
@@ -180,7 +206,7 @@ export async function deepProgress(
   const target = firstHoursPomos(settings)
   return {
     date,
-    taskId: candidate.todoId,
+    taskId,
     title: candidate.title,
     done,
     target,

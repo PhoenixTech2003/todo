@@ -9,6 +9,7 @@
  */
 
 import type * as agent_actions from "../agent/actions.js";
+import type * as agent_focus from "../agent/focus.js";
 import type * as agent_model from "../agent/model.js";
 import type * as agent_mutations from "../agent/mutations.js";
 import type * as agent_queries from "../agent/queries.js";
@@ -46,6 +47,12 @@ import type * as planner_mutations from "../planner/mutations.js";
 import type * as planner_queries from "../planner/queries.js";
 import type * as planner_rank from "../planner/rank.js";
 import type * as planner_validators from "../planner/validators.js";
+import type * as pomodoro_model from "../pomodoro/model.js";
+import type * as pomodoro_mutations from "../pomodoro/mutations.js";
+import type * as pomodoro_queries from "../pomodoro/queries.js";
+import type * as pomodoro_stats from "../pomodoro/stats.js";
+import type * as pomodoro_timer from "../pomodoro/timer.js";
+import type * as pomodoro_validators from "../pomodoro/validators.js";
 import type * as releases_actions from "../releases/actions.js";
 import type * as releases_http from "../releases/http.js";
 import type * as releases_mutations from "../releases/mutations.js";
@@ -60,14 +67,9 @@ import type * as sync_validators from "../sync/validators.js";
 import type * as todos_due from "../todos/due.js";
 import type * as todos_marks from "../todos/marks.js";
 import type * as todos_mutations from "../todos/mutations.js";
+import type * as todos_order from "../todos/order.js";
 import type * as todos_recurrence from "../todos/recurrence.js";
 import type * as todos_schedule from "../todos/schedule.js";
-import type * as pomodoro_model from "../pomodoro/model.js";
-import type * as pomodoro_mutations from "../pomodoro/mutations.js";
-import type * as pomodoro_queries from "../pomodoro/queries.js";
-import type * as pomodoro_stats from "../pomodoro/stats.js";
-import type * as pomodoro_timer from "../pomodoro/timer.js";
-import type * as pomodoro_validators from "../pomodoro/validators.js";
 import type * as wrapped_cards from "../wrapped/cards.js";
 import type * as wrapped_model from "../wrapped/model.js";
 import type * as wrapped_mutations from "../wrapped/mutations.js";
@@ -84,6 +86,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "agent/actions": typeof agent_actions;
+  "agent/focus": typeof agent_focus;
   "agent/model": typeof agent_model;
   "agent/mutations": typeof agent_mutations;
   "agent/queries": typeof agent_queries;
@@ -121,6 +124,12 @@ declare const fullApi: ApiFromModules<{
   "planner/queries": typeof planner_queries;
   "planner/rank": typeof planner_rank;
   "planner/validators": typeof planner_validators;
+  "pomodoro/model": typeof pomodoro_model;
+  "pomodoro/mutations": typeof pomodoro_mutations;
+  "pomodoro/queries": typeof pomodoro_queries;
+  "pomodoro/stats": typeof pomodoro_stats;
+  "pomodoro/timer": typeof pomodoro_timer;
+  "pomodoro/validators": typeof pomodoro_validators;
   "releases/actions": typeof releases_actions;
   "releases/http": typeof releases_http;
   "releases/mutations": typeof releases_mutations;
@@ -135,14 +144,9 @@ declare const fullApi: ApiFromModules<{
   "todos/due": typeof todos_due;
   "todos/marks": typeof todos_marks;
   "todos/mutations": typeof todos_mutations;
+  "todos/order": typeof todos_order;
   "todos/recurrence": typeof todos_recurrence;
   "todos/schedule": typeof todos_schedule;
-  "pomodoro/model": typeof pomodoro_model;
-  "pomodoro/mutations": typeof pomodoro_mutations;
-  "pomodoro/queries": typeof pomodoro_queries;
-  "pomodoro/stats": typeof pomodoro_stats;
-  "pomodoro/timer": typeof pomodoro_timer;
-  "pomodoro/validators": typeof pomodoro_validators;
   "wrapped/cards": typeof wrapped_cards;
   "wrapped/model": typeof wrapped_model;
   "wrapped/mutations": typeof wrapped_mutations;

@@ -1,6 +1,6 @@
 import { ListChecks, NotebookPen, Repeat } from 'lucide-react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
-import type { Todo, TodoLocation } from '@/types/global'
+import type { SubTask, Todo, TodoLocation } from '@/types/global'
 import { useFromNotes } from '@/hooks/use-note-list-tasks'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { cn } from '@/lib/utils'
@@ -57,6 +57,39 @@ export function TaskFacts({
         </span>
       )}
       {todo.dueDate && (
+        <span
+          data-numeric
+          title={due.long}
+          className={cn(
+            'font-mono text-[11px] font-semibold',
+            gutterInk[due.tone],
+          )}
+        >
+          {due.short}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** A subtask's facts: its priority, the task it's part of and its due time. */
+export function SubTaskFacts({
+  subtask,
+}: {
+  subtask: SubTask & { parent: Todo }
+}) {
+  const due = gutterTime(subtask.dueDate, subtask.dueTime)
+  const priority = subtask.priority ?? 'none'
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {priority !== 'none' && (
+        <span className={cn(chip, 'capitalize')}>{priority} priority</span>
+      )}
+      <span className={chip}>
+        <ListChecks className="size-3" />
+        <span className="truncate">Part of {subtask.parent.title}</span>
+      </span>
+      {subtask.dueDate && (
         <span
           data-numeric
           title={due.long}

@@ -22,8 +22,8 @@ import { FocusDial, PomoBeads } from './focus-dial'
 import { FocusTimeline, TodayCards } from './focus-record'
 import { FocusSettings } from './focus-settings'
 import { useChooseTask } from './start-focus'
-import { TaskFacts } from './task-facts'
-import { useFocus } from './use-focus'
+import { SubTaskFacts, TaskFacts } from './task-facts'
+import { useFocus, useFocusTasks } from './use-focus'
 import type { TimerTask } from '@todo/backend/convex/pomodoro/timer'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -38,7 +38,7 @@ import {
 import { PRIORITY_SPINE } from '@/components/app/todos/entry-fields'
 import { EntrySlip } from '@/components/app/todos/entry-slip'
 import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
-import { useLocalMutation, useLocalQuery } from '@/state/hooks'
+import { useLocalMutation } from '@/state/hooks'
 import { useIsMobile } from '@/hooks/use-mobile'
 import {
   Sheet,
@@ -60,12 +60,11 @@ export function FocusPage() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [picked, setPicked] = useState<Chosen>()
-  const openTodos = useLocalQuery('GetOpenTodos', {})
+  const focusTasks = useFocusTasks()
   // A task finished since it was picked is no longer the next one up.
-  const chosen = openTodos.some((todo) => todo._id === picked?.id)
-    ? picked
-    : undefined
+  const chosen = focusTasks.find(picked?.id).todo ? picked : undefined
   const toggleTodo = useLocalMutation('toggleTodoStatus')
+  const toggleSubTask = useLocalMutation('toggleSubTask')
   const isMobile = useIsMobile()
   const [minimized, setMinimized] = useState(
     () => localStorage.getItem(SIDEBAR_KEY) === 'true',
@@ -88,14 +87,17 @@ export function FocusPage() {
   const running = timer.status === 'running'
   const task = idle ? chosen : timer.task
   const isDeep = !!task && task.id === deep?.taskId
-  const taskTodo = openTodos.find((todo) => todo._id === task?.id)
+  const { todo: taskTodo, subtask: taskSub } = focusTasks.find(task?.id)
   const apply = (next?: TimerTask, planDate?: string) => {
     if (idle) setPicked(next && { ...next, planDate })
     // A running block goes wholly to the task it ends on.
     else void assign({ task: next, planDate })
   }
   const markDone = (id: string) =>
-    toggleTodo({ todoId: id, status: 'completed' })
+    (taskSub
+      ? toggleSubTask({ subTaskId: id, completed: true })
+      : toggleTodo({ todoId: id, status: 'completed' })
+    )
       .then(() => focus.endTask(id))
       .catch((error: Error) => toast.error(error.message))
   return (
@@ -241,11 +243,18 @@ export function FocusPage() {
                 <span
                   className={`min-w-0 flex-1 truncate text-sm font-semibold ${task ? '' : 'text-muted-foreground'}`}
                 >
-                  {taskTodo?.title ?? task?.title ?? 'Choose a task'}
+                  {taskSub?.title ??
+                    taskTodo?.title ??
+                    task?.title ??
+                    'Choose a task'}
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </span>
-              {taskTodo && <TaskFacts todo={taskTodo} showLocation />}
+              {taskSub ? (
+                <SubTaskFacts subtask={taskSub} />
+              ) : (
+                taskTodo && <TaskFacts todo={taskTodo} showLocation />
+              )}
               {isDeep && (
                 <span className="flex flex-col items-center gap-2">
                   <span className="text-xs text-muted-foreground">
@@ -335,8 +344,11 @@ function TaskPicker({
   onClear?: () => void
   onPick: (task: TimerTask) => void
 }) {
-  const todos = useLocalQuery('GetOpenTodos', {})
+  const { todos, subtasks } = useFocusTasks()
   const [creating, setCreating] = useState(false)
+  const partsOf = new Map<string, typeof subtasks>()
+  for (const part of subtasks)
+    partsOf.set(part.todoId, [...(partsOf.get(part.todoId) ?? []), part])
   const groups = new Map<string, typeof todos>()
   for (const todo of todos) {
     const { listTitle, workspaceTitle } = todo.location
@@ -381,7 +393,7 @@ function TaskPicker({
           )}
           {sections.map(([name, rows]) => (
             <CommandGroup key={name} heading={name}>
-              {rows.map((todo) => (
+              {rows.flatMap((todo) => [
                 <CommandItem
                   key={todo._id}
                   value={`${todo.title} ${todo._id}`}
@@ -404,8 +416,37 @@ function TaskPicker({
                   {current === todo._id && (
                     <Check className="size-4 text-primary" />
                   )}
-                </CommandItem>
-              ))}
+                </CommandItem>,
+                ...(partsOf.get(todo._id) ?? []).map((part) => (
+                  <CommandItem
+                    key={part._id}
+                    // The todo's title too, so searching for it finds its parts.
+                    value={`${part.title} ${todo.title} ${part._id}`}
+                    onSelect={() => {
+                      onOpenChange(false)
+                      onPick({ id: part._id, title: part.title })
+                    }}
+                    className="ml-5 border-l border-hairline"
+                  >
+                    <span
+                      className="spine flex min-w-0 flex-1 flex-col gap-0.5 pl-3"
+                      style={
+                        {
+                          '--spine': PRIORITY_SPINE[part.priority ?? 'none'],
+                        } as React.CSSProperties
+                      }
+                    >
+                      <span className="truncate text-sm">{part.title}</span>
+                      <span className="text-[11px] text-muted-foreground">
+                        Subtask
+                      </span>
+                    </span>
+                    {current === part._id && (
+                      <Check className="size-4 text-primary" />
+                    )}
+                  </CommandItem>
+                )),
+              ])}
             </CommandGroup>
           ))}
         </CommandList>

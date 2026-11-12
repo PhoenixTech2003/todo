@@ -216,6 +216,7 @@ export const addSubTask = internalMutation({
     title,
     description: v.optional(v.string()),
     due: v.optional(v.string()),
+    priority: v.optional(priority),
     reminders: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { owner, due, ...input }) =>
@@ -233,6 +234,7 @@ export const updateSubTask = internalMutation({
     title: v.optional(title),
     description: v.optional(v.union(v.string(), v.null())),
     due: v.optional(v.union(v.string(), v.null())),
+    priority: v.optional(priority),
     reminders: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { owner, subTaskId, ...edit }) => {
@@ -244,7 +246,8 @@ export const updateSubTask = internalMutation({
       times &&
       edit.title === undefined &&
       edit.description === undefined &&
-      edit.due === undefined
+      edit.due === undefined &&
+      edit.priority === undefined
     )
       return act(ctx, owner, 'setSubTaskReminders', {
         subTaskId,
@@ -261,6 +264,7 @@ export const updateSubTask = internalMutation({
         edit.due === undefined
           ? (dueText(subTask) ?? undefined)
           : dueOf(edit.due),
+      priority: edit.priority,
       reminders: times,
     })
   },
