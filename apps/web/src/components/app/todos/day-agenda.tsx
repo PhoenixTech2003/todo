@@ -148,7 +148,14 @@ function DayHoverCard({
             {items.length} {items.length === 1 ? 'task' : 'tasks'}
           </span>
         </div>
-        <ul className="min-h-0 flex-1 divide-y divide-hairline overflow-y-auto overscroll-contain">
+        {/* The slip's dialog locks wheel scrolling outside itself, and this
+            card is portalled out of it, so the list scrolls itself. */}
+        <ul
+          onWheel={(event) => {
+            event.currentTarget.scrollTop += event.deltaY
+          }}
+          className="min-h-0 flex-1 divide-y divide-hairline overflow-y-auto overscroll-contain"
+        >
           {items.map((item) => (
             <AgendaRow key={item.key} item={item} day={day} move={move} />
           ))}
