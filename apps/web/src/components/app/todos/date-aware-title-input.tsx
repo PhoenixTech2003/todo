@@ -61,7 +61,7 @@ export function DateAwareTitleInput({
           onScroll?.(event)
         }}
         className={cn(
-          'relative w-full bg-transparent text-[15px] leading-snug font-medium text-transparent caret-foreground selection:bg-primary/20 placeholder:text-muted-foreground/50 focus-visible:outline-none',
+          'relative w-full bg-transparent text-[15px] leading-snug font-medium text-transparent caret-foreground selection:bg-primary/20 selection:text-transparent placeholder:text-muted-foreground/50 focus-visible:outline-none',
           className,
         )}
       />

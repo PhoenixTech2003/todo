@@ -38,6 +38,17 @@ export function EntrySlip({
       <DialogContent
         showCloseButton={false}
         className="gap-0 overflow-hidden p-0"
+        // Focus the title with the caret at its end. The default focus
+        // selects the whole title, which paints over its highlight mirror.
+        onOpenAutoFocus={(event) => {
+          const title = (
+            event.currentTarget as HTMLElement | null
+          )?.querySelector<HTMLInputElement>('input[name="title"]')
+          if (!title) return
+          event.preventDefault()
+          title.focus()
+          title.setSelectionRange(title.value.length, title.value.length)
+        }}
       >
         <DialogHeader className="flex-row items-center justify-between gap-3 border-b border-hairline bg-surface-sunken px-4 py-2.5 text-left">
           <DialogTitle className="label-meta text-muted-foreground">
