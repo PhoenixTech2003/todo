@@ -27,7 +27,7 @@ import {
   SheetBody,
   SheetTitle,
 } from '@/components/ui'
-import { parseNaturalDate, titleWithoutNaturalDate } from '@/lib/natural-date'
+import { parseNaturalDate } from '@/lib/natural-date'
 import { useTheme } from '@/lib/theme'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { planCreated$ } from '@/state/plan'
@@ -182,10 +182,10 @@ export default function EditTodo() {
       />
       {offerDetected && (
         <Pressable
-          onPress={() => {
+          // The title stays as written; only the date is taken from it.
+          onPress={() =>
             form$.due.set({ date: detectedDate!, time: detectedTime! })
-            form$.title.set(titleWithoutNaturalDate(title, detected))
-          }}
+          }
           className="flex-row items-center gap-2 self-start rounded-full bg-primary/10 px-3 py-2"
         >
           <CalendarCheck size={15} color={theme.primary} />

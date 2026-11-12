@@ -353,6 +353,7 @@ function Subtasks({ todo }: { todo: Todo }) {
               st={subtask}
               onToggle={() => handleToggle(subtask._id, !subtask.completed)}
               onDelete={() => deleteSubtask({ subTaskId: subtask._id })}
+              showInfo
             />
           ))}
         </div>

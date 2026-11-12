@@ -3,7 +3,6 @@ import type { NaturalDateMatch } from '@/lib/natural-date'
 import {
   naturalDateExpressionKey,
   parseNaturalDate,
-  titleWithoutNaturalDate,
 } from '@/lib/natural-date'
 
 interface NaturalDueDateInitialValues {
@@ -24,7 +23,7 @@ type Source = 'none' | 'natural' | 'manual'
  * itself changes. A changed phrase is a new intent, and takes the field back.
  *
  * A phrase that fills the date is only a suggestion: it can be accepted, or
- * kept as plain text — then it neither sets the date nor is stripped from the
+ * kept as plain text — then it no longer sets the date, nor is it re-read from the
  * title, until a different phrase is written.
  */
 export function useNaturalDueDate(
@@ -80,7 +79,7 @@ export function useNaturalDueDate(
     setAccepted(true)
   }
 
-  /** Keep the phrase as plain text: undo the date it set, never strip it. */
+  /** Keep the phrase as plain text: undo the date it set. */
   function dismiss() {
     setDismissedKey(naturalDateExpressionKey(rawMatch))
     setRawMatch(undefined)
@@ -90,12 +89,12 @@ export function useNaturalDueDate(
     }
   }
 
-  // Only a phrase that is actually setting the date is marked and stripped.
+  // Only a phrase that is actually setting the date is marked.
   const match = source === 'natural' ? rawMatch : undefined
 
-  /** The title to save: without the phrase only if the phrase set the date. */
+  /** The title to save: as written. The date phrase stays in it. */
   function cleanTitle(title: string) {
-    return match ? titleWithoutNaturalDate(title, match) : title.trim()
+    return title.trim()
   }
 
   return {
