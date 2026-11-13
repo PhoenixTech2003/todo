@@ -41,7 +41,8 @@ export default function PlanChoose() {
   const plan = params.date === today ? overview?.today : overview?.tomorrow
   const refreshNotes = useAction(api.planner.actions.refreshNotes)
   // Brings in what was brainstormed since the draft.
-  const planId = plan && plan.status !== 'denied' && !rest ? plan._id : undefined
+  const planId =
+    plan && plan.status !== 'denied' && !rest ? plan._id : undefined
   useEffect(() => {
     if (planId) void refreshNotes({ planId }).catch(() => {})
   }, [planId, refreshNotes])
@@ -123,8 +124,8 @@ export default function PlanChoose() {
         <Text className="text-[15px] font-sans-semibold text-foreground">
           {candidate?.title ?? habit?.title}
         </Text>
-        <View className="flex-row items-center gap-2">
-          <Caption>
+        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
+          <Caption numberOfLines={2} className="max-w-full shrink">
             {candidate
               ? reason(candidate, plan.date)
               : habit?.focus
@@ -132,11 +133,15 @@ export default function PlanChoose() {
                 : 'Habit'}
           </Caption>
           {candidate?.parent && (
-            <Caption numberOfLines={1} className="max-w-40">
+            <Caption numberOfLines={1} className="max-w-full shrink">
               ↳ {candidate.parent.title}
             </Caption>
           )}
-          {candidate?.location && <Caption>{candidate.location}</Caption>}
+          {candidate?.location && (
+            <Caption numberOfLines={1} className="max-w-full shrink">
+              {candidate.location}
+            </Caption>
+          )}
           {candidate?.note && (
             <NotebookPen size={11} color={theme.mutedForeground} />
           )}

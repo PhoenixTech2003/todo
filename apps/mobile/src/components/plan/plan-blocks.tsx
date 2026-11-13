@@ -713,35 +713,49 @@ function Meta({ item }: { item: Item }) {
   const theme = useTheme()
   return (
     <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1">
-      <View className="flex-row items-center gap-1.5">
+      <View className="max-w-full flex-row items-center gap-1.5">
         {item.priorityInk && (
           <View
             className="size-2 rounded-full"
             style={{ backgroundColor: item.priorityInk }}
           />
         )}
-        <Text className="text-[12px] text-muted-foreground">{item.meta}</Text>
+        <Text
+          numberOfLines={2}
+          className="shrink text-[12px] text-muted-foreground"
+        >
+          {item.meta}
+        </Text>
       </View>
       {item.parent && (
-        <View className="min-w-0 flex-row items-center gap-1">
+        <View className="max-w-full flex-row items-center gap-1">
           <CornerDownRight size={11} color={theme.mutedForeground} />
-          <Text numberOfLines={1} className="text-[12px] text-muted-foreground">
+          <Text
+            numberOfLines={1}
+            className="shrink text-[12px] text-muted-foreground"
+          >
             {item.parent}
           </Text>
         </View>
       )}
       {item.location && (
-        <View className="flex-row items-center gap-1">
+        <View className="max-w-full flex-row items-center gap-1">
           <FolderOpen size={11} color={theme.mutedForeground} />
-          <Text className="text-[12px] text-muted-foreground">
+          <Text
+            numberOfLines={1}
+            className="shrink text-[12px] text-muted-foreground"
+          >
             {item.location}
           </Text>
         </View>
       )}
       {item.note !== undefined && (
-        <View className="flex-row items-center gap-1">
+        <View className="max-w-full flex-row items-center gap-1">
           <NotebookPen size={11} color={theme.mutedForeground} />
-          <Text className="text-[12px] text-muted-foreground">
+          <Text
+            numberOfLines={1}
+            className="shrink text-[12px] text-muted-foreground"
+          >
             {item.note === 'Notes' ? 'From Notes' : item.note}
           </Text>
         </View>
