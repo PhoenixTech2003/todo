@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { Search, FilterX } from 'lucide-react'
+import { FilterX, Search } from 'lucide-react'
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { motion, AnimatePresence } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
+import { useIsMobile } from '@/hooks/use-mobile'
 import {
   Select,
   SelectContent,
@@ -25,7 +25,7 @@ interface SearchInputProps {
   onPriorityChange?: (priority: string) => void
   status?: string
   onStatusChange?: (status: string) => void
-  allowedStatuses?: string[]
+  allowedStatuses?: Array<string>
 }
 
 export function SearchInput({

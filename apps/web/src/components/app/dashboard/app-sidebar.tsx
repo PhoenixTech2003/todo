@@ -3,11 +3,11 @@ import {
   CalendarDays,
   CheckCircleIcon,
   Flame,
-  Timer,
   GalleryVerticalEnd,
   Home,
   Inbox,
   LayoutList,
+  Timer,
 } from 'lucide-react'
 import { Link, useLocation } from '@tanstack/react-router'
 import { motion } from 'motion/react'

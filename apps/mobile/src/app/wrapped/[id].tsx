@@ -29,5 +29,11 @@ export default function WrapStory() {
         <ActivityIndicator color={TONES.ember.foreground} />
       </View>
     )
-  return <Story cards={storyCards(wrap, live)} onClose={close} />
+  return (
+    <Story
+      cards={storyCards(wrap, live)}
+      seed={`${wrap.period}-${wrap.start}`}
+      onClose={close}
+    />
+  )
 }

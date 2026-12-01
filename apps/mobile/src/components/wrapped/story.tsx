@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { FlatList, Pressable, View, useWindowDimensions } from 'react-native'
+import { FlatList, Linking, Pressable, View, useWindowDimensions } from 'react-native'
+import { useAudioPlayer } from 'expo-audio'
+import { createMMKV } from 'react-native-mmkv'
 import { StatusBar } from 'expo-status-bar'
 import * as Haptics from 'expo-haptics'
-import { X } from 'lucide-react-native'
+import { Music, Volume2, VolumeX, X } from 'lucide-react-native'
 import Animated, {
   Easing,
   cancelAnimation,
@@ -13,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { TONES } from '@todo/backend/convex/wrapped/cards'
+import { useWrapTrack } from '@todo/backend/music'
 import type { Card } from '@todo/backend/convex/wrapped/cards'
 import { Text } from '@/components/typography'
 import { CARD_PADDING, StoryCard } from './story-card'
@@ -21,12 +24,23 @@ import { CARD_PADDING, StoryCard } from './story-card'
 const CARD_MS = 6500
 /** Room above a card's content for the progress bars and close button. */
 const HEADER = 72
+const VOLUME = 0.5
+const store = createMMKV({ id: 'todo-wrapped' })
 
 /**
  * The story: swipe between cards, tap the right two thirds for the next
  * one and the left third for the one before, hold to pause.
  */
-export function Story({ cards, onClose }: { cards: Array<Card>; onClose: () => void }) {
+export function Story({
+  cards,
+  seed,
+  onClose,
+}: {
+  cards: Array<Card>
+  /** Picks the wrap's song, the same one on every device. */
+  seed: string
+  onClose: () => void
+}) {
   const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const list = useRef<FlatList<Card>>(null)
@@ -36,6 +50,28 @@ export function Story({ cards, onClose }: { cards: Array<Card>; onClose: () => v
   const reduce = useReducedMotion()
   const progress = useSharedValue(0)
   const ink = TONES[cards[index].tone].foreground
+  const track = useWrapTrack(seed)
+  const player = useAudioPlayer(null)
+  const [muted, setMuted] = useState(() => store.getBoolean('muted') ?? false)
+  const toggleMuted = () => {
+    store.set('muted', !muted)
+    setMuted(!muted)
+  }
+
+  useEffect(() => {
+    if (!track) return
+    player.replace({ uri: track.audio })
+    // expo-audio's player is configured through its properties.
+    /* eslint-disable react-hooks/immutability */
+    player.loop = true
+    player.volume = VOLUME
+    /* eslint-enable react-hooks/immutability */
+  }, [player, track])
+  useEffect(() => {
+    if (!track) return
+    if (paused || muted) player.pause()
+    else player.play()
+  }, [player, track, paused, muted])
 
   const go = (next: number) => {
     if (next >= cards.length) return onClose()
@@ -146,6 +182,18 @@ export function Story({ cards, onClose }: { cards: Array<Card>; onClose: () => v
           <Text style={{ color: ink, fontSize: 13, opacity: 0.6 }}>
             {paused ? 'Paused' : `${index + 1} of ${cards.length}`}
           </Text>
+          {track ? (
+            <Pressable
+              onPress={toggleMuted}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={muted ? 'Play the music' : 'Mute the music'}
+              accessibilityState={{ selected: muted }}
+              className="size-10 items-center justify-center rounded-full active:opacity-60"
+            >
+              {muted ? <VolumeX size={20} color={ink} /> : <Volume2 size={20} color={ink} />}
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={onClose}
             hitSlop={10}
@@ -157,6 +205,20 @@ export function Story({ cards, onClose }: { cards: Array<Card>; onClose: () => v
           </Pressable>
         </View>
       </View>
+      {track ? (
+        <Pressable
+          onPress={() => void Linking.openURL(track.page)}
+          accessibilityRole="link"
+          accessibilityLabel={`${track.title} by ${track.artist}, on Jamendo`}
+          className="absolute flex-row items-center active:opacity-60"
+          style={{ left: CARD_PADDING, right: CARD_PADDING, bottom: insets.bottom + 12, gap: 6 }}
+        >
+          <Music size={13} color={ink} style={{ opacity: 0.6 }} />
+          <Text numberOfLines={1} className="flex-1" style={{ color: ink, fontSize: 12, opacity: 0.6 }}>
+            {track.title} by {track.artist} · on Jamendo
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   )
 }

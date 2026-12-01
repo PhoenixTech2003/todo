@@ -102,6 +102,7 @@ export function WrappedPage() {
           key={`${showing.wrap.period}-${showing.wrap.start}-${showing.live}`}
           cards={storyCards(showing.wrap, showing.live)}
           label={rangeLabel(showing.wrap)}
+          seed={`${showing.wrap.period}-${showing.wrap.start}`}
           onClose={() => {
             setOpen(null)
             if (id) void navigate({ to: '/wrapped', search: {}, replace: true })

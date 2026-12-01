@@ -78,6 +78,7 @@ import type * as todos_recurrence from "../todos/recurrence.js";
 import type * as todos_schedule from "../todos/schedule.js";
 import type * as wrapped_cards from "../wrapped/cards.js";
 import type * as wrapped_model from "../wrapped/model.js";
+import type * as wrapped_music from "../wrapped/music.js";
 import type * as wrapped_mutations from "../wrapped/mutations.js";
 import type * as wrapped_period from "../wrapped/period.js";
 import type * as wrapped_queries from "../wrapped/queries.js";
@@ -161,6 +162,7 @@ declare const fullApi: ApiFromModules<{
   "todos/schedule": typeof todos_schedule;
   "wrapped/cards": typeof wrapped_cards;
   "wrapped/model": typeof wrapped_model;
+  "wrapped/music": typeof wrapped_music;
   "wrapped/mutations": typeof wrapped_mutations;
   "wrapped/period": typeof wrapped_period;
   "wrapped/queries": typeof wrapped_queries;

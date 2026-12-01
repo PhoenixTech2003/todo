@@ -22,7 +22,7 @@ export function StellarDust() {
     if (!ctx) return
 
     let animationFrameId: number
-    let particles: Particle[] = []
+    let particles: Array<Particle> = []
 
     const resizeCanvas = () => {
       canvas.width = window.innerWidth
