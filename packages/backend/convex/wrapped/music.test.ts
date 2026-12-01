@@ -49,3 +49,24 @@ describe('wrap music', () => {
     expect(await user.action(api.wrapped.music.track, { seed: 'year-2026' })).toBeNull()
   })
 })
+
+describe('wrap music search', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it("sends tags split by '+', and drops them when they find nothing", async () => {
+    vi.stubEnv('JAMENDO_CLIENT_ID', 'key')
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ headers: {}, results: [] }))
+      .mockResolvedValueOnce(Response.json({ headers: {}, results }))
+    vi.stubGlobal('fetch', fetch)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const user = convexTest(schema, modules).withIdentity({ subject: 'me' })
+    expect(await user.action(api.wrapped.music.track, { seed: 's' })).not.toBeNull()
+    expect(String(fetch.mock.calls[0][0])).toContain('fuzzytags=upbeat+happy+chill')
+    expect(String(fetch.mock.calls[1][0])).not.toContain('fuzzytags')
+  })
+})
