@@ -64,7 +64,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
   instructions:
     "The user's to-do app: workspaces hold lists, lists hold tasks (todos) with subtasks; tasks without a list are in the inbox. " +
     'It also tracks habits (to build, with check-ins, or to break, with slips) and drafts a daily 3-3-3 plan: one deep-work task, ' +
-    'three important tasks and three focus habits, and runs a pomodoro timer shared by every device. Start with overview for today, the time zone and the IDs of workspaces and lists. ' +
+    'three important tasks and three focus habits, and runs a pomodoro timer shared by every device, whose breaks show quotes the user keeps. Start with overview for today, the time zone and the IDs of workspaces and lists. ' +
     "Dates and times are on the user's clock. Completing a recurring task creates its next occurrence and completing every subtask " +
     'completes the task, as in the app. Delete tools cannot be undone, so only use them when the user asked.',
   consentUrl: `${process.env.SITE_URL}/connect/agent`,
@@ -653,7 +653,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     set_focus_settings: tool({
       description:
         'Change the pomodoro settings: only what you send changes. Minutes for focus (1-180), short (1-60) and long breaks ' +
-        '(1-120), a long break every 2-12 pomodoros, whether breaks and focus start on their own, and the alert sound.',
+        '(1-120), a long break every 2-12 pomodoros, whether breaks and focus start on their own, the alert sound, ' +
+        'whether breaks show a quote, and whether only favourite quotes show.',
       args: {
         focusMinutes: v.optional(v.number()),
         shortBreakMinutes: v.optional(v.number()),
@@ -662,6 +663,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         autoStartBreaks: v.optional(v.boolean()),
         autoStartFocus: v.optional(v.boolean()),
         sound: v.optional(v.boolean()),
+        quotes: v.optional(v.boolean()),
+        favouriteQuotesOnly: v.optional(v.boolean()),
       },
       annotations: edit,
       scope: 'todo:write',
@@ -671,6 +674,67 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           ...args,
         })
         return 'Saved'
+      },
+    }),
+
+    list_quotes: tool({
+      description:
+        "The quotes the focus page shows during breaks, one per break: favourites first, then by priority. A break's quote " +
+        'is picked at random, higher priority more often; set_focus_settings can turn quotes off or limit them to favourites.',
+      annotations: read,
+      scope: 'todo:read',
+      handler: async (ctx, _args, user) =>
+        ctx.runQuery(internal.agent.quotes.list, { owner: user.userId }),
+    }),
+    add_quote: tool({
+      description:
+        'Add a quote for the focus breaks, with an optional author or source, priority (default none) and favourite.',
+      args: {
+        text: v.string(),
+        author: v.optional(v.string()),
+        priority: v.optional(priority),
+        favourite: v.optional(v.boolean()),
+      },
+      annotations: add,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => ({
+        quoteId: await ctx.runMutation(internal.agent.quotes.create, {
+          owner: user.userId,
+          ...args,
+        }),
+      }),
+    }),
+    update_quote: tool({
+      description:
+        "Change a quote (quoteId from list_quotes): only what you send changes; an empty author clears it.",
+      args: {
+        quoteId: v.string(),
+        text: v.optional(v.string()),
+        author: v.optional(v.string()),
+        priority: v.optional(priority),
+        favourite: v.optional(v.boolean()),
+      },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.quotes.update, {
+          owner: user.userId,
+          ...args,
+        })
+        return 'Saved'
+      },
+    }),
+    delete_quote: tool({
+      description: 'Delete a quote for good (quoteId from list_quotes).',
+      args: { quoteId: v.string() },
+      annotations: remove,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.quotes.remove, {
+          owner: user.userId,
+          ...args,
+        })
+        return 'Deleted'
       },
     }),
 

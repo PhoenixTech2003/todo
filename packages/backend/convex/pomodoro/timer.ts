@@ -21,6 +21,10 @@ export type PomodoroSettings = {
   autoStartFocus: boolean
   /** Whether the web and desktop apps chime. The phone follows its channel. */
   sound: boolean
+  /** Whether breaks show a quote; absent means they do. */
+  quotes?: boolean
+  /** Breaks show favourite quotes only. */
+  favouriteQuotesOnly?: boolean
 }
 
 export const DEFAULT_SETTINGS: PomodoroSettings = {

@@ -35,6 +35,9 @@ export const settingsFields = {
   autoStartBreaks: v.boolean(),
   autoStartFocus: v.boolean(),
   sound: v.boolean(),
+  /** Absent on settings saved before quotes, which then show. */
+  quotes: v.optional(v.boolean()),
+  favouriteQuotesOnly: v.optional(v.boolean()),
 }
 
 /** Focus time over a week, month or year; also what a wrap keeps of it. */

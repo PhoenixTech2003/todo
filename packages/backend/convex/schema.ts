@@ -5,6 +5,7 @@ import {
   candidateValidator,
   habitOptionValidator,
   planStatusValidator,
+  priorityValidator,
 } from './planner/validators'
 import {
   noteCalendarTaskValidator,
@@ -377,6 +378,15 @@ export default defineSchema({
     .index('by_createdBy_and_taskId', ['createdBy', 'taskId'])
     .index('by_createdBy_and_seriesId', ['createdBy', 'seriesId'])
     .index('by_createdBy_and_planDate', ['createdBy', 'planDate']),
+  /** Words to read on the focus page's breaks. */
+  quotes: defineTable({
+    createdBy: v.string(),
+    text: v.string(),
+    author: v.optional(v.string()),
+    favourite: v.boolean(),
+    /** Higher comes up more often. */
+    priority: priorityValidator,
+  }).index('by_createdBy', ['createdBy']),
   /** The latest reminders, for the desktop app, which has no push service. */
   desktopAlerts: defineTable({
     createdBy: v.string(),

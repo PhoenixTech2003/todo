@@ -18,6 +18,7 @@ import { Route as appConnectAgentRouteImport } from './routes/(app)/connect_.age
 import { Route as appConnectDesktopRouteImport } from './routes/(app)/connect_.desktop'
 import { Route as appDashboardIndexRouteImport } from './routes/(app)/dashboard/index'
 import { Route as appFocusIndexRouteImport } from './routes/(app)/focus/index'
+import { Route as appFocusQuotesRouteImport } from './routes/(app)/focus/quotes'
 import { Route as appFocusStatsRouteImport } from './routes/(app)/focus/stats'
 import { Route as appHabitsIndexRouteImport } from './routes/(app)/habits/index'
 import { Route as appHabitsHabitIdRouteImport } from './routes/(app)/habits/$habitId'
@@ -73,6 +74,11 @@ const appDashboardIndexRoute = appDashboardIndexRouteImport.update({
 const appFocusIndexRoute = appFocusIndexRouteImport.update({
   id: '/focus/',
   path: '/focus/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appFocusQuotesRoute = appFocusQuotesRouteImport.update({
+  id: '/focus/quotes',
+  path: '/focus/quotes',
   getParentRoute: () => appRouteRoute,
 } as any)
 const appFocusStatsRoute = appFocusStatsRouteImport.update({
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof authSignupRoute
   '/connect/agent': typeof appConnectAgentRoute
   '/connect/desktop': typeof appConnectDesktopRoute
+  '/focus/quotes': typeof appFocusQuotesRoute
   '/focus/stats': typeof appFocusStatsRoute
   '/habits/$habitId': typeof appHabitsHabitIdRoute
   '/todos/$todoId': typeof appTodosTodoIdRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/signup': typeof authSignupRoute
   '/connect/agent': typeof appConnectAgentRoute
   '/connect/desktop': typeof appConnectDesktopRoute
+  '/focus/quotes': typeof appFocusQuotesRoute
   '/focus/stats': typeof appFocusStatsRoute
   '/habits/$habitId': typeof appHabitsHabitIdRoute
   '/todos/$todoId': typeof appTodosTodoIdRoute
@@ -190,6 +198,7 @@ export interface FileRoutesById {
   '/(auth)/signup': typeof authSignupRoute
   '/(app)/connect_/agent': typeof appConnectAgentRoute
   '/(app)/connect_/desktop': typeof appConnectDesktopRoute
+  '/(app)/focus/quotes': typeof appFocusQuotesRoute
   '/(app)/focus/stats': typeof appFocusStatsRoute
   '/(app)/habits/$habitId': typeof appHabitsHabitIdRoute
   '/(app)/todos/$todoId': typeof appTodosTodoIdRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/connect/agent'
     | '/connect/desktop'
+    | '/focus/quotes'
     | '/focus/stats'
     | '/habits/$habitId'
     | '/todos/$todoId'
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/connect/agent'
     | '/connect/desktop'
+    | '/focus/quotes'
     | '/focus/stats'
     | '/habits/$habitId'
     | '/todos/$todoId'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/(auth)/signup'
     | '/(app)/connect_/agent'
     | '/(app)/connect_/desktop'
+    | '/(app)/focus/quotes'
     | '/(app)/focus/stats'
     | '/(app)/habits/$habitId'
     | '/(app)/todos/$todoId'
@@ -346,6 +358,13 @@ declare module '@tanstack/react-router' {
       path: '/focus'
       fullPath: '/focus/'
       preLoaderRoute: typeof appFocusIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/focus/quotes': {
+      id: '/(app)/focus/quotes'
+      path: '/focus/quotes'
+      fullPath: '/focus/quotes'
+      preLoaderRoute: typeof appFocusQuotesRouteImport
       parentRoute: typeof appRouteRoute
     }
     '/(app)/focus/stats': {
@@ -439,6 +458,7 @@ interface appRouteRouteChildren {
   appConnectRoute: typeof appConnectRoute
   appConnectAgentRoute: typeof appConnectAgentRoute
   appConnectDesktopRoute: typeof appConnectDesktopRoute
+  appFocusQuotesRoute: typeof appFocusQuotesRoute
   appFocusStatsRoute: typeof appFocusStatsRoute
   appHabitsHabitIdRoute: typeof appHabitsHabitIdRoute
   appTodosTodoIdRoute: typeof appTodosTodoIdRoute
@@ -459,6 +479,7 @@ const appRouteRouteChildren: appRouteRouteChildren = {
   appConnectRoute: appConnectRoute,
   appConnectAgentRoute: appConnectAgentRoute,
   appConnectDesktopRoute: appConnectDesktopRoute,
+  appFocusQuotesRoute: appFocusQuotesRoute,
   appFocusStatsRoute: appFocusStatsRoute,
   appHabitsHabitIdRoute: appHabitsHabitIdRoute,
   appTodosTodoIdRoute: appTodosTodoIdRoute,

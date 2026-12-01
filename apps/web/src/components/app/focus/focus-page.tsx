@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   Plus,
+  Quote,
   Settings2,
   SkipForward,
   Square,
@@ -18,9 +19,11 @@ import { useMutation } from 'convex/react'
 import { toast } from 'sonner'
 import { api } from '@todo/backend/convex/_generated/api'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
+import { useBreakQuote } from '@todo/backend/quotes'
 import { FocusDial, PomoBeads } from './focus-dial'
 import { FocusTimeline, TodayCards } from './focus-record'
 import { FocusSettings } from './focus-settings'
+import { BreakQuote } from './quotes-page'
 import { useChooseTask } from './start-focus'
 import { SubTaskFacts, TaskFacts } from './task-facts'
 import { useFocus, useFocusTasks } from './use-focus'
@@ -55,6 +58,7 @@ type Chosen = TimerTask & { planDate?: string }
 export function FocusPage() {
   const focus = useFocus()
   const { timer, settings, deep, remainingMs } = focus
+  const quote = useBreakQuote(timer, settings)
   const chooseTask = useChooseTask()
   const assign = useMutation(api.pomodoro.mutations.assign)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -107,6 +111,17 @@ export function FocusPage() {
           <Button variant="ghost" size="sm" className="gap-1.5" asChild>
             <Link to="/focus/stats">
               <BarChart3 className="size-4" /> Statistics
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Break quotes"
+            title="Break quotes"
+            asChild
+          >
+            <Link to="/focus/quotes">
+              <Quote className="size-4" />
             </Link>
           </Button>
           <Button
@@ -224,6 +239,8 @@ export function FocusPage() {
               </>
             )}
           </div>
+
+          {quote && <BreakQuote quote={quote} />}
 
           <div className="flex items-start gap-3">
             <button

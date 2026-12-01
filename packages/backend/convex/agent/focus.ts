@@ -126,6 +126,8 @@ export const updateSettings = internalMutation({
     autoStartBreaks: v.optional(v.boolean()),
     autoStartFocus: v.optional(v.boolean()),
     sound: v.optional(v.boolean()),
+    quotes: v.optional(v.boolean()),
+    favouriteQuotesOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, { owner, ...edit }) => {
     const { settings } = await currentFor(

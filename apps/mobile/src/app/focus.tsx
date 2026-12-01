@@ -11,6 +11,7 @@ import {
   Play,
   PanelRightClose,
   PanelRightOpen,
+  Quote,
   Repeat,
   ListChecks,
   Settings2,
@@ -22,6 +23,7 @@ import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
+import { useBreakQuote } from '@todo/backend/quotes'
 import { useFocus, useFocusTasks } from '@/components/focus/use-focus'
 import { FocusTimeline, TodayCards } from '@/components/focus/focus-record'
 import { FocusDial, PomoBeads } from '@/components/focus/focus-dial'
@@ -47,6 +49,8 @@ const BELOW = 170
 const DEEP_BELOW = 250
 /** The extra room a task's details take. */
 const FACTS = 36
+/** The room a break's quote takes, for a few lines. */
+const QUOTE = 120
 
 /** The clock, fixed in place, with what you're focusing on beneath it. */
 export default function Focus() {
@@ -74,6 +78,7 @@ export default function Focus() {
     endTask,
     today,
   } = useFocus()
+  const quote = useBreakQuote(timer, settings)
   const picked = useValue(focusTask$)
   const focusTasks = useFocusTasks()
   // A task finished since it was picked is no longer the next one up.
@@ -96,7 +101,10 @@ export default function Focus() {
   const wide = body.width > body.height
   const { todo: taskTodo, subtask: taskSub } = focusTasks.find(task?.id)
   const priority = (taskSub ? taskSub.priority : taskTodo?.priority) ?? 'none'
-  const below = (isDeep ? DEEP_BELOW : BELOW) + (taskTodo ? FACTS : 0)
+  const below =
+    (isDeep ? DEEP_BELOW : BELOW) +
+    (taskTodo ? FACTS : 0) +
+    (quote && !wide ? QUOTE : 0)
   const dueOf = taskSub ?? taskTodo
   const due = dueOf?.dueDate
     ? gutterTime(
@@ -141,6 +149,11 @@ export default function Focus() {
           icon={BarChart3}
           label="Focus statistics"
           onPress={() => router.push('/focus-stats')}
+        />
+        <IconButton
+          icon={Quote}
+          label="Break quotes"
+          onPress={() => router.push('/focus-quotes')}
         />
         <IconButton
           icon={Settings2}
@@ -246,6 +259,22 @@ export default function Focus() {
                   </>
                 )}
               </View>
+
+              {quote && (
+                <View className="gap-2 rounded-[18px] border border-hairline bg-card px-5 py-4">
+                  <Text
+                    numberOfLines={wide ? undefined : 4}
+                    className="text-center font-sans-medium text-[16px] italic leading-6 text-foreground"
+                  >
+                    “{quote.text}”
+                  </Text>
+                  {quote.author ? (
+                    <Text className="text-center text-[12px] text-muted-foreground">
+                      — {quote.author}
+                    </Text>
+                  ) : null}
+                </View>
+              )}
 
               <View className="flex-row items-start gap-3">
                 <Pressable
