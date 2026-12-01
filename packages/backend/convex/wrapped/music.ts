@@ -39,33 +39,37 @@ function hash(text: string) {
   return h >>> 0
 }
 
-/** Popular instrumentals of a few minutes, or undefined if none came back. */
+/**
+ * Jamendo returns nothing at all when sent `order` (even its default) or
+ * several `fuzzytags`, so neither is used. Each search is one attempt; the
+ * last asks for nothing but the format, which has always answered.
+ */
+const ATTEMPTS = (offset: number): Array<Record<string, string>> => [
+  { tags: 'electronic', vocalinstrumental: 'instrumental', durationbetween: '90_420', offset: String(offset) },
+  { vocalinstrumental: 'instrumental', durationbetween: '90_420', offset: String(offset) },
+  { vocalinstrumental: 'instrumental', durationbetween: '90_420' },
+  {},
+]
+/** How far into the catalogue a wrap's search may start, for variety. */
+const MAX_OFFSET = 500
+
+/** Tracks for one attempt, or undefined if none came back. */
 async function search(clientId: string, filters: Record<string, string>) {
-  // Spaces, not '+': URLSearchParams sends a '+' as %2B, which Jamendo reads
-  // as part of one tag, while a space goes as the '+' it splits on.
   const params = new URLSearchParams({
     client_id: clientId,
     format: 'json',
     limit: String(POOL),
-    vocalinstrumental: 'instrumental',
-    durationbetween: '90_420',
     audioformat: 'mp32',
-    order: 'popularity_month',
     ...filters,
   })
   const response = await fetch(`${TRACKS}?${params.toString()}`)
-  if (!response.ok) {
-    console.warn(`Jamendo answered ${response.status}`)
-    return undefined
-  }
+  if (!response.ok) return { failure: `HTTP ${response.status}` }
   const body = (await response.json()) as {
     headers?: { status?: string; code?: number; error_message?: string }
     results?: Array<JamendoTrack>
   }
   const pool = (body.results ?? []).filter((t) => t.audio)
-  if (pool.length) return pool
-  console.warn('Jamendo found no tracks', JSON.stringify(body.headers))
-  return undefined
+  return pool.length ? { pool } : { failure: JSON.stringify(body.headers) }
 }
 
 /** One song per wrap: the same wrap plays the same song while the pool holds. */
@@ -76,11 +80,20 @@ export const track = action({
     const clientId = process.env.JAMENDO_CLIENT_ID
     if (!clientId || !(await ctx.auth.getUserIdentity())) return null
     try {
-      // Any of these tags; with none of them, any popular instrumental.
-      const pool =
-        (await search(clientId, { fuzzytags: 'upbeat happy chill electronic pop' })) ??
-        (await search(clientId, {}))
-      if (!pool) return null
+      let pool: Array<JamendoTrack> | undefined
+      let failure = ''
+      for (const filters of ATTEMPTS(hash(`offset-${seed}`) % MAX_OFFSET)) {
+        const found = await search(clientId, filters)
+        if (found.pool) {
+          pool = found.pool
+          break
+        }
+        failure = found.failure
+      }
+      if (!pool) {
+        console.warn('Jamendo found no tracks', failure)
+        return null
+      }
       const pick = pool[hash(seed) % pool.length]
       return {
         id: String(pick.id),
@@ -90,7 +103,8 @@ export const track = action({
         page: `https://www.jamendo.com/track/${pick.id}`,
         license: pick.license_ccurl ?? '',
       }
-    } catch {
+    } catch (error) {
+      console.warn('Jamendo could not be reached', String(error))
       return null
     }
   },

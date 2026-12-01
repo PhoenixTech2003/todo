@@ -56,17 +56,21 @@ describe('wrap music search', () => {
     vi.unstubAllGlobals()
   })
 
-  it("sends tags split by '+', and drops them when they find nothing", async () => {
+  it('never sends order or fuzzytags, and loosens the search until something answers', async () => {
     vi.stubEnv('JAMENDO_CLIENT_ID', 'key')
+    const empty = () => Response.json({ headers: {}, results: [] })
     const fetch = vi
       .fn()
-      .mockResolvedValueOnce(Response.json({ headers: {}, results: [] }))
+      .mockResolvedValueOnce(empty())
+      .mockResolvedValueOnce(empty())
       .mockResolvedValueOnce(Response.json({ headers: {}, results }))
     vi.stubGlobal('fetch', fetch)
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const user = convexTest(schema, modules).withIdentity({ subject: 'me' })
     expect(await user.action(api.wrapped.music.track, { seed: 's' })).not.toBeNull()
-    expect(String(fetch.mock.calls[0][0])).toContain('fuzzytags=upbeat+happy+chill')
-    expect(String(fetch.mock.calls[1][0])).not.toContain('fuzzytags')
-  })
+    const urls = fetch.mock.calls.map((call) => String(call[0]))
+    expect(urls).toHaveLength(3)
+    expect(urls[0]).toContain('tags=electronic')
+    expect(urls.join()).not.toMatch(/order=|fuzzytags=/)
+    expect(urls[2]).not.toContain('offset=')
+})
 })
