@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   SkipForward,
+  FastForward,
   Timer,
   Trash2,
 } from 'lucide-react-native'
@@ -71,6 +72,7 @@ export default function TodoDetail() {
   const removeDate = useLocalMutation('removeTodoFromDate')
   const deleteTodo = useLocalMutation('deleteTodo')
   const skipTodo = useLocalMutation('skipTodoOccurrence')
+  const catchUpTodo = useLocalMutation('catchUpTodo')
   const draft$ = useObservable('')
   const draft = useValue(draft$)
   const startFocus = useStartFocus()
@@ -140,6 +142,18 @@ export default function TodoDetail() {
         disabled={todo.status === 'completed'}
         onPress={() => startFocus({ id: todo._id, title: todo.title })}
       />
+      {todo.recurrence && todo.status === 'overdue' ? (
+        <Button
+          label="Catch up to the next due date"
+          icon={FastForward}
+          size="sm"
+          onPress={() =>
+            catchUpTodo({ todoId: todo._id })
+              .then(() => showToast('Caught up to the next due date'))
+              .catch(fail)
+          }
+        />
+      ) : null}
       <DescriptionCard todoId={todo._id} legacy={todo.description} />
 
       <View className="rounded-[24px] border border-hairline bg-card px-5">

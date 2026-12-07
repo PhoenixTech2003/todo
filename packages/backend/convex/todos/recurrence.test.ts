@@ -126,6 +126,23 @@ describe('skippedOccurrence', () => {
     })
   })
 
+  it('catches an overdue occurrence up to today when it lands on today', () => {
+    expect(skippedOccurrence(daily, MONDAY, 0, '2026-08-05', true)).toEqual({
+      dueDate: '2026-08-05',
+      index: 2,
+    })
+    // Weekly on Mondays: nothing lands on Wednesday, so it goes to next Monday.
+    expect(
+      skippedOccurrence(
+        { freq: 'weekly', interval: 1 },
+        MONDAY,
+        0,
+        '2026-08-12',
+        true,
+      ),
+    ).toEqual({ dueDate: '2026-08-17', index: 2 })
+  })
+
   it('returns null when the series runs out', () => {
     expect(
       skippedOccurrence({ ...daily, count: 2 }, MONDAY, 1, MONDAY),

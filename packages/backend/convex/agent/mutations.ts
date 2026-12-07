@@ -210,6 +210,11 @@ export const skipTodoOccurrence = internalMutation({
     act(ctx, owner, 'skipTodoOccurrence', input),
 })
 
+export const catchUpTodo = internalMutation({
+  args: { owner, todoId: v.string() },
+  handler: (ctx, { owner, ...input }) => act(ctx, owner, 'catchUpTodo', input),
+})
+
 export const deleteTodo = internalMutation({
   args: { owner, todoId: v.string() },
   handler: (ctx, { owner, ...input }) => act(ctx, owner, 'deleteTodo', input),

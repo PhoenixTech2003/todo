@@ -154,20 +154,21 @@ export function nextOccurrenceDate(
 
 /**
  * Where an occurrence lands when it is skipped: the first date in its series
- * after both its own due date and `today`, or `null` when the series runs out
- * first.
+ * after both its own due date and `today` (or on `today`, with `fromToday`, to
+ * catch an overdue one up), or `null` when the series runs out first.
  */
 export function skippedOccurrence(
   rule: RecurrenceRule,
   dueDate: string,
   index: number,
   today: string,
+  fromToday = false,
 ): { dueDate: string; index: number } | null {
   let date: string | null = dueDate
   // An old occurrence may be years behind; stop rather than spin forever.
   for (let step = 0; date && step < 5000; step++) {
     date = nextOccurrenceDate(rule, date, index + step)
-    if (date && date > today) return { dueDate: date, index: index + step + 1 }
+    if (date && (fromToday ? date >= today : date > today)) return { dueDate: date, index: index + step + 1 }
   }
   return null
 }

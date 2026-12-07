@@ -36,6 +36,8 @@ export type ActionArgs = {
   moveTodoToDate: { todoId: string; dueDate: string }
   /** A repeating todo jumps to its next date after today, without counting as done. */
   skipTodoOccurrence: { todoId: string }
+  /** An overdue repeating todo jumps to its first date from today on. */
+  catchUpTodo: { todoId: string }
   deleteTodo: { todoId: string }
   /** Push reminders for the mobile app; an empty list clears them. */
   setTodoReminders: { todoId: string; reminders: Array<number> }
@@ -289,10 +291,11 @@ export function changesFor<T extends keyof ActionArgs>(
       })
       break
     }
-    case 'skipTodoOccurrence': {
+    case 'skipTodoOccurrence':
+    case 'catchUpTodo': {
       const row = get(a.todoId, 'todos')
       if (!row.recurrence || !row.dueDate || row.status === 'completed')
-        throw new Error('Only an open repeating todo can be skipped')
+        throw new Error('Only an open repeating todo can be moved on')
       const today = formatInTimeZone(
         Date.now(),
         row.timeZone ?? zone,
@@ -303,6 +306,7 @@ export function changesFor<T extends keyof ActionArgs>(
         row.dueDate,
         row.recurrenceIndex ?? 0,
         today,
+        type === 'catchUpTodo',
       )
       // The series has no day left to land on: skipping it ends it.
       if (!next) {
@@ -317,7 +321,14 @@ export function changesFor<T extends keyof ActionArgs>(
             shiftReminder(at, row.dueDate!, next.dueDate),
           ),
         ),
-        status: 'pending',
+        // Caught up to today, its time may already have passed.
+        status: isPastDue({
+          dueDate: next.dueDate,
+          dueTime: row.dueTime,
+          timeZone: row.timeZone ?? undefined,
+        })
+          ? 'overdue'
+          : 'pending',
       })
       break
     }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
 import {
+  FastForward,
   FolderInput,
   Inbox,
   Maximize2,
@@ -86,6 +87,7 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const deleteTodo = useLocalMutation('deleteTodo')
   const skipTodo = useLocalMutation('skipTodoOccurrence')
+  const catchUpTodo = useLocalMutation('catchUpTodo')
   const status = todo.status
   const due = gutterTime(todo.dueDate, todo.dueTime, status)
 
@@ -132,6 +134,19 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
             >
               <Timer className="size-3.5" />
               Focus
+            </Button>
+          )}
+          {todo.recurrence && todo.status === 'overdue' && (
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => {
+                void catchUpTodo({ todoId: todo._id })
+                toast.success('Caught up to the next due date')
+              }}
+            >
+              <FastForward className="size-3.5" />
+              Catch up
             </Button>
           )}
           {todo.recurrence && todo.status !== 'completed' && (

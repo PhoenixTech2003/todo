@@ -327,6 +327,18 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           ...args,
         }),
     }),
+    catch_up_todo: tool({
+      description:
+        'Catch up an overdue repeating task: skip every missed date and move it to its first date from today on, without counting it as done.',
+      args: { todoId: v.string() },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) =>
+        ctx.runMutation(internal.agent.mutations.catchUpTodo, {
+          owner: user.userId,
+          ...args,
+        }),
+    }),
     delete_todo: tool({
       description: 'Delete a task and its subtasks.',
       args: { todoId: v.string() },

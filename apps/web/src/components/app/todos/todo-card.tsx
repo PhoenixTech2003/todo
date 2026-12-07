@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
   ExternalLink,
+  FastForward,
   FolderInput,
   FolderOpen,
   Inbox,
@@ -96,6 +97,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
     const fromNotes = useFromNotes()(todo)
     const deleteTodo = useLocalMutation('deleteTodo')
     const skipTodo = useLocalMutation('skipTodoOccurrence')
+    const catchUpTodo = useLocalMutation('catchUpTodo')
     const status = todo.status
     const handleMoveToList = useMoveTodo(todo)
 
@@ -135,6 +137,11 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
       void skipTodo({ todoId: todo._id })
       toast.success('Skipped for today')
     }
+    const canCatchUp = !!todo.recurrence && status === 'overdue'
+    function handleCatchUp() {
+      void catchUpTodo({ todoId: todo._id })
+      toast.success('Caught up to the next due date')
+    }
 
     function handleContextMenuKeyDown(e: React.KeyboardEvent) {
       const key = e.key.toLowerCase()
@@ -143,6 +150,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
         o: openTodo,
         e: () => setUpdateTodoDialogOpen(true),
         s: canSkip ? handleSkip : undefined,
+        c: canCatchUp ? handleCatchUp : undefined,
         i: todo.listId ? () => handleMoveToList(undefined) : undefined,
         m: () => setMoveToListOpen(true),
         delete: () => setDeleteTodoDialogOpen(true),
@@ -357,6 +365,13 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                     <SkipForward className="size-4" />
                     Skip today
                     <ContextMenuShortcut>S</ContextMenuShortcut>
+                  </ContextMenuItem>
+                )}
+                {canCatchUp && (
+                  <ContextMenuItem onSelect={handleCatchUp}>
+                    <FastForward className="size-4" />
+                    Catch up
+                    <ContextMenuShortcut>C</ContextMenuShortcut>
                   </ContextMenuItem>
                 )}
               </ContextMenuGroup>
