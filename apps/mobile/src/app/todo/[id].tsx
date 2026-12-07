@@ -32,6 +32,7 @@ import {
   Checkbox,
   Docket,
   DocketHeader,
+  IconButton,
   Caption,
   SheetBody,
 } from '@/components/ui'
@@ -298,34 +299,25 @@ export default function TodoDetail() {
         </View>
       </Docket>
 
-      <View className="flex-row flex-wrap gap-2">
-        <Button
+      <View className="flex-row gap-2">
+        <IconButton
           label="Edit"
           icon={Pencil}
-          variant="outline"
-          size="sm"
-          className="flex-1"
           onPress={() =>
             router.push({ pathname: '/todo/edit', params: { id: todo._id } })
           }
         />
-        <Button
-          label="Move"
+        <IconButton
+          label="Move to another list"
           icon={FolderInput}
-          variant="outline"
-          size="sm"
-          className="flex-1"
           onPress={() =>
             router.push({ pathname: '/todo/move', params: { id: todo._id } })
           }
         />
         {todo.recurrence && todo.status !== 'completed' ? (
-          <Button
+          <IconButton
             label="Skip today"
             icon={SkipForward}
-            variant="outline"
-            size="sm"
-            className="flex-1"
             onPress={() =>
               skipTodo({ todoId: todo._id })
                 .then(() => showToast('Skipped for today'))
@@ -334,12 +326,9 @@ export default function TodoDetail() {
           />
         ) : null}
         {todo.dueDate ? (
-          <Button
-            label="Undate"
+          <IconButton
+            label="Remove from the calendar"
             icon={CalendarMinus}
-            variant="outline"
-            size="sm"
-            className="flex-1"
             onPress={() =>
               removeDate({ todoId: todo._id })
                 .then(() => showToast('Removed from the calendar'))
