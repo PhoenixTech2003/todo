@@ -315,6 +315,18 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           ...args,
         }),
     }),
+    skip_todo: tool({
+      description:
+        'Skip a repeating task for today: it moves to its next date after today without counting as done. Skipping the last occurrence of a series removes it.',
+      args: { todoId: v.string() },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) =>
+        ctx.runMutation(internal.agent.mutations.skipTodoOccurrence, {
+          owner: user.userId,
+          ...args,
+        }),
+    }),
     delete_todo: tool({
       description: 'Delete a task and its subtasks.',
       args: { todoId: v.string() },

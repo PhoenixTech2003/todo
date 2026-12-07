@@ -6,6 +6,7 @@ import {
   Maximize2,
   Pencil,
   Repeat,
+  SkipForward,
   Timer,
   Trash2,
 } from 'lucide-react'
@@ -84,6 +85,7 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
   const [moveOpen, setMoveOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const deleteTodo = useLocalMutation('deleteTodo')
+  const skipTodo = useLocalMutation('skipTodoOccurrence')
   const status = todo.status
   const due = gutterTime(todo.dueDate, todo.dueTime, status)
 
@@ -130,6 +132,20 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
             >
               <Timer className="size-3.5" />
               Focus
+            </Button>
+          )}
+          {todo.recurrence && todo.status !== 'completed' && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => {
+                void skipTodo({ todoId: todo._id })
+                toast.success('Skipped for today')
+              }}
+            >
+              <SkipForward className="size-3.5" />
+              Skip today
             </Button>
           )}
           <Button

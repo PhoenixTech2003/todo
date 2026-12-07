@@ -1,5 +1,6 @@
 import { isPastDue } from '../todos/due'
-import { nextOccurrenceDate } from '../todos/recurrence'
+import { formatInTimeZone } from 'date-fns-tz'
+import { nextOccurrenceDate, skippedOccurrence } from '../todos/recurrence'
 import {
   reminderFields,
   remindersOf,
@@ -33,6 +34,8 @@ export type ActionArgs = {
   removeTodoFromDate: { todoId: string }
   /** Another day, keeping its time and its reminders' distance from it. */
   moveTodoToDate: { todoId: string; dueDate: string }
+  /** A repeating todo jumps to its next date after today, without counting as done. */
+  skipTodoOccurrence: { todoId: string }
   deleteTodo: { todoId: string }
   /** Push reminders for the mobile app; an empty list clears them. */
   setTodoReminders: { todoId: string; reminders: Array<number> }
@@ -283,6 +286,38 @@ export function changesFor<T extends keyof ActionArgs>(
                 })
               ? 'overdue'
               : 'pending',
+      })
+      break
+    }
+    case 'skipTodoOccurrence': {
+      const row = get(a.todoId, 'todos')
+      if (!row.recurrence || !row.dueDate || row.status === 'completed')
+        throw new Error('Only an open repeating todo can be skipped')
+      const today = formatInTimeZone(
+        Date.now(),
+        row.timeZone ?? zone,
+        'yyyy-MM-dd',
+      )
+      const next = skippedOccurrence(
+        row.recurrence,
+        row.dueDate,
+        row.recurrenceIndex ?? 0,
+        today,
+      )
+      // The series has no day left to land on: skipping it ends it.
+      if (!next) {
+        remove(row)
+        break
+      }
+      patch(row, {
+        dueDate: next.dueDate,
+        recurrenceIndex: next.index,
+        ...reminderFields(
+          remindersOf(row).map((at) =>
+            shiftReminder(at, row.dueDate!, next.dueDate),
+          ),
+        ),
+        status: 'pending',
       })
       break
     }

@@ -7,6 +7,7 @@ import {
   FolderInput,
   Pencil,
   Plus,
+  SkipForward,
   Timer,
   Trash2,
 } from 'lucide-react-native'
@@ -69,6 +70,7 @@ export default function TodoDetail() {
   const toggleSubTask = useLocalMutation('toggleSubTask')
   const removeDate = useLocalMutation('removeTodoFromDate')
   const deleteTodo = useLocalMutation('deleteTodo')
+  const skipTodo = useLocalMutation('skipTodoOccurrence')
   const draft$ = useObservable('')
   const draft = useValue(draft$)
   const startFocus = useStartFocus()
@@ -303,6 +305,20 @@ export default function TodoDetail() {
             router.push({ pathname: '/todo/move', params: { id: todo._id } })
           }
         />
+        {todo.recurrence && todo.status !== 'completed' ? (
+          <Button
+            label="Skip today"
+            icon={SkipForward}
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onPress={() =>
+              skipTodo({ todoId: todo._id })
+                .then(() => showToast('Skipped for today'))
+                .catch(fail)
+            }
+          />
+        ) : null}
         {todo.dueDate ? (
           <Button
             label="Undate"

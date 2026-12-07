@@ -8,6 +8,7 @@ import {
   NotebookPen,
   Pencil,
   Repeat,
+  SkipForward,
   Trash2,
 } from 'lucide-react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
@@ -94,6 +95,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
     const isMobile = useIsMobile()
     const fromNotes = useFromNotes()(todo)
     const deleteTodo = useLocalMutation('deleteTodo')
+    const skipTodo = useLocalMutation('skipTodoOccurrence')
     const status = todo.status
     const handleMoveToList = useMoveTodo(todo)
 
@@ -128,12 +130,19 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
       toast.success('Todo deleted on this device')
     }
 
+    const canSkip = !!todo.recurrence && status !== 'completed'
+    function handleSkip() {
+      void skipTodo({ todoId: todo._id })
+      toast.success('Skipped for today')
+    }
+
     function handleContextMenuKeyDown(e: React.KeyboardEvent) {
       const key = e.key.toLowerCase()
 
       const actions: Record<string, (() => void) | undefined> = {
         o: openTodo,
         e: () => setUpdateTodoDialogOpen(true),
+        s: canSkip ? handleSkip : undefined,
         i: todo.listId ? () => handleMoveToList(undefined) : undefined,
         m: () => setMoveToListOpen(true),
         delete: () => setDeleteTodoDialogOpen(true),
@@ -343,6 +352,13 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                   Edit todo
                   <ContextMenuShortcut>E</ContextMenuShortcut>
                 </ContextMenuItem>
+                {canSkip && (
+                  <ContextMenuItem onSelect={handleSkip}>
+                    <SkipForward className="size-4" />
+                    Skip today
+                    <ContextMenuShortcut>S</ContextMenuShortcut>
+                  </ContextMenuItem>
+                )}
               </ContextMenuGroup>
             </div>
 

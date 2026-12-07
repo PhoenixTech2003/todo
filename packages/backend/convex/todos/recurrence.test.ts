@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { describeRecurrence, nextOccurrenceDate } from './recurrence'
+import {
+  describeRecurrence,
+  nextOccurrenceDate,
+  skippedOccurrence,
+} from './recurrence'
 
 // 2026-08-03 is a Monday, which every case below leans on.
 const MONDAY = '2026-08-03'
@@ -102,5 +106,32 @@ describe('describeRecurrence', () => {
     expect(
       describeRecurrence({ freq: 'monthly', interval: 3, until: '2027-01-15' }),
     ).toBe('Every 3 months, until 15 Jan 2027')
+  })
+})
+
+describe('skippedOccurrence', () => {
+  const daily = { freq: 'daily', interval: 1 } as const
+
+  it('moves today’s occurrence to the next date', () => {
+    expect(skippedOccurrence(daily, MONDAY, 0, MONDAY)).toEqual({
+      dueDate: '2026-08-04',
+      index: 1,
+    })
+  })
+
+  it('jumps an overdue occurrence past today', () => {
+    expect(skippedOccurrence(daily, MONDAY, 2, '2026-08-05')).toEqual({
+      dueDate: '2026-08-06',
+      index: 5,
+    })
+  })
+
+  it('returns null when the series runs out', () => {
+    expect(
+      skippedOccurrence({ ...daily, count: 2 }, MONDAY, 1, MONDAY),
+    ).toBeNull()
+    expect(
+      skippedOccurrence({ ...daily, until: '2026-08-04' }, MONDAY, 0, '2026-08-04'),
+    ).toBeNull()
   })
 })
