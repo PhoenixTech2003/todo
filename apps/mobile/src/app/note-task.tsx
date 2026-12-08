@@ -323,10 +323,10 @@ function LoadedNoteTask({
               check={<Tick checked={subtask.completed} />}
               title={subtask.title}
               done={subtask.completed}
-              due={gutterTime(
-                subtask.dueDate || undefined,
-                subtask.dueTime || undefined,
-              )}
+              due={{
+                date: subtask.dueDate || undefined,
+                time: subtask.dueTime || undefined,
+              }}
               meta={
                 (subtask.priority && subtask.priority !== 'none') ||
                 (subtask.reminders.length > 0 && !subtask.completed) ? (

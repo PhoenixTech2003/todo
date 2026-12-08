@@ -1,13 +1,7 @@
 import { Text } from '@/components/typography'
 import { isAfter, parse } from 'date-fns'
 import { router } from 'expo-router'
-import {
-  CalendarDays,
-  Clock,
-  ListChecks,
-  NotebookPen,
-  Repeat,
-} from 'lucide-react-native'
+import { ListChecks, NotebookPen, Repeat } from 'lucide-react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
@@ -19,8 +13,8 @@ import Animated, {
 import type { Todo } from '@/types/global'
 import { Checkbox } from '@/components/ui'
 import { useLocalMutation } from '@/state/hooks'
-import { gutterTime } from '@/lib/todo-time'
-import type { GutterTime, GutterTone } from '@/lib/todo-time'
+import { dueTile, gutterTime } from '@/lib/todo-time'
+import type { DueTile, GutterTone } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import type { Palette } from '@/lib/theme'
 import { cn } from '@/lib/cn'
@@ -103,7 +97,7 @@ export function TodoRow({
       check={<TodoCheck todo={todo} />}
       title={todo.title}
       done={done}
-      due={gutterTime(todo.dueDate, todo.dueTime, todo.status)}
+      due={{ date: todo.dueDate, time: todo.dueTime, status: todo.status }}
       onPress={
         onPress ??
         (() =>
@@ -214,7 +208,10 @@ export function PriorityChip({
         borderColor: `${accent}30`,
       }}
     >
-      <View className="size-1.5 rounded-full" style={{ backgroundColor: accent }} />
+      <View
+        className="size-1.5 rounded-full"
+        style={{ backgroundColor: accent }}
+      />
       <Text
         numberOfLines={1}
         ellipsizeMode="tail"
@@ -253,7 +250,8 @@ export function TaskCard({
   title: string
   description?: string
   done: boolean
-  due: GutterTime
+  /** When it is due, as stored: `yyyy-MM-dd` and `HH:mm`. */
+  due: { date?: string; time?: string; status?: string }
   /** Quiet markers shown inline before the due time, e.g. a repeat icon. */
   extra?: ReactNode
   /** Chips shown before the due time. */
@@ -268,27 +266,21 @@ export function TaskCard({
   const { fontScale } = useWindowDimensions()
   const scale = Math.max(1, fontScale)
   const compact = !description && !meta
-  // A calendar and the day it is due, with its time when it has one — or,
-  // for today, a clock and only the time.
-  const dueColor = done ? theme.mutedForeground : gutterColor(theme, due.tone)
-  const DueIcon =
-    due.icon === 'clock' ? Clock : due.icon === 'calendar' ? CalendarDays : null
-  const dueLabel = (
-    <View
-      className="ml-auto shrink-0 flex-row items-center gap-1"
-      accessible
-      accessibilityLabel={due.long}
+  const tile = dueTile(due.date, due.time, due.status)
+  // Only an entry without a date keeps a plain mark ("—", or "LATE").
+  const plain = tile ? undefined : gutterTime(due.date, due.time, due.status)
+  const dueLabel = plain ? (
+    <Text
+      numberOfLines={1}
+      className="ml-auto shrink-0 text-right text-[12px] font-sans-medium"
+      style={{
+        color: done ? theme.mutedForeground : gutterColor(theme, plain.tone),
+      }}
+      accessibilityLabel={plain.long}
     >
-      {DueIcon && <DueIcon size={12} color={dueColor} />}
-      <Text
-        numberOfLines={1}
-        className="text-right text-[12px] font-sans-medium"
-        style={{ color: dueColor }}
-      >
-        {due.time ? `${due.short} · ${due.time}` : due.short}
-      </Text>
-    </View>
-  )
+      {plain.short}
+    </Text>
+  ) : null
   return (
     <Animated.View
       entering={FadeIn.duration(200)}
@@ -356,8 +348,89 @@ export function TaskCard({
             </View>
           )}
         </View>
+        {tile && <CalendarPage tile={tile} done={done} />}
         {trailing}
       </Pressable>
     </Animated.View>
+  )
+}
+
+/** The strip's colours: only what needs you today is loud. */
+function bandColors(theme: Palette, tone: GutterTone, done: boolean) {
+  if (done || tone === 'later' || tone === 'none')
+    return { background: theme.muted, text: theme.mutedForeground }
+  if (tone === 'late') return { background: theme.destructive, text: '#FFFFFF' }
+  if (tone === 'now')
+    return { background: theme.primary, text: theme.primaryForeground }
+  return { background: theme.foreground, text: theme.background }
+}
+
+/**
+ * A due date as a tear-off calendar page: a coloured strip naming the day,
+ * the date large beneath it, and the time on its foot — or, due today with a
+ * time, only the time.
+ */
+export function CalendarPage({ tile, done }: { tile: DueTile; done: boolean }) {
+  const theme = useTheme()
+  const band = bandColors(theme, tile.tone, done)
+  const isTime = tile.body.includes(':')
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Due ${tile.long}`}
+      className="shrink-0 overflow-hidden rounded-xl border"
+      style={{
+        minWidth: 48,
+        backgroundColor: theme.card,
+        borderColor: theme.hairline,
+        opacity: done ? 0.55 : 1,
+      }}
+    >
+      <Text
+        numberOfLines={1}
+        className="px-2 py-0.5 text-center text-[9px] font-sans-bold uppercase"
+        style={{
+          backgroundColor: band.background,
+          color: band.text,
+          letterSpacing: 1.2,
+        }}
+      >
+        {tile.band}
+      </Text>
+      <Text
+        numberOfLines={1}
+        className={cn(
+          'px-2 text-center font-sans-semibold',
+          isTime
+            ? 'pt-1 text-[14px] leading-[18px]'
+            : 'text-[18px] leading-[24px]',
+        )}
+        style={{
+          color:
+            tile.tone === 'late' && !done
+              ? theme.destructive
+              : theme.foreground,
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        {tile.body}
+      </Text>
+      {tile.foot ? (
+        <Text
+          numberOfLines={1}
+          className="border-t px-2 pb-0.5 text-center text-[10px] font-sans-medium"
+          style={{
+            color: theme.mutedForeground,
+            borderColor: theme.hairline,
+            borderStyle: 'dashed',
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {tile.foot}
+        </Text>
+      ) : (
+        <View style={{ height: isTime ? 6 : 3 }} />
+      )}
+    </View>
   )
 }

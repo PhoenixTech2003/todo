@@ -113,3 +113,38 @@ export function openedAgo(creationTime: number): GutterTime {
     icon: 'none',
   }
 }
+
+/**
+ * A due date as a tear-off calendar page: a coloured strip naming the day
+ * ("Today", "Tmrw", "Fri", "Dec"), the date large beneath it, and the time on
+ * its foot. Due today with a time, the page carries only the time.
+ */
+export interface DueTile {
+  band: string
+  body: string
+  foot?: string
+  tone: GutterTone
+  long: string
+}
+
+export function dueTile(
+  dueDate?: string,
+  dueTime?: string,
+  status?: string,
+): DueTile | undefined {
+  const due = parseDue(dueDate, dueTime)
+  if (!due) return undefined
+  const { long, tone } = gutterTime(dueDate, dueTime, status)
+  const days = differenceInCalendarDays(due, new Date())
+  if (days === 0)
+    return { band: 'Today', body: dueTime ?? format(due, 'd'), tone, long }
+  const band =
+    days === 1
+      ? 'Tmrw'
+      : Math.abs(days) < 7
+        ? format(due, 'EEE')
+        : due.getFullYear() === new Date().getFullYear()
+          ? format(due, 'MMM')
+          : format(due, "MMM ''yy")
+  return { band, body: format(due, 'd'), foot: dueTime, tone, long }
+}

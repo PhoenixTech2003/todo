@@ -267,7 +267,12 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
 
               {/* The gutter. Same column on every row of every sheet, so a
                     stack of entries reads as one stripe of urgency. */}
-              <DueMark due={due} muted={status === 'completed'} />
+              <DueMark
+                dueDate={todo.dueDate}
+                dueTime={todo.dueTime}
+                status={status}
+                muted={status === 'completed'}
+              />
             </motion.div>
           </ContextMenuTrigger>
           <ContextMenuContent

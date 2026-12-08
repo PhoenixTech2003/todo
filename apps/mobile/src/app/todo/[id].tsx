@@ -430,7 +430,7 @@ function SubtaskRow({
       }
       title={subtask.title}
       done={subtask.completed}
-      due={gutterTime(subtask.dueDate, subtask.dueTime)}
+      due={{ date: subtask.dueDate, time: subtask.dueTime }}
       onPress={() =>
         router.push({
           pathname: '/subtask',

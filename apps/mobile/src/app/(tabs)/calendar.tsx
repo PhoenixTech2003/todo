@@ -31,7 +31,6 @@ import { RowsSkeleton, useFirstSync } from '@/components/paging'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
 import type { SubTask, Todo } from '@/types/global'
-import { gutterTime } from '@/lib/todo-time'
 import { useNoteCalendar } from '@/components/calendar/use-note-calendar'
 import type { NoteTask } from '@/components/calendar/use-note-calendar'
 import { useMoneyCalendar } from '@/components/calendar/use-money-calendar'
@@ -763,7 +762,7 @@ function SubTaskRow({
         }
         title={sub.title}
         done={sub.completed}
-        due={gutterTime(sub.dueDate, sub.dueTime)}
+        due={{ date: sub.dueDate, time: sub.dueTime }}
         onPress={() =>
           router.push({ pathname: '/todo/[id]', params: { id: sub.todoId } })
         }

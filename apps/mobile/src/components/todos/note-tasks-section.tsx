@@ -1,7 +1,6 @@
 import { router } from 'expo-router'
 import { ListChecks, NotebookPen, SendHorizontal } from 'lucide-react-native'
 import { Checkbox, Docket, DocketHeader, IconButton } from '@/components/ui'
-import { gutterTime } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import { showToast } from '@/state/ui'
 import { useLocalQuery } from '@/state/hooks'
@@ -138,7 +137,7 @@ function NoteTaskRow({
       }
       title={task.title}
       done={task.completed}
-      due={gutterTime(task.dueDate, task.dueTime)}
+      due={{ date: task.dueDate, time: task.dueTime }}
       onPress={() =>
         router.push({
           pathname: '/note-task',

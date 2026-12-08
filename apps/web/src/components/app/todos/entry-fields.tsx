@@ -36,7 +36,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
-import { gutterTime } from '@/lib/todo-time'
 import { dateKey } from '@/lib/calendar-month'
 import { cn } from '@/lib/utils'
 
@@ -100,11 +99,7 @@ export function Band({
  * function, same ink as every printed row.
  */
 export function EntryMark({ date, time }: { date?: Date; time?: string }) {
-  return (
-    <DueMark
-      due={date ? gutterTime(format(date, 'yyyy-MM-dd'), time) : gutterTime()}
-    />
-  )
+  return <DueMark dueDate={date && format(date, 'yyyy-MM-dd')} dueTime={time} />
 }
 
 /** The `dueDate` the local actions take: `yyyy-MM-dd`, with `THH:mm` if timed. */
