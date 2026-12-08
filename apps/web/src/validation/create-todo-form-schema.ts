@@ -13,7 +13,8 @@ export const createTodoFormSchema = z.object({
     .string()
     .min(1, { error: 'Please ensure the title has at least 3 characters' }),
   dueDate: z.date().optional(),
-  dueTime: z.date().optional(),
+  /** `HH:mm`; none means it is due any time that day. */
+  dueTime: z.string().optional(),
   recurrence: recurrenceRuleSchema.optional(),
   priority: z.enum(['high', 'medium', 'low', 'none']),
 })

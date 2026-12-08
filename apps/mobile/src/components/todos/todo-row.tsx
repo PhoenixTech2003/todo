@@ -1,7 +1,13 @@
 import { Text } from '@/components/typography'
 import { isAfter, parse } from 'date-fns'
 import { router } from 'expo-router'
-import { ListChecks, NotebookPen, Repeat } from 'lucide-react-native'
+import {
+  CalendarDays,
+  Clock,
+  ListChecks,
+  NotebookPen,
+  Repeat,
+} from 'lucide-react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
@@ -14,7 +20,7 @@ import type { Todo } from '@/types/global'
 import { Checkbox } from '@/components/ui'
 import { useLocalMutation } from '@/state/hooks'
 import { gutterTime } from '@/lib/todo-time'
-import type { GutterTone } from '@/lib/todo-time'
+import type { GutterTime, GutterTone } from '@/lib/todo-time'
 import { priorityColor, useTheme } from '@/lib/theme'
 import type { Palette } from '@/lib/theme'
 import { cn } from '@/lib/cn'
@@ -247,7 +253,7 @@ export function TaskCard({
   title: string
   description?: string
   done: boolean
-  due: { short: string; long: string; tone: GutterTone }
+  due: GutterTime
   /** Quiet markers shown inline before the due time, e.g. a repeat icon. */
   extra?: ReactNode
   /** Chips shown before the due time. */
@@ -262,17 +268,26 @@ export function TaskCard({
   const { fontScale } = useWindowDimensions()
   const scale = Math.max(1, fontScale)
   const compact = !description && !meta
+  // A calendar and the day it is due, with its time when it has one — or,
+  // for today, a clock and only the time.
+  const dueColor = done ? theme.mutedForeground : gutterColor(theme, due.tone)
+  const DueIcon =
+    due.icon === 'clock' ? Clock : due.icon === 'calendar' ? CalendarDays : null
   const dueLabel = (
-    <Text
-      numberOfLines={1}
-      className="ml-auto shrink-0 text-right text-[12px] font-sans-medium"
-      style={{
-        color: done ? theme.mutedForeground : gutterColor(theme, due.tone),
-      }}
+    <View
+      className="ml-auto shrink-0 flex-row items-center gap-1"
+      accessible
       accessibilityLabel={due.long}
     >
-      {due.short}
-    </Text>
+      {DueIcon && <DueIcon size={12} color={dueColor} />}
+      <Text
+        numberOfLines={1}
+        className="text-right text-[12px] font-sans-medium"
+        style={{ color: dueColor }}
+      >
+        {due.time ? `${due.short} · ${due.time}` : due.short}
+      </Text>
+    </View>
   )
   return (
     <Animated.View

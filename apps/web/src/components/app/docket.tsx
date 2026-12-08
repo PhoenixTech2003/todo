@@ -16,8 +16,8 @@ import { cn } from '@/lib/utils'
  * continuous, colour-segmented margin rule running down the page.
  */
 
-/** The gutter column. Wide enough for `TODAY`, `−3mo`, `14:30`. */
-export const GUTTER = 'w-[4.25rem] shrink-0 text-right tabular-nums'
+/** The gutter column. Wide enough for a calendar mark and `Yesterday`. */
+export const GUTTER = 'w-[5.25rem] shrink-0 text-right tabular-nums'
 
 export function Docket({
   children,

@@ -220,11 +220,14 @@ const TIME_STAMPS = ['08:00', '12:00', '17:00', '20:00']
 export function TimeRail({
   value,
   onChange,
+  onClear,
   label = 'At',
 }: {
-  /** `HH:mm`. */
+  /** `HH:mm`, or '' for no time. */
   value: string
   onChange: (time: string) => void
+  /** Offers "Any time": the entry is due by the end of its day. */
+  onClear?: () => void
   label?: string
 }) {
   return (
@@ -232,6 +235,21 @@ export function TimeRail({
       <span className="label-meta w-8 shrink-0 text-muted-foreground">
         {label}
       </span>
+      {onClear && (
+        <button
+          type="button"
+          onClick={onClear}
+          aria-pressed={!value}
+          className={cn(
+            'rounded-sm border px-2 py-1 font-mono text-[11px] transition-colors duration-[var(--dur-1)]',
+            !value
+              ? 'border-foreground bg-foreground text-background'
+              : 'border-hairline text-muted-foreground hover:border-hairline-strong hover:text-foreground',
+          )}
+        >
+          Any time
+        </button>
+      )}
       {TIME_STAMPS.map((stamp) => (
         <button
           key={stamp}

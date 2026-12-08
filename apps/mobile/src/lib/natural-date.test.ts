@@ -33,11 +33,15 @@ describe('parseNaturalDate', () => {
     expectLocalDate(match!.date, 2026, 8, 3, 9, 0)
   })
 
-  it('uses 17:00 for an expression without a time', () => {
+  it('leaves the time off an expression without one', () => {
     const match = parseNaturalDate('Call mum tomorrow', REFERENCE_DATE)
 
     expect(match?.text).toBe('tomorrow')
-    expectLocalDate(match!.date, 2026, 8, 3, 17, 0)
+    expect(match?.hasTime).toBe(false)
+    expectLocalDate(match!.date, 2026, 8, 3, 0, 0)
+    expect(
+      parseNaturalDate('Pay rent tomorrow at 9am', REFERENCE_DATE)?.hasTime,
+    ).toBe(true)
   })
 
   it('tells a named day from a bare time', () => {

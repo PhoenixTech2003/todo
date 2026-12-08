@@ -9,4 +9,6 @@ export const createSubtaskFormSchema = z.object({
   title: z.string().min(1, { error: 'A subtask needs a title.' }),
   description: z.string().min(1).optional(),
   dueDate: z.date().optional(),
+  /** `HH:mm`; none means it is due any time that day. */
+  dueTime: z.string().optional(),
 })

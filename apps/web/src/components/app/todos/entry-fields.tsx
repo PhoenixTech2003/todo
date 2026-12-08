@@ -22,20 +22,21 @@ import {
   describeRecurrence,
   sameRecurrence,
 } from '@todo/backend/convex/todos/recurrence'
-import { DateLeaf, Leaf, MonthSheet } from './date-leaf'
+import { DateLeaf, Leaf, MonthSheet, TimeRail } from './date-leaf'
+import { AgendaMonthSheet } from './day-agenda'
+import { DueMark } from './due-mark'
 import type {
   RecurrenceFreq,
   RecurrenceRule,
 } from '@todo/backend/convex/todos/recurrence'
 import type { ReminderChoice } from '@todo/backend/convex/notifications/reminderTimes'
-import { GUTTER } from '@/components/app/docket'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
-import { gutterInk, gutterTime } from '@/lib/todo-time'
+import { gutterTime } from '@/lib/todo-time'
 import { dateKey } from '@/lib/calendar-month'
 import { cn } from '@/lib/utils'
 
@@ -98,24 +99,19 @@ export function Band({
  * The gutter mark this entry will carry once it is filed. Same column, same
  * function, same ink as every printed row.
  */
-export function EntryMark({ date }: { date?: Date }) {
-  const due = date
-    ? gutterTime(format(date, 'yyyy-MM-dd'), format(date, 'HH:mm'))
-    : gutterTime()
-
+export function EntryMark({ date, time }: { date?: Date; time?: string }) {
   return (
-    <span
-      data-numeric
-      title={due.long}
-      className={cn(
-        'mt-0.5 font-mono text-[11px] leading-5 font-semibold',
-        GUTTER,
-        gutterInk[due.tone],
-      )}
-    >
-      {due.short}
-    </span>
+    <DueMark
+      due={date ? gutterTime(format(date, 'yyyy-MM-dd'), time) : gutterTime()}
+    />
   )
+}
+
+/** The `dueDate` the local actions take: `yyyy-MM-dd`, with `THH:mm` if timed. */
+export function dueArgument(date?: Date, time?: string) {
+  if (!date) return undefined
+  const day = format(date, 'yyyy-MM-dd')
+  return time ? `${day}T${time}` : day
 }
 
 /** Monday-first, matching the week margin on the calendar sheet. */
@@ -169,13 +165,19 @@ export function WeekdayChips({
 export function WhenBands({
   due,
   onDueChange,
+  time,
+  onTimeChange,
   recurrence,
   onRecurrenceChange,
   /** Subtasks are due once; repetition belongs to the entry above them. */
   withRepeat = true,
 }: {
+  /** The day it is due; its hours are not read. */
   due?: Date
   onDueChange: (date?: Date) => void
+  /** `HH:mm`, or undefined when it is due any time that day. */
+  time?: string
+  onTimeChange: (time?: string) => void
   recurrence?: RecurrenceRule
   onRecurrenceChange: (rule?: RecurrenceRule) => void
   withRepeat?: boolean
@@ -185,14 +187,11 @@ export function WhenBands({
 
   const dayFromNow = (days: number) => addDays(startOfDay(new Date()), days)
 
-  const selectDay = (day: Date) => {
-    const next = new Date(day)
-    next.setHours(due?.getHours() ?? 0, due?.getMinutes() ?? 0, 0, 0)
-    onDueChange(next)
-  }
+  const selectDay = (day: Date) => onDueChange(startOfDay(day))
 
   const clearDue = () => {
     onDueChange(undefined)
+    onTimeChange(undefined)
     // A rule with nothing to repeat from is no rule at all.
     onRecurrenceChange(undefined)
     setOpenLeaf(null)
@@ -264,7 +263,9 @@ export function WhenBands({
                   due && 'tabular-nums',
                 )}
               >
-                {due ? format(due, 'd MMM HH:mm') : 'Pick a date'}
+                {due
+                  ? `${format(due, 'd MMM')}${time ? ` ${time}` : ''}`
+                  : 'Pick a date'}
               </button>
             </PopoverTrigger>
             <PopoverContent
@@ -272,7 +273,15 @@ export function WhenBands({
               collisionPadding={12}
               className="w-[min(42rem,calc(100vw-2rem))] overflow-hidden p-0"
             >
-              <DateLeaf value={due} onChange={onDueChange} withAgenda />
+              <AgendaMonthSheet selected={due} onSelect={selectDay} />
+              <TimeRail
+                value={time ?? ''}
+                onChange={(next) => {
+                  if (!due) selectDay(new Date())
+                  onTimeChange(next)
+                }}
+                onClear={() => onTimeChange(undefined)}
+              />
               <div className="flex items-center justify-end gap-2 border-t border-hairline px-3 py-2">
                 {due && (
                   <Button
@@ -541,11 +550,15 @@ export function PriorityMargin({
 }
 
 /** The reminders to save for a form's choices and due date. */
-export function remindersFor(choices: Array<ReminderChoice>, due?: Date) {
+export function remindersFor(
+  choices: Array<ReminderChoice>,
+  due?: Date,
+  time?: string,
+) {
   return resolveReminders(
     choices,
     due ? format(due, 'yyyy-MM-dd') : null,
-    due ? format(due, 'HH:mm') : null,
+    due ? (time ?? null) : null,
   )
 }
 
@@ -567,17 +580,20 @@ export function reminderChoicesFor(entry: {
  */
 export function ReminderBand({
   due,
+  time,
   value,
   onChange,
 }: {
   due?: Date
+  /** The due time, if it has one. */
+  time?: string
   value: Array<ReminderChoice>
   onChange: (choices: Array<ReminderChoice>) => void
 }) {
   /** The fixed reminder open on the leaf, by its place in `value`. */
   const [picking, setPicking] = useState<number | null>(null)
-  const offsets = due ? reminderOffsets(format(due, 'HH:mm')) : []
-  const moments = remindersFor(value, due)
+  const offsets = due ? reminderOffsets(time) : []
+  const moments = remindersFor(value, due, time)
   const full = value.length >= MAX_REMINDERS
   const open = picking !== null ? value[picking] : undefined
   const fixed = open && 'at' in open ? new Date(open.at) : null

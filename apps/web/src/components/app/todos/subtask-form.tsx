@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { useForm } from '@tanstack/react-form'
-import { formatInTimeZone } from 'date-fns-tz'
-import { isValid, parse } from 'date-fns'
+import { format, isValid, parse, startOfDay } from 'date-fns'
 import { toast } from 'sonner'
 import {
   Band,
@@ -10,6 +9,7 @@ import {
   PriorityMargin,
   ReminderBand,
   WhenBands,
+  dueArgument,
   reminderChoicesFor,
   remindersFor,
 } from './entry-fields'
@@ -86,19 +86,16 @@ function SubtaskSlip({
       onSubmit: createSubtaskFormSchema,
     },
     onSubmit: (formData) => {
-      const usersTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
       const promise = submit({
         title: formData.value.title,
         description: formData.value.description || undefined,
-        dueDate: formData.value.dueDate
-          ? formatInTimeZone(
-              formData.value.dueDate,
-              usersTimeZone,
-              "yyyy-MM-dd'T'HH:mm",
-            )
-          : undefined,
+        dueDate: dueArgument(formData.value.dueDate, formData.value.dueTime),
         priority,
-        reminders: remindersFor(reminders, formData.value.dueDate),
+        reminders: remindersFor(
+          reminders,
+          formData.value.dueDate,
+          formData.value.dueTime,
+        ),
       })
 
       toast.promise(promise, {
@@ -120,10 +117,16 @@ function SubtaskSlip({
   })
 
   const { match, suggesting, readTitle, markManual, accept, dismiss } =
-    useNaturalDueDate((date) => form.setFieldValue('dueDate', date), {
-      title: defaultValues.title,
-      dueDate: defaultValues.dueDate,
-    })
+    useNaturalDueDate(
+      (date, found) => {
+        form.setFieldValue('dueDate', date && startOfDay(date))
+        form.setFieldValue(
+          'dueTime',
+          date && found?.hasTime ? format(date, 'HH:mm') : undefined,
+        )
+      },
+      { title: defaultValues.title, dueDate: defaultValues.dueDate },
+    )
 
   return (
     <form
@@ -136,11 +139,14 @@ function SubtaskSlip({
     >
       <div className="relative max-h-[60vh] overflow-y-auto">
         <form.Subscribe
-          selector={(state) => state.values.dueDate}
-          children={(dueDate) => (
+          selector={(state) => ({
+            dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
+          })}
+          children={({ dueDate, dueTime }) => (
             <EntryLine
               spine={PRIORITY_SPINE[priority]}
-              mark={<EntryMark date={dueDate} />}
+              mark={<EntryMark date={dueDate} time={dueTime} />}
             >
               <form.Field
                 name="title"
@@ -197,13 +203,21 @@ function SubtaskSlip({
         />
 
         <form.Subscribe
-          selector={(state) => state.values.dueDate}
-          children={(dueDate) => (
+          selector={(state) => ({
+            dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
+          })}
+          children={({ dueDate, dueTime }) => (
             <WhenBands
               due={dueDate}
               onDueChange={(date) => {
                 markManual()
                 form.setFieldValue('dueDate', date)
+              }}
+              time={dueTime}
+              onTimeChange={(time) => {
+                markManual()
+                form.setFieldValue('dueTime', time)
               }}
               onRecurrenceChange={() => undefined}
               withRepeat={false}
@@ -212,10 +226,14 @@ function SubtaskSlip({
         />
 
         <form.Subscribe
-          selector={(state) => state.values.dueDate}
-          children={(dueDate) => (
+          selector={(state) => ({
+            dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
+          })}
+          children={({ dueDate, dueTime }) => (
             <ReminderBand
               due={dueDate}
+              time={dueTime}
               value={reminders}
               onChange={setReminders}
             />
@@ -279,15 +297,7 @@ export function CreateSubtaskForm({
 /** A stored subtask carries its date as wall-clock strings; the slip wants a Date. */
 function subtaskDueDate(subtask: SubTask) {
   if (!subtask.dueDate) return undefined
-
-  const parsed = subtask.dueTime
-    ? parse(
-        `${subtask.dueDate} ${subtask.dueTime}`,
-        'yyyy-MM-dd HH:mm',
-        new Date(),
-      )
-    : parse(subtask.dueDate, 'yyyy-MM-dd', new Date())
-
+  const parsed = parse(subtask.dueDate, 'yyyy-MM-dd', new Date())
   return isValid(parsed) ? parsed : undefined
 }
 
@@ -306,6 +316,7 @@ export function UpdateSubtaskForm({
         title: subtask.title,
         description: subtask.description,
         dueDate: subtaskDueDate(subtask),
+        dueTime: subtask.dueDate ? subtask.dueTime || undefined : undefined,
       }}
       defaultPriority={subtask.priority ?? 'none'}
       defaultReminders={reminderChoicesFor(subtask)}

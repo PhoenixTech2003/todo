@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { toast } from 'sonner'
-import { format, parse } from 'date-fns'
-import { formatInTimeZone } from 'date-fns-tz'
+import { format, parse, startOfDay } from 'date-fns'
 import {
   Band,
   EntryMark,
@@ -10,6 +9,7 @@ import {
   PriorityMargin,
   ReminderBand,
   WhenBands,
+  dueArgument,
   reminderChoicesFor,
   remindersFor,
 } from './entry-fields'
@@ -43,15 +43,12 @@ export function UpdateTodoForm({
   // A todo with no due date stays without one — the picker opens empty rather
   // than silently proposing today.
   const parsedDate = todo.dueDate
-    ? parse(
-        `${format(todo.dueDate, 'yyyy-MM-dd')} ${todo.dueTime || '00:00'}`,
-        'yyyy-MM-dd HH:mm',
-        new Date(),
-      )
+    ? parse(todo.dueDate, 'yyyy-MM-dd', new Date())
     : undefined
   const defaultValues: z.input<typeof createTodoFormSchema> = {
     title: todo.title,
     dueDate: parsedDate,
+    dueTime: todo.dueDate ? todo.dueTime || undefined : undefined,
     recurrence: todo.recurrence,
     priority: todo.priority,
   }
@@ -67,21 +64,18 @@ export function UpdateTodoForm({
     },
     onSubmit: (formData) => {
       const title = cleanTitle(formData.value.title)
-      const usersTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
       const updateTodoPromise = updateTodo({
         todoId: todo._id,
         title,
-        dueDate: formData.value.dueDate
-          ? formatInTimeZone(
-              formData.value.dueDate,
-              usersTimeZone,
-              "yyyy-MM-dd'T'HH:mm",
-            )
-          : undefined,
+        dueDate: dueArgument(formData.value.dueDate, formData.value.dueTime),
         priority: formData.value.priority,
         recurrence: formData.value.recurrence,
-        reminders: remindersFor(reminders, formData.value.dueDate),
+        reminders: remindersFor(
+          reminders,
+          formData.value.dueDate,
+          formData.value.dueTime,
+        ),
       })
       toast.promise(updateTodoPromise, {
         loading: 'Saving your changes…',
@@ -103,8 +97,12 @@ export function UpdateTodoForm({
     dismiss,
     cleanTitle,
   } = useNaturalDueDate(
-    (date) => {
-      form.setFieldValue('dueDate', date)
+    (date, found) => {
+      form.setFieldValue('dueDate', date && startOfDay(date))
+      form.setFieldValue(
+        'dueTime',
+        date && found?.hasTime ? format(date, 'HH:mm') : undefined,
+      )
       // A rule with nothing to repeat from is no rule at all.
       if (!date) form.setFieldValue('recurrence', undefined)
     },
@@ -126,11 +124,12 @@ export function UpdateTodoForm({
           selector={(state) => ({
             priority: state.values.priority,
             dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
           })}
-          children={({ priority, dueDate }) => (
+          children={({ priority, dueDate, dueTime }) => (
             <EntryLine
               spine={PRIORITY_SPINE[priority]}
-              mark={<EntryMark date={dueDate} />}
+              mark={<EntryMark date={dueDate} time={dueTime} />}
             >
               <form.Field
                 name="title"
@@ -176,14 +175,20 @@ export function UpdateTodoForm({
         <form.Subscribe
           selector={(state) => ({
             dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
             recurrence: state.values.recurrence,
           })}
-          children={({ dueDate, recurrence }) => (
+          children={({ dueDate, dueTime, recurrence }) => (
             <WhenBands
               due={dueDate}
               onDueChange={(date) => {
                 markManual()
                 form.setFieldValue('dueDate', date)
+              }}
+              time={dueTime}
+              onTimeChange={(time) => {
+                markManual()
+                form.setFieldValue('dueTime', time)
               }}
               recurrence={recurrence}
               onRecurrenceChange={(rule) =>
@@ -194,10 +199,14 @@ export function UpdateTodoForm({
         />
 
         <form.Subscribe
-          selector={(state) => state.values.dueDate}
-          children={(dueDate) => (
+          selector={(state) => ({
+            dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
+          })}
+          children={({ dueDate, dueTime }) => (
             <ReminderBand
               due={dueDate}
+              time={dueTime}
               value={reminders}
               onChange={setReminders}
             />

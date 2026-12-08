@@ -22,12 +22,12 @@ import { TodoCheckInput } from './todo-check-input'
 import { UpdateTodoForm } from './update-todo-form'
 import { PRIORITY_SPINE } from './entry-fields'
 import { EntrySlip } from './entry-slip'
+import { DueMark } from './due-mark'
 import { MoveTodoDialog, useMoveTodo } from './move-todo-dialog'
 import type { Todo, TodoLocation } from '@/types/global'
 import { useLocalMutation } from '@/state/hooks'
 import { cn, truncateText } from '@/lib/utils'
-import { GUTTER } from '@/components/app/docket'
-import { gutterInk, gutterTime } from '@/lib/todo-time'
+import { gutterTime } from '@/lib/todo-time'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useFromNotes } from '@/hooks/use-note-list-tasks'
 import {
@@ -108,8 +108,8 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
     // the create form, where you pick the stroke this row will print.
     const spineColor = PRIORITY_SPINE
 
-    // The gutter. Distance, not a date — the absolute date rides along in the
-    // row's title so nothing is actually lost.
+    // The gutter: the day it is due, or only the time when that is today. The
+    // full date rides along in the row's title so nothing is actually lost.
     const due = gutterTime(todo.dueDate, todo.dueTime, status)
     const repeats = todo.recurrence
       ? `, ${describeRecurrence(todo.recurrence).toLowerCase()}`
@@ -267,18 +267,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
 
               {/* The gutter. Same column on every row of every sheet, so a
                     stack of entries reads as one stripe of urgency. */}
-              <span
-                data-numeric
-                className={cn(
-                  'mt-0.5 font-mono text-[11px] leading-5 font-semibold',
-                  GUTTER,
-                  status === 'completed'
-                    ? 'text-muted-foreground/40'
-                    : gutterInk[due.tone],
-                )}
-              >
-                {due.short}
-              </span>
+              <DueMark due={due} muted={status === 'completed'} />
             </motion.div>
           </ContextMenuTrigger>
           <ContextMenuContent

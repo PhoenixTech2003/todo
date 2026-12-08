@@ -1,11 +1,11 @@
 import { en } from 'chrono-node'
 
-const DEFAULT_DUE_HOUR = 17
-
 export interface NaturalDateMatch {
   date: Date
   /** False for a bare time ("at 9am"), where the day is only assumed. */
   hasDay: boolean
+  /** False for a day written without a time: it is due by the end of that day. */
+  hasTime: boolean
   index: number
   text: string
 }
@@ -35,9 +35,9 @@ export function parseNaturalDate(
     tags.has('casualReference/tonight')
 
   // Chrono carries the reference time into date-only relative expressions.
-  // A day written without a time is due at 17:00 instead.
+  // A day written without a time has none: it lands on the day's start.
   if (!hasMeaningfulTime) {
-    date.setHours(DEFAULT_DUE_HOUR, 0, 0, 0)
+    date.setHours(0, 0, 0, 0)
   } else {
     date.setSeconds(0, 0)
   }
@@ -45,6 +45,7 @@ export function parseNaturalDate(
   return {
     date,
     hasDay: components.isCertain('day') || components.isCertain('weekday'),
+    hasTime: hasMeaningfulTime,
     index: result.index,
     text: result.text,
   }

@@ -3,26 +3,33 @@ import { differenceInCalendarDays, format, isValid, parse } from 'date-fns'
 /**
  * The gutter's brain.
  *
- * Every listed thing in Todo carries a right-hand column of time. It is set
- * in tabular mono at a fixed width, so a stack of entries turns urgency into a
- * vertical stripe you can read without reading a single title.
- *
- * The column holds distance, not a date: `−3d` is something you act on,
- * `12 Aug 2026` is something you have to do arithmetic on. The absolute date
- * stays available as the entry's title attribute and in the detail sheet.
+ * Every listed thing in Todo carries a right-hand column of time, read at a
+ * glance: what is due today shows only its time (or "Today" when it has
+ * none); anything else shows its day — "Tomorrow", "Fri", "12 Aug" — with
+ * its time beside it when it has one. The full date stays available as the
+ * entry's title attribute and in the detail sheet.
  */
 
 export type GutterTone = 'late' | 'now' | 'soon' | 'later' | 'none'
 
 export interface GutterTime {
-  /** Fixed-width mark for the gutter column. */
+  /** The day it is due, or its time when that day is today. */
   short: string
+  /** Its due time, when `short` names a day other than today. */
+  time?: string
   /** Full date, for tooltips and screen readers. */
   long: string
   tone: GutterTone
+  /** The mark drawn before `short`: a clock for a time, a calendar for a day. */
+  icon: 'calendar' | 'clock' | 'none'
 }
 
-const EMPTY: GutterTime = { short: '—', long: 'No due date', tone: 'none' }
+const EMPTY: GutterTime = {
+  short: '—',
+  long: 'No due date',
+  tone: 'none',
+  icon: 'none',
+}
 
 function parseDue(dueDate?: string, dueTime?: string): Date | undefined {
   if (!dueDate) return undefined
@@ -40,6 +47,16 @@ function magnitude(days: number): string {
   return `${Math.round(n / 30)}mo`
 }
 
+/** A day by name when it is close, by date when it is not. */
+function dayLabel(due: Date, days: number): string {
+  if (days === 1) return 'Tomorrow'
+  if (days === -1) return 'Yesterday'
+  if (Math.abs(days) < 7) return format(due, 'EEE')
+  return due.getFullYear() === new Date().getFullYear()
+    ? format(due, 'd MMM')
+    : format(due, 'd MMM yyyy')
+}
+
 export function gutterTime(
   dueDate?: string,
   dueTime?: string,
@@ -50,21 +67,27 @@ export function gutterTime(
   if (!due) {
     // A todo can be marked overdue by the server without carrying a date.
     return status === 'overdue'
-      ? { short: 'LATE', long: 'Overdue', tone: 'late' }
+      ? { short: 'LATE', long: 'Overdue', tone: 'late', icon: 'none' }
       : EMPTY
   }
 
   const days = differenceInCalendarDays(due, new Date())
   const long = dueTime
     ? `${format(due, 'EEEE d MMMM yyyy')} at ${dueTime}`
-    : format(due, 'EEEE d MMMM yyyy')
+    : `${format(due, 'EEEE d MMMM yyyy')}, any time`
+  // A day without a time is late only once the day is over.
+  const late = days < 0 || (days === 0 && status === 'overdue')
 
-  if (days < 0) return { short: `−${magnitude(days)}`, long, tone: 'late' }
-  if (days === 0) return { short: dueTime ?? 'TODAY', long, tone: 'now' }
+  if (days === 0)
+    return dueTime
+      ? { short: dueTime, long, tone: late ? 'late' : 'now', icon: 'clock' }
+      : { short: 'Today', long, tone: late ? 'late' : 'now', icon: 'calendar' }
   return {
-    short: `+${magnitude(days)}`,
+    short: dayLabel(due, days),
+    time: dueTime,
     long,
-    tone: days <= 3 ? 'soon' : 'later',
+    tone: late ? 'late' : days <= 3 ? 'soon' : 'later',
+    icon: 'calendar',
   }
 }
 
@@ -87,5 +110,6 @@ export function openedAgo(creationTime: number): GutterTime {
     short: days === 0 ? 'TODAY' : `${magnitude(days)} ago`,
     long: `Opened ${format(creationTime, 'd MMMM yyyy')}`,
     tone: days === 0 ? 'now' : 'later',
+    icon: 'none',
   }
 }

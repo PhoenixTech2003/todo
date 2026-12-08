@@ -96,7 +96,9 @@ export default function EditTodo() {
   // "Call mum tomorrow at 6pm": offer the date written in the title.
   const detected = parseNaturalDate(title)
   const detectedDate = detected && format(detected.date, 'yyyy-MM-dd')
-  const detectedTime = detected && format(detected.date, 'HH:mm')
+  // A day written without a time is due any time that day.
+  const detectedTime =
+    detected && (detected.hasTime ? format(detected.date, 'HH:mm') : '')
   const offerDetected =
     detected && (detectedDate !== due.date || detectedTime !== due.time)
 
@@ -190,8 +192,12 @@ export default function EditTodo() {
         >
           <CalendarCheck size={15} color={theme.primary} />
           <Text className="text-[13px] font-sans-semibold text-primary">
-            Due {format(detected.date, 'EEE d MMM, HH:mm')} — use “
-            {detected.text}”
+            Due{' '}
+            {format(
+              detected.date,
+              detected.hasTime ? 'EEE d MMM, HH:mm' : 'EEE d MMM',
+            )}{' '}
+            — use “{detected.text}”
           </Text>
         </Pressable>
       )}

@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { toast } from 'sonner'
-import { formatInTimeZone } from 'date-fns-tz'
-import { setHours, setMinutes } from 'date-fns'
+import { format, setHours, setMinutes, startOfDay } from 'date-fns'
 import {
   Band,
   EntryMark,
@@ -10,6 +9,7 @@ import {
   PriorityMargin,
   ReminderBand,
   WhenBands,
+  dueArgument,
   remindersFor,
 } from './entry-fields'
 import {
@@ -73,21 +73,17 @@ export function CreateTodoForm({
     },
     onSubmit: (formData) => {
       const title = cleanTitle(formData.value.title)
-      const usersTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-
       const addTodoPromise = addTodo({
         listId: destination,
         title,
-        dueDate: formData.value.dueDate
-          ? formatInTimeZone(
-              formData.value.dueDate,
-              usersTimeZone,
-              "yyyy-MM-dd'T'HH:mm",
-            )
-          : undefined,
+        dueDate: dueArgument(formData.value.dueDate, formData.value.dueTime),
         priority: formData.value.priority,
         recurrence: formData.value.recurrence,
-        reminders: remindersFor(reminders, formData.value.dueDate),
+        reminders: remindersFor(
+          reminders,
+          formData.value.dueDate,
+          formData.value.dueTime,
+        ),
       })
       toast.promise(addTodoPromise, {
         loading: 'Adding your todo…',
@@ -125,7 +121,11 @@ export function CreateTodoForm({
           ? setMinutes(setHours(defaultDue, date.getHours()), date.getMinutes())
           : defaultDue
         : date
-    form.setFieldValue('dueDate', due)
+    form.setFieldValue('dueDate', due && startOfDay(due))
+    form.setFieldValue(
+      'dueTime',
+      due && found?.hasTime ? format(due, 'HH:mm') : undefined,
+    )
     // A rule with nothing to repeat from is no rule at all.
     if (!due) form.setFieldValue('recurrence', undefined)
   })
@@ -149,11 +149,12 @@ export function CreateTodoForm({
           selector={(state) => ({
             priority: state.values.priority,
             dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
           })}
-          children={({ priority, dueDate }) => (
+          children={({ priority, dueDate, dueTime }) => (
             <EntryLine
               spine={PRIORITY_SPINE[priority]}
-              mark={<EntryMark date={dueDate} />}
+              mark={<EntryMark date={dueDate} time={dueTime} />}
             >
               <form.Field
                 name="title"
@@ -199,14 +200,20 @@ export function CreateTodoForm({
         <form.Subscribe
           selector={(state) => ({
             dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
             recurrence: state.values.recurrence,
           })}
-          children={({ dueDate, recurrence }) => (
+          children={({ dueDate, dueTime, recurrence }) => (
             <WhenBands
               due={dueDate}
               onDueChange={(date) => {
                 markManual()
                 form.setFieldValue('dueDate', date)
+              }}
+              time={dueTime}
+              onTimeChange={(time) => {
+                markManual()
+                form.setFieldValue('dueTime', time)
               }}
               recurrence={recurrence}
               onRecurrenceChange={(rule) =>
@@ -217,10 +224,14 @@ export function CreateTodoForm({
         />
 
         <form.Subscribe
-          selector={(state) => state.values.dueDate}
-          children={(dueDate) => (
+          selector={(state) => ({
+            dueDate: state.values.dueDate,
+            dueTime: state.values.dueTime,
+          })}
+          children={({ dueDate, dueTime }) => (
             <ReminderBand
               due={dueDate}
+              time={dueTime}
               value={reminders}
               onChange={setReminders}
             />
@@ -254,7 +265,9 @@ export function CreateTodoForm({
             hint="to add"
             onCancel={() => setCreateDialogIsOpen(false)}
             keepAdding={
-              onCreated ? undefined : { on: keepAdding, onChange: setKeepAdding }
+              onCreated
+                ? undefined
+                : { on: keepAdding, onChange: setKeepAdding }
             }
             disabled={isSubmitting && !isSubmitSuccessful}
           />
