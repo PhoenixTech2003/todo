@@ -15,7 +15,16 @@ const siteUrl = process.env.SITE_URL!
 
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
   return {
-    baseURL: siteUrl,
+    // The web app proxies /api/auth/* and forwards its own host; the mobile
+    // app calls the Convex site directly, so Google's callback returns to
+    // whichever host started the sign-in.
+    baseURL: {
+      allowedHosts: [siteUrl, process.env.CONVEX_SITE_URL]
+        .filter((url) => url !== undefined)
+        .map((url) => new URL(url).host),
+      fallback: siteUrl,
+    },
+    advanced: { trustedProxyHeaders: true },
     // The mobile app signs in through its deep-link scheme; development
     // builds served by Metro use exp://.
     trustedOrigins: ['todo://', 'exp://'],

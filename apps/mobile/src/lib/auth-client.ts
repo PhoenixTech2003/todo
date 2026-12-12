@@ -5,8 +5,9 @@ import Constants from 'expo-constants'
 import * as SecureStore from 'expo-secure-store'
 
 export const authClient = createAuthClient({
-  // Auth can go through the web app, which proxies /api/auth/* to Convex, so
-  // Google's callback lands on the same domain as in the browser.
+  // Auth goes straight to the Convex site, which the backend accepts as a
+  // second host beside the web app's, so sign-in doesn't depend on Vercel.
+  // EXPO_PUBLIC_AUTH_URL can still route it through the web app instead.
   baseURL:
     process.env.EXPO_PUBLIC_AUTH_URL ?? process.env.EXPO_PUBLIC_CONVEX_SITE_URL,
   plugins: [
