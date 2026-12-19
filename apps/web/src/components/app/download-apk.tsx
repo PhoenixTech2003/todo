@@ -31,6 +31,7 @@ export function DownloadApk({
       )}
     >
       <a
+        aria-label="Download for Android"
         href={release.url}
         download={`todo-${release.version || 'android'}.apk`}
       >

@@ -7,10 +7,6 @@ import type { ConvexQueryClient } from '@convex-dev/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { ThemeToaster } from '@/components/ui/theme-toaster'
 import { useDesktopAuth } from '~/auth'
-import { WorkspaceFrame } from '@/components/app/dashboard/workspace-frame'
-import { CharacterProvider } from '~/island/CharacterPicker'
-import { DesktopFrame } from '~/island/DesktopFrame'
-
 /** The web app's root route, signed in through the main process. */
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -35,11 +31,7 @@ function Root() {
   return (
     <ConvexProviderWithAuth client={convexQueryClient.convexClient} useAuth={useDesktopAuth}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-        <WorkspaceFrame.Provider value={DesktopFrame}>
-          <CharacterProvider>
-            <Outlet />
-          </CharacterProvider>
-        </WorkspaceFrame.Provider>
+        <Outlet />
         <ThemeToaster />
         <ReloadIfStuckAfterSleep />
       </ThemeProvider>

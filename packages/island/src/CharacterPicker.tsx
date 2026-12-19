@@ -1,25 +1,51 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import { useStoredChoice } from '@/hooks/use-stored-choice'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Root as Popover, Portal, Content, Trigger as PopoverTrigger } from '@radix-ui/react-popover'
 import { characters, type Character } from './characters'
 import './characters.css'
 
-const Choice = createContext<readonly [Character, (value: Character) => void] | null>(null)
+export type IslandSettings = { character: Character; muted: boolean }
+export type Preferences = { initial: IslandSettings; save: (settings: IslandSettings) => void }
 
-export function CharacterProvider({ children }: { children: ReactNode }) {
-  const choice = useStoredChoice('island-character', characters)
-  return <Choice.Provider value={choice}>{children}</Choice.Provider>
+const Choice = createContext<(IslandSettings & { update: (change: Partial<IslandSettings>) => void }) | null>(
+  null,
+)
+
+export function IslandProvider({
+  children,
+  preferences,
+}: {
+  children: ReactNode
+  preferences?: Preferences
+}) {
+  const [settings, setSettings] = useState<IslandSettings>(() => {
+    if (preferences) return preferences.initial
+    const saved = localStorage.getItem('island-character')
+    return {
+      character: characters.find((kind) => kind === saved) ?? 'Fox',
+      muted: localStorage.getItem('island-muted') === 'true',
+    }
+  })
+  function update(change: Partial<IslandSettings>) {
+    const next = { ...settings, ...change }
+    setSettings(next)
+    if (preferences) preferences.save(next)
+    else {
+      localStorage.setItem('island-character', next.character)
+      localStorage.setItem('island-muted', String(next.muted))
+    }
+  }
+  return <Choice.Provider value={{ ...settings, update }}>{children}</Choice.Provider>
 }
 
-export function useCharacter() {
+export function useIslandSettings() {
   const choice = useContext(Choice)
-  if (!choice) throw new Error('CharacterProvider is required')
+  if (!choice) throw new Error('IslandProvider is required')
   return choice
 }
 
 export function CharacterPicker() {
-  const [current, choose] = useCharacter()
+  const { character: current, update } = useIslandSettings()
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -33,31 +59,33 @@ export function CharacterPicker() {
           <ChevronDown aria-hidden size={14} strokeWidth={3} />
         </button>
       </PopoverTrigger>
-      <PopoverContent
-        className="character-menu"
-        aria-label="Choose your character"
-        align="start"
-        sideOffset={10}
-        collisionPadding={10}
-      >
-        <h2>Choose your character</h2>
-        <div>
-          {characters.map((kind) => (
-            <button
-              key={kind}
-              aria-pressed={current === kind}
-              onClick={() => {
-                choose(kind)
-                setOpen(false)
-              }}
-            >
-              <Portrait kind={kind} />
-              {kind}
-              {current === kind && <Check size={16} strokeWidth={3} aria-hidden />}
-            </button>
-          ))}
-        </div>
-      </PopoverContent>
+      <Portal>
+        <Content
+          className="character-menu"
+          aria-label="Choose your character"
+          align="start"
+          sideOffset={10}
+          collisionPadding={10}
+        >
+          <h2>Choose your character</h2>
+          <div>
+            {characters.map((kind) => (
+              <button
+                key={kind}
+                aria-pressed={current === kind}
+                onClick={() => {
+                  update({ character: kind })
+                  setOpen(false)
+                }}
+              >
+                <Portrait kind={kind} />
+                {kind}
+                {current === kind && <Check size={16} strokeWidth={3} aria-hidden />}
+              </button>
+            ))}
+          </div>
+        </Content>
+      </Portal>
     </Popover>
   )
 }

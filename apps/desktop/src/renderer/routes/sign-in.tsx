@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { zodValidator } from '@tanstack/zod-adapter'
-import { Preview } from '~/island/Preview'
+import { Preview } from '@todo/island'
 
 const search = z.object({ redirectUrl: z.string().optional() })
 

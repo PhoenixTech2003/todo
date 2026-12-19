@@ -1,11 +1,11 @@
 import { Texture, Raycaster, Vector3 } from 'three'
-import { makeCast, characters } from '../src/renderer/island/characters'
-import { gardenSummary, plantStage, plots, type Stage } from '../src/renderer/island/garden'
+import { makePlayer, characters } from '../src/characters'
+import { gardenSummary, plots } from '../src/garden'
 import { expect, test } from 'bun:test'
 import type { RecordData, Replica } from '@todo/backend/convex/sync/replica'
-import { countCompletedTasks, taskProgress } from '../src/renderer/island/task-progress'
-import { landmarks, nearby } from '../src/renderer/island/landmarks'
-import { walkable } from '../src/renderer/island/terrain'
+import { countCompletedTasks, taskProgress, plantStage, type Stage } from '../src/progression'
+import { landmarks, nearby } from '../src/landmarks'
+import { walkable } from '../src/terrain'
 
 test('level progress rolls over every ten completed tasks', () => {
   expect(taskProgress(0)).toEqual({ total: 0, level: 1, xp: 0 })
@@ -14,7 +14,7 @@ test('level progress rolls over every ten completed tasks', () => {
   expect(taskProgress(32)).toEqual({ total: 320, level: 4, xp: 20 })
 })
 
-test('only live completed tasks contribute to XP in either view', () => {
+test('only live completed tasks contribute to XP across platforms', () => {
   const task: RecordData = {
     id: 'one',
     kind: 'todos',
@@ -92,22 +92,20 @@ test('the garden represents mixed habits even when there are more habits than pl
   expect(gardenSummary(stages)).toBe('29 in bloom · 1 decaying')
 })
 
-test('swapping characters keeps position and facing, with the other three available at home', () => {
-  const cast = makeCast(new Texture(), 'Fox')
-  const { player, group } = cast
+test('swapping characters preserves position and facing with a single playable character', () => {
+  const avatar = makePlayer(new Texture(), 'Fox')
+  const { player } = avatar
   player.position.set(0.54, 0, 1.9)
   player.rotation.y = -0.6
   const origin = player.position.clone().add(new Vector3(0, 1, 2))
   const ray = new Raycaster(origin, new Vector3(0, 0, -1))
   for (const kind of characters) {
-    cast.select(kind)
-    cast.update(1, false, 0, 0, false)
-    group.updateMatrixWorld()
-    expect(cast.hit(ray)).toBe(kind)
+    avatar.select(kind)
+    avatar.update(1, false, 0, 0)
+    player.updateMatrixWorld()
+    expect(avatar.hit(ray)).toBe(true)
     expect(player.position.toArray()).toEqual([0.54, 0, 1.9])
     expect(player.rotation.y).toBe(-0.6)
-    expect(group.children.filter((child) => child.visible)).toHaveLength(4)
-    cast.update(2, false, 0, 0, true)
-    expect(group.children.filter((child) => child.visible)).toEqual([player])
+    expect(player.children.filter((child) => child.type === 'Group')).toHaveLength(1)
   }
 })

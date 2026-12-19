@@ -1,3 +1,5 @@
+import { useValue } from '@legendapp/state/react'
+import type { IslandSettings } from '@todo/island'
 import { observable, observe, syncState, when } from '@legendapp/state'
 import { Appearance, Platform } from 'react-native'
 import { persisted } from './storage'
@@ -9,6 +11,7 @@ export type ThemeMode = 'system' | 'light' | 'dark'
 export const preferences$ = observable(
   persisted<{
     theme: ThemeMode
+    island?: IslandSettings
     /** Create sheets stay open after adding, for writing several in a row. */
     keepAdding?: boolean
   }>({
@@ -46,4 +49,15 @@ export function startThemePreference() {
       }
     }),
   )
+}
+
+// The native DOM view has no durable browser storage. Keep these alongside theme.
+export function useIslandPreferences() {
+  const settings = useValue(preferences$.island)
+  return {
+    settings: settings ?? { character: 'Fox' as const, muted: false },
+    save: async (value: IslandSettings) => {
+      preferences$.island.set(value)
+    },
+  }
 }

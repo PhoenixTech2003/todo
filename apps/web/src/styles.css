@@ -482,3 +482,31 @@
   font-family: 'Marcellus', Georgia, serif;
   font-weight: 400;
 }
+
+@font-face {
+  font-family: Nunito;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+/* Leave the web feedback launcher its own corner on the island home. */
+body:has(.island[data-visiting='true']) #feedlab-widget-container {
+  display: none;
+}
+@media (min-width: 671px) {
+  body:has(#feedlab-widget-container) .island[data-visiting='false'] .camera-controls {
+    right: 98px;
+  }
+}
+@media (max-width: 480px) {
+  body:has(#feedlab-widget-container) .island .isle-timer {
+    left: 12px;
+    transform: none;
+  }
+}
+@media (max-width: 370px) {
+  body:has(.island) #feedlab-widget-container {
+    display: none;
+  }
+}

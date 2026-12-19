@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { Model } from './forms'
-import { floorHeight } from './terrain'
 
 export const characters = ['Fox', 'Rabbit', 'Panda', 'Black cat'] as const
 export type Character = (typeof characters)[number]
@@ -91,11 +90,13 @@ function animal(kind: Character) {
   }
 }
 
-// Swap the models between fixed spots. The player's position, facing, camera
-// and destination stay put, even when changing characters during a visit.
-export function makeCast(halo: T.Texture, initial: Character) {
-  const cast = characters.map(animal)
-  const group = new T.Group()
+// Keep only the selected animal in the world. Swapping it preserves the
+// position and facing of the player, including during a landmark visit.
+export function makePlayer(halo: T.Texture, initial: Character) {
+  let hero = animal(initial)
+  const player = new T.Group()
+  player.position.set(-0.22, 0, 2.28)
+  player.rotation.y = 0.35
   const shadow = new T.Mesh(
     new T.PlaneGeometry(1.53, 1.35),
     new T.MeshBasicMaterial({
@@ -108,62 +109,34 @@ export function makeCast(halo: T.Texture, initial: Character) {
   )
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.072
-  function spot(x: number, z: number, angle: number, size: number) {
-    const root = new T.Group()
-    root.position.set(x, floorHeight(x, z), z)
-    root.rotation.y = angle
-    root.scale.setScalar(size)
-    root.add(shadow.clone())
-    group.add(root)
-    return root
-  }
-  const player = spot(-0.22, 2.28, 0.35, 1)
-  const friends = [
-    spot(-4.16, 0.78, 0.59, 0.76),
-    spot(2.18, 0.42, -0.42, 0.76),
-    spot(3.63, -0.46, -0.36, 0.76),
-  ]
-  const restingAngles = friends.map((root) => root.rotation.y)
   const marker = new Model()
   marker.gem([0, 0, 0], [0.106, 0.2, 0.106], '#fff397')
   const diamond = marker.mesh(true)
   diamond.material.depthTest = false
   diamond.material.transparent = true
   diamond.renderOrder = 1
-  player.add(diamond)
-  function select(kind: Character) {
-    const index = cast.findIndex((a) => a.kind === kind)
-    const next = cast[index]
-    cast[index] = cast[0]
-    cast[0] = next
-    player.add(next.model)
-    friends.forEach((root, i) => root.add(cast[i + 1].model))
-  }
-  select(initial)
+  player.add(diamond, shadow, hero.model)
   return {
-    group,
     player,
-    select,
-    hit(ray: T.Raycaster) {
-      const models = cast.filter((a) => a.model.parent?.visible).map((a) => a.model)
-      const hit = ray.intersectObjects(models)[0]
-      if (!hit) return
-      return cast.find((a) => a.model === hit.object.parent)?.kind
+    select(kind: Character) {
+      player.remove(hero.model)
+      hero.model.traverse((part) => {
+        if (part instanceof T.Mesh) {
+          part.geometry.dispose()
+          part.material.dispose()
+        }
+      })
+      hero = animal(kind)
+      player.add(hero.model)
     },
-    update(time: number, moving: boolean, direction: number, jump: number, visiting: boolean) {
+    hit(ray: T.Raycaster) {
+      return ray.intersectObject(hero.model).length > 0
+    },
+    update(time: number, moving: boolean, direction: number, jump: number) {
       if (moving) player.rotation.y = direction
-      const hero = cast[0]
       diamond.position.y = (hero.kind === 'Rabbit' ? 2.32 : 2.05) + 0.071 * Math.sin(time * 3) + jump
       diamond.rotation.y = time * 2
       hero.animate(time, moving, jump)
-      friends.forEach((root, i) => {
-        const distance = root.position.distanceTo(player.position)
-        root.visible = !visiting && distance > 0.86
-        if (!root.visible) return
-        if (distance < 1.5) root.lookAt(player.position.x, root.position.y, player.position.z)
-        else root.rotation.set(0, restingAngles[i], 0)
-        cast[i + 1].animate(time + i * 1.7, false, 0)
-      })
     },
   }
 }

@@ -4,32 +4,32 @@ import { Model, glow, randomSequence } from './forms'
 import type { Point } from './forms'
 import { cabin, cabinAngle, cabinX, cabinZ } from './cabin'
 
-const radius = 6.35,
-  depth = 4.85
+export const radius = 7.25,
+  depth = 5.65
 export const river = (z: number) => 2.18 + Math.sin(z * 1.42) * 0.32
 const bank = 0.8
 const bridgeZ = 0.45
-const edge = (x: number) => depth * Math.sqrt(1 - (x / radius) ** 2)
+export const edge = (x: number) => depth * Math.sqrt(1 - (x / radius) ** 2)
 const pines = [
-  [-5.51, -1.79, 2.7],
-  [-4.57, -2.13, 4.1],
-  [-3.57, -3, 3.05],
-  [-2.4, -3.7, 3.6],
-  [-0.8, -4, 2.5],
-  [0.25, -3.75, 3.8],
-  [1.22, -3.55, 2.3],
-  [3.35, -3.11, 2.83],
-  [4.91, -1.55, 2.8],
-  [5.54, -0.62, 2.25],
-  [5.59, 1.04, 1.74],
-  [-5.67, 1.37, 1.27],
-  [-4.25, 2.46, 1.5],
-  [3.37, 3.26, 1.08],
+  [-6.34, -2.11, 2.7],
+  [-5.26, -2.51, 4.1],
+  [-4.11, -3.54, 3.05],
+  [-2.76, -4.37, 3.6],
+  [-0.92, -4.72, 2.5],
+  [0.29, -4.42, 3.8],
+  [1.4, -4.19, 2.3],
+  [3.85, -3.67, 2.83],
+  [5.65, -1.83, 2.8],
+  [6.37, -0.73, 2.25],
+  [6.43, 1.23, 1.74],
+  [-6.52, 1.62, 1.27],
+  [-4.89, 2.9, 1.5],
+  [3.88, 3.85, 1.08],
 ]
 export const { x: fireX, z: fireZ } = landmarks.find((place) => place.path === '/focus')!
 
 export function walkable(x: number, z: number) {
-  if ((x / 6.05) ** 2 + (z / 4.54) ** 2 > 1) return false
+  if ((x / (radius - 0.32)) ** 2 + (z / (depth - 0.32)) ** 2 > 1) return false
   if (Math.abs(x - river(z)) < bank + 0.13 && Math.abs(z - bridgeZ) > 0.51) return false
   const dx = x - cabinX,
     dz = z - cabinZ
@@ -103,7 +103,7 @@ function stream(m: Model, water: Model, rand: () => number) {
   // Trace each ribbon to the curved lip, then let it fall past the rock.
   const point = (i: number, step: number): Point => {
     const offset = (i / 16 - 0.5) * bank * 2
-    const x = river(4.55) + offset
+    const x = river(depth - 0.4) + offset
     const end = edge(x)
     const z = end * (Math.min(step, 40) / 20 - 1)
     return step <= 40
@@ -141,7 +141,7 @@ function stream(m: Model, water: Model, rand: () => number) {
   waterfall.material.depthWrite = false
   waterfall.material.forceSinglePass = true
   for (let i = 0; i < 60; i++) {
-    const z = rand() * 8 - 4
+    const z = (rand() * 2 - 1) * (depth - 0.95)
     water.box([river(z) + (rand() - 0.5) * 1.4, 0.05, z], [0.09 + rand() * 0.24, 0.01, 0.031], '#a0fcff')
     const x = river(z) + (i % 2 ? -1 : 1) * (bank + rand() * 0.12)
     if (Math.abs(z - bridgeZ) > 0.82) {
@@ -202,8 +202,8 @@ export function terrain(halo: T.Texture) {
     )
   // Staggered paving, patches of clover, grass tufts and wildflowers.
   for (let i = 0; i < 2400; i++) {
-    const x = rand() * 12.5 - 6.25,
-      z = rand() * 9.6 - 4.8
+    const x = (rand() * 2 - 1) * radius,
+      z = (rand() * 2 - 1) * depth
     if (Math.abs(z) > edge(x) - 0.15 || Math.abs(x - river(z)) < bank) continue
     const d = path(x, z)
     if (d < 0.54) {
@@ -260,8 +260,8 @@ export function terrain(halo: T.Texture) {
   }
   // Split rail fences and lanterns.
   for (const [x, z, angle] of [
-    [-3.82, 3.12, -0.17],
-    [3.62, -2.71, -0.44],
+    [-4.65, 3.46, -0.17],
+    [3.98, -3.18, -0.44],
   ]) {
     for (let i = 0; i < 4; i++) {
       const dx = Math.cos(angle) * 0.72,
@@ -276,7 +276,7 @@ export function terrain(halo: T.Texture) {
   for (const [x, z] of [
     [-1.55, 1],
     [1.03, -0.33],
-    [3.46, 1.17],
+    [3.62, 1.43],
   ]) {
     land.pole([x, 0.5, z], 0.063, 1, '#633535')
     land.box([x, 0.92, z], [0.31, 0.07, 0.31], '#4f3441')

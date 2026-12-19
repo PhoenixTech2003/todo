@@ -3,7 +3,7 @@ import { Modal, Pressable, View } from 'react-native'
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
-import { Button, PILL_CLEARANCE } from '@/components/ui'
+import { Button, BOTTOM_SPACING } from '@/components/ui'
 import { UpdateBanner } from '@/components/update-banner'
 import { cn } from '@/lib/cn'
 import { ui$ } from '@/state/ui'
@@ -110,7 +110,7 @@ function Toast() {
       exiting={FadeOutDown.duration(160)}
       pointerEvents="none"
       className="absolute left-0 right-0 items-center"
-      style={{ bottom: insets.bottom + PILL_CLEARANCE - 32 }}
+      style={{ bottom: insets.bottom + BOTTOM_SPACING }}
     >
       <Text
         className={cn(

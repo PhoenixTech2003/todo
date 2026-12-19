@@ -24,7 +24,7 @@ import type {
 import { useContrastSurface, useTheme } from '@/lib/theme'
 import { cn } from '@/lib/cn'
 
-export { Screen, PILL_CLEARANCE } from '@/components/screen'
+export { Screen, BOTTOM_SPACING } from '@/components/screen'
 
 /** Compact supporting text, using the same font family as the rest of the app. */
 export function Caption({ className, ...props }: TextProps) {

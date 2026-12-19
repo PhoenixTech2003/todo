@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { Model, glow, randomSequence } from './forms'
 
-export const cabinX = -1.55
-export const cabinZ = -1.65
+export const cabinX = -1.72
+export const cabinZ = -2.04
 export const cabinAngle = 0.48
 
 export function cabin(halo: T.Texture) {
@@ -31,11 +31,12 @@ export function cabin(halo: T.Texture) {
     for (let i = 0; i < 8; i++) {
       for (let j = 0; j < 9; j++) {
         const shade = ['#b43a39', '#ca3b32', '#d84a32', '#e45336'][Math.floor(random() * 4)]
-        wall.box([side * (0.22 + i * 0.234), 3.78 - i * 0.258, (j - 4) * 0.355], [0.42, 0.125, 0.351], shade, [
-          0,
-          0,
-          slope + side * 0.065,
-        ])
+        wall.box(
+          [side * (0.22 + i * 0.234), 3.78 - i * 0.258, (j - 4) * 0.355],
+          [0.42, 0.125, 0.351],
+          shade,
+          [0, 0, slope + side * 0.065],
+        )
       }
     }
     for (const z of [-1.61, 1.61]) {

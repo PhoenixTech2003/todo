@@ -4,14 +4,14 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
-import { useCallback, useContext, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useConvexAuth, useMutation } from 'convex/react'
 import { api } from '@todo/backend/convex/_generated/api'
 import { toast } from 'sonner'
 import { LoaderCircle, LogOut } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ReplicaProvider } from '@/state/provider'
-import { WorkspaceFrame } from '@/components/app/dashboard/workspace-frame'
+import { IslandWorkspace } from '@/components/app/island/IslandWorkspace'
 import { authClient } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import {
@@ -44,7 +44,6 @@ export const Route = createFileRoute('/(app)')({
 })
 
 export function DashboardLayout() {
-  const Frame = useContext(WorkspaceFrame)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { isPending, isRefetching, data } = authClient.useSession()
@@ -92,7 +91,7 @@ export function DashboardLayout() {
     <>
       <FocusBridge />
       <StartFocusProvider>
-        <Frame
+        <IslandWorkspace
           welcome={
             isPending || isRefetching ? (
               <span className="text-muted-foreground text-sm">Loading…</span>
@@ -130,7 +129,7 @@ export function DashboardLayout() {
           }
         >
           <Outlet />
-        </Frame>
+        </IslandWorkspace>
       </StartFocusProvider>
     </>
   )

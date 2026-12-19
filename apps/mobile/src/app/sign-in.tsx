@@ -27,7 +27,7 @@ export default function SignIn() {
     // in SecureStore; the root layout notices and opens the app.
     const { error } = await authClient.signIn.social({
       provider: 'google',
-      callbackURL: '/today',
+      callbackURL: '/island',
     })
     pending$.set(false)
     if (error) showToast(error.message ?? 'Sign-in failed', 'error')

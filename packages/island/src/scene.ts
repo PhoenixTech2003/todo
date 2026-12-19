@@ -1,21 +1,21 @@
 import * as T from 'three'
 import { landmarks, nearby, type Place } from './landmarks'
-import type { Stage } from './garden'
+import type { Stage } from './progression'
 import type { Sound } from './sound'
-import { makeCast, type Character } from './characters'
+import { makePlayer, type Character } from './characters'
 import { haloTexture, randomSequence } from './forms'
 import { paintSky } from './sky'
-import { fireX, fireZ, floorHeight, river, terrain, walkable } from './terrain'
+import { depth, edge, radius, fireX, fireZ, floorHeight, river, terrain, walkable } from './terrain'
 
-// Fox position and initial camera angle at each stop.
+// Character position and initial camera angle at each stop.
 const viewpoints: Record<Place['path'], [number, number, number]> = {
-  '/dashboard': [0.55, -0.12, 0.42],
-  '/today': [-0.49, 3.36, -0.13],
-  '/inbox': [-0.29, 3.19, 0.06],
-  '/habits': [3.23, 0.82, 0.26],
-  '/calendar': [3.37, 0.02, -0.26],
-  '/focus': [-1.04, 1.26, 1.03],
-  '/stoic': [-3.65, 0.16, -0.31],
+  '/dashboard': [0.38, -0.51, 0.42],
+  '/today': [-0.31, 3.95, -0.13],
+  '/inbox': [-0.18, 3.82, 0.06],
+  '/habits': [3.89, 1.14, 0.26],
+  '/calendar': [3.93, -0.43, -0.26],
+  '/focus': [-1.85, 1.42, 1.03],
+  '/stoic': [-4.4, 0.01, -0.31],
 }
 
 export function mountIsland(
@@ -25,10 +25,10 @@ export function mountIsland(
   visit: (place: Place) => void,
   play: (sound: Sound) => void,
   character: Character,
-  choose: (next: Character) => void,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
+  const touch = matchMedia('(pointer: coarse)').matches
+  renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.35 : 1.75))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   // Refresh shadows on movement and garden changes instead of every ambient frame.
@@ -37,13 +37,13 @@ export function mountIsland(
   const scene = new T.Scene()
   const halo = haloTexture()
   const { world, fire, light, progress, grow, flutter } = terrain(halo)
-  const cast = makeCast(halo, character)
-  scene.add(world, cast.group)
+  const avatar = makePlayer(halo, character)
+  scene.add(world, avatar.player)
   const sun = new T.DirectionalLight('#ffdb9b', 2.28)
   sun.position.set(6, 9, 4)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1536, 1536)
-  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 0.2, far: 28 })
+  sun.shadow.mapSize.setScalar(touch ? 768 : 1536)
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.2, far: 28 })
   sun.shadow.normalBias = 0.025
   sun.shadow.bias = -0.0003
   const rim = new T.DirectionalLight('#ff9990', 1.86)
@@ -95,7 +95,7 @@ export function mountIsland(
     scale = 1
   let dirty = true
   let paused = false
-  const saved = { position: cast.player.position.clone(), angle: 0, zoom: 1 }
+  const saved = { position: avatar.player.position.clone(), angle: 0, zoom: 1 }
   const water = new T.Plane(new T.Vector3(0, 1, 0), -0.055)
   const splash = new T.Vector3()
   const burstOrigin = new T.Vector3()
@@ -141,8 +141,7 @@ export function mountIsland(
       1 - ((event.clientY - rect.top) / rect.height) * 2,
     )
     ray.setFromCamera(pointer, camera)
-    const kind = cast.hit(ray)
-    if (kind) return { kind }
+    if (avatar.hit(ray)) return 'pet'
     let closest: Place | undefined
     let distance = Infinity
     for (const { place, bounds } of markers) {
@@ -156,7 +155,7 @@ export function mountIsland(
     if (closest) return closest
     if (
       ray.ray.intersectPlane(water, splash) &&
-      Math.abs(splash.z) < 4.45 &&
+      Math.abs(splash.z) < edge(splash.x) &&
       Math.abs(splash.x - river(splash.z)) < 0.74 &&
       Math.abs(splash.z - 0.45) > 0.5
     )
@@ -172,7 +171,7 @@ export function mountIsland(
     scale =
       (closeUp
         ? Math.min(w / (closeUp.path === '/dashboard' ? 8.2 : 5.9), height / (closeUp.height + 3.55))
-        : Math.min((width - panel) / 14.65, height / 13.95)) * zoom
+        : Math.min((width - panel) / (radius * 2 + 1.4), height / 14.75)) * zoom
     camera.left = -(width + panel) / (2 * scale)
     camera.right = (width - panel) / (2 * scale)
     camera.top = height / (2 * scale)
@@ -229,6 +228,7 @@ export function mountIsland(
     { signal },
   )
   const keys = new Set<string>()
+  let walkingTo: T.Vector3 | undefined
   let drag: { x: number; y: number; moved: boolean; angle: number } | undefined
   const controls = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
   window.addEventListener(
@@ -252,6 +252,7 @@ export function mountIsland(
         return
       }
       event.preventDefault()
+      walkingTo = undefined
       keys.add(key)
     },
     { signal },
@@ -274,10 +275,7 @@ export function mountIsland(
       if (!drag) {
         const hovered = target(event)
         canvas.style.cursor = hovered ? 'pointer' : ''
-        canvas.title =
-          hovered && typeof hovered !== 'string' && 'kind' in hovered
-            ? (hovered.kind === character ? 'Pet ' : 'Play as ') + hovered.kind
-            : ''
+        canvas.title = hovered === 'pet' ? 'Pet ' + character : ''
         for (const { pin, place } of markers) pin.toggleAttribute('data-hover', place === hovered)
         return
       }
@@ -301,12 +299,16 @@ export function mountIsland(
     (event) => {
       if (!drag || drag.moved) return
       const place = target(event)
-      if (!place) return
+      walkingTo = undefined
+      if (!place) {
+        // Follow a tap on open ground until reaching the point or an obstacle.
+        if (!destination && ray.ray.intersectPlane(water, hit) && walkable(hit.x, hit.z))
+          walkingTo = hit.clone()
+        return
+      }
       if (place === 'water') react('water', splash.x, splash.y, splash.z)
-      else if ('kind' in place) {
-        if (place.kind === character) react('pet', pos.x, pos.y + 1.45, pos.z)
-        else choose(place.kind)
-      } else if (place === destination) interact()
+      else if (place === 'pet') react('pet', pos.x, pos.y + 1.45, pos.z)
+      else if (place === destination) interact()
       else visit(place)
     },
     { signal },
@@ -331,24 +333,30 @@ export function mountIsland(
   let last = 0,
     elapsed = 0,
     reward = 9
-  const pos = cast.player.position
+  const pos = avatar.player.position
   function animate(now: number) {
     if (paused || document.hidden || (now - last < (keys.size || drag ? 13 : 32) && !dirty)) return
-    if (reduced.matches && !dirty && !keys.size) return
+    if (reduced.matches && !dirty && !keys.size && !walkingTo) return
     const dt = Math.min((now - last) / 1000, 0.066)
     last = now
     const pressed = (key: string, arrow: string) => Number(keys.has(key) || keys.has(arrow))
     const x = pressed('d', 'arrowright') - pressed('a', 'arrowleft')
     const z = pressed('s', 'arrowdown') - pressed('w', 'arrowup')
-    const moving = !!(x || z)
-    const heading = angle + Math.atan2(x, z)
+    const dx = walkingTo ? walkingTo.x - pos.x : 0
+    const dz = walkingTo ? walkingTo.z - pos.z : 0
+    const distance = Math.hypot(dx, dz)
+    if (distance < 0.03) walkingTo = undefined
+    const moving = !!(x || z || walkingTo)
+    const heading = walkingTo ? Math.atan2(dx, dz) : angle + Math.atan2(x, z)
     if (moving) {
       if (now >= nextStep) {
         nextStep = now + 260
         play('step')
       }
-      const nextX = pos.x + Math.sin(heading) * dt * 3.2
-      const nextZ = pos.z + Math.cos(heading) * dt * 3.2
+      const step = Math.min(dt * 3.2, walkingTo ? distance : Infinity)
+      const nextX = pos.x + Math.sin(heading) * step
+      const nextZ = pos.z + Math.cos(heading) * step
+      if (walkingTo && !walkable(nextX, nextZ)) walkingTo = undefined
       if (walkable(nextX, pos.z)) pos.x = nextX
       if (walkable(pos.x, nextZ)) pos.z = nextZ
       pos.y = floorHeight(pos.x, pos.z)
@@ -359,13 +367,7 @@ export function mountIsland(
     const t = elapsed
     reward += dt
     const bounce = Math.max(0, 1 - ((reward - 0.28) / 0.28) ** 2)
-    cast.update(
-      t,
-      moving,
-      heading,
-      effect === 'pet' || effect === 'reward' ? bounce * 0.62 : 0,
-      !!destination,
-    )
+    avatar.update(t, moving, heading, effect === 'pet' || effect === 'reward' ? bounce * 0.62 : 0)
     ripple.visible = effect === 'water' && reward < 1
     if (ripple.visible) {
       ripple.scale.setScalar(0.06 + reward * 0.63)
@@ -385,20 +387,15 @@ export function mountIsland(
       const age = (i / smoke.positions.count + t * 0.284) % 1
       smoke.positions.setXYZ(
         i,
-        -2.66 - age * age * 1.2 + 0.1 * Math.sin(8 * age + t),
+        -2.83 - age * age * 1.2 + 0.1 * Math.sin(8 * age + t),
         4.14 + age * 1.35,
-        -1.73,
+        -2.12,
       )
     }
     for (let i = 0; i < foam.positions.count; i++) {
       const f = (i * 0.618 + t * 0.55) % 1
-      const fx = 2.24 + dust[i][0] * 0.122
-      foam.positions.setXYZ(
-        i,
-        fx,
-        0.09 - 5.33 * f ** 2,
-        4.85 * Math.sqrt(1 - (fx / 6.35) ** 2) + 0.12 + f * 0.56,
-      )
+      const fx = river(depth - 0.4) + dust[i][0] * 0.122
+      foam.positions.setXYZ(i, fx, 0.09 - 5.33 * f ** 2, edge(fx) + 0.12 + f * 0.56)
     }
     burst.material.visible = reward < 1
     if (reward < 1) {
@@ -440,7 +437,7 @@ export function mountIsland(
       if (character === next) return
       character = next
       canvas.title = ''
-      cast.select(next)
+      avatar.select(next)
       react('pet', pos.x, pos.y + 1.45, pos.z)
       renderer.shadowMap.needsUpdate = true
       dirty = true
@@ -453,6 +450,7 @@ export function mountIsland(
     },
     setDestination(place?: Place) {
       keys.clear()
+      walkingTo = undefined
       drag = undefined
       reward = 9
       if (place) {
@@ -465,13 +463,13 @@ export function mountIsland(
         // The player stands beside the model for scale and returns to its trail on exit.
         const [x, z] = viewpoints[place.path]
         pos.set(x, floorHeight(x, z), z)
-        cast.player.rotation.y = angle + (x < place.x ? 0.54 : -0.54)
+        avatar.player.rotation.y = angle + (x < place.x ? 0.54 : -0.54)
         for (const { pin } of markers) pin.removeAttribute('data-hover')
       } else if (destination) {
         pos.copy(saved.position)
         angle = saved.angle
         zoom = saved.zoom
-        cast.player.rotation.y = angle + 0.35
+        avatar.player.rotation.y = angle + 0.35
       }
       destination = place
       renderer.shadowMap.needsUpdate = true

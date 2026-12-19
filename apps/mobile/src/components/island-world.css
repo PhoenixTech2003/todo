@@ -1,0 +1,94 @@
+:root {
+  --scene-width: 100%;
+  --scene-height: 100dvh;
+  --edge: 12px;
+  background: #292555;
+  overflow: hidden;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+body,
+h1,
+h2,
+p,
+button,
+input {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+}
+svg {
+  display: block;
+}
+.island .isle-actions .round {
+  display: flex;
+}
+.island .isle-actions {
+  gap: 6px;
+}
+.island .isle-profile span {
+  display: block;
+  font-size: 10px;
+}
+.island .isle-profile .level {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  width: 83px;
+}
+.island .isle-demo {
+  display: none;
+}
+.island .isle-timer:has(:only-child) {
+  padding: 6px;
+}
+.mobile-places {
+  width: min(330px, 94vw);
+  padding: 10px 18px;
+  border: 1px solid #645888;
+  color: #fff8e9;
+  border-radius: 24px;
+  background: #292446;
+  box-shadow: 0 12px 42px #140d36a6;
+}
+.mobile-places::backdrop {
+  background: #100a2d99;
+}
+.mobile-places header,
+.mobile-places footer,
+.mobile-places button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  justify-content: space-between;
+}
+.mobile-places header {
+  font-size: 20px;
+}
+.mobile-places header button {
+  font-size: 26px;
+  justify-content: center;
+  width: 44px;
+}
+.mobile-places > button {
+  width: 100%;
+  border-top: 1px solid #ffffff18;
+}
+.mobile-places span {
+  margin-left: auto;
+  font-size: 13px;
+  color: #cec2e8;
+}
+.mobile-places footer {
+  border-top: 1px solid #ffffff18;
+}
+.mobile-places footer,
+.mobile-places svg {
+  color: #ffda82;
+}

@@ -15,7 +15,7 @@ const signUpPageSearchParams = z.object({
 })
 
 function getSafeCallbackUrl(redirectUrl: string | undefined): string {
-  const defaultUrl = '/dashboard'
+  const defaultUrl = '/today#island'
   if (!redirectUrl || redirectUrl.trim() === '') {
     return defaultUrl
   }

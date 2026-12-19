@@ -41,8 +41,6 @@ import { showToast } from '@/state/ui'
 
 /** How far ahead of the chosen day the timeline reaches. */
 const HORIZON_DAYS = 365
-/** The floating tab bar: its tabs, padding and outline, above the safe area. */
-const DOCK_HEIGHT = 82
 
 /** A task waiting for its new day, picked in the calendar dialog. */
 type Moving = { title: string; move: (dueDate: string) => Promise<unknown> }
@@ -205,8 +203,7 @@ export default function Calendar() {
     title: task.title,
     move: (dueDate) => notes.moveToDate(task, dueDate),
   })
-  // Above the floating tab bar, with a little air between them.
-  const floating = Math.max(insets.bottom, 12) + DOCK_HEIGHT + 16
+  const floating = Math.max(insets.bottom, 12)
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>

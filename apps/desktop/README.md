@@ -16,13 +16,13 @@ Production serves the renderer from `app://todo`, so real paths work.
 
 ## Ember Isle
 
-The desktop home is a Three.js island. Move your character with WASD or the arrow
+Desktop, web and mobile share the Three.js island in `packages/island`. Move your character with WASD or the arrow
 keys, drag to orbit, and scroll to zoom. The sign-in screen lets you try it
 with temporary sample quests and a local timer.
 
 After signing in, select a landmark or walk up and press **E**. The Places
-menu also opens every page from the traditional sidebar, including Wrapped
-and AI agents, and has the sync, theme and sign-out controls.
+menu also opens Plan, Wrapped and AI agents and has the sync, theme and
+sign-out controls.
 
 | Landmark | What you can do |
 | --- | --- |
@@ -53,13 +53,9 @@ The daily quest list shows tasks due today. Quick add files a task in the
 Inbox. Click its title for full details, including subtasks and reminders.
 Close the panel or press Escape to return to the same spot on the island.
 
-**List view** and **3D view** in the header switch layouts on the current
-page. **Ember Isle** in the sidebar goes straight to the island home.
-
 Choose a fox, rabbit, panda or black cat from the portrait beside your XP
-bar in either view, or click a different animal on the island to play as it.
-Desktop remembers the character and view. Both use the same task
-records and Pomodoro timer. Each completed task contributes 10 XP and every
+bar. Only your selected character appears on the island. Your device remembers
+your selection and sound setting. Each completed task contributes 10 XP and every
 100 XP adds a level. Reopening or deleting a task removes its XP. Habit XP
 and its existing decay rules remain separate.
 

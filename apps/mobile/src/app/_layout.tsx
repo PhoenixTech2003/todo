@@ -133,7 +133,7 @@ function RootStack() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(island)" />
         <Stack.Screen
           name="todo/[id]"
           options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
@@ -182,9 +182,6 @@ function RootStack() {
           name="account"
           options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }}
         />
-        <Stack.Screen name="plan" />
-        <Stack.Screen name="stoic" />
-        <Stack.Screen name="focus" />
         <Stack.Screen name="focus-stats" />
         <Stack.Screen
           name="focus-settings"
@@ -203,7 +200,6 @@ function RootStack() {
           name="focus-quote"
           options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }}
         />
-        <Stack.Screen name="wrapped/index" />
         <Stack.Screen
           name="wrapped/[id]"
           options={{ presentation: 'fullScreenModal', animation: 'fade' }}

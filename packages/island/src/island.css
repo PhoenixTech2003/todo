@@ -1,10 +1,3 @@
-@font-face {
-  font-family: Nunito;
-  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2');
-  font-weight: 200 1000;
-  font-display: swap;
-}
-
 .island {
   --gap: clamp(18px, 2.4vw, 44px);
   --gold: #ffda82;
@@ -598,5 +591,106 @@
   }
   .isle-markers svg {
     width: 14px;
+  }
+}
+
+/* The marker layer also measures the unobstructed part of the world for Three.js. */
+.island[data-visiting='true'] {
+  & .isle-markers,
+  & .visit-controls {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: var(--scene-width);
+    height: var(--scene-height);
+    pointer-events: none;
+  }
+  & canvas[tabindex] {
+    height: var(--scene-height);
+  }
+  & .isle-markers button,
+  & .isle-title,
+  & .isle-hints {
+    display: none;
+  }
+  & .visit-controls > .switch-view {
+    pointer-events: auto;
+    position: absolute;
+    top: var(--edge);
+    left: var(--edge);
+  }
+  & .visit-caption {
+    text-align: left;
+    pointer-events: auto;
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    bottom: var(--edge);
+    left: var(--edge);
+    border-radius: 18px;
+    padding: 11px 18px;
+    line-height: 1.3;
+  }
+  & .visit-caption strong {
+    font-size: 20px;
+    font-weight: 900;
+  }
+  & .visit-caption:hover {
+    background: #443562;
+  }
+  & .visit-caption span span {
+    display: block;
+    color: #f6e8cf;
+    font-size: 14px;
+  }
+  & .isle-actions,
+  & .camera-controls {
+    right: calc(100% - var(--scene-width) + var(--edge));
+  }
+  & .isle-actions {
+    top: var(--edge);
+  }
+  & .camera-controls {
+    bottom: var(--edge);
+  }
+}
+
+@media (max-width: 1040px) {
+  .island .island-download {
+    width: 40px;
+    height: 40px;
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .island .island-download span {
+    display: none;
+  }
+  .isle-demo {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .island .isle-hints {
+    display: none;
+  }
+  .isle-markers button::after {
+    position: absolute;
+    content: '';
+    inset: -7px;
+    border-radius: 50%;
+  }
+}
+@media (pointer: coarse) and (max-width: 670px) and (min-height: 590px) {
+  .island[data-visiting='false'] .camera-controls {
+    display: flex;
+    bottom: 104px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+  .island .journal {
+    max-height: calc(100% - 254px);
   }
 }

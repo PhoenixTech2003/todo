@@ -1,5 +1,5 @@
 import { CharacterPicker } from './CharacterPicker'
-import { perLevel, taskProgress, taskXP } from './task-progress'
+import { perLevel, taskProgress, taskXP } from './progression'
 
 export function Progress({ completed, compact = false }: { completed: number; compact?: boolean }) {
   const { level, xp, total } = taskProgress(completed)

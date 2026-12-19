@@ -42,7 +42,7 @@ import { showToast } from '@/state/ui'
 const GAP = 24
 const SIDEBAR_WIDTH = 300
 const SIDEBAR_FROM = 840
-/** Small windows scroll nothing, but the clock stays readable. */
+/** Preserve a readable dial even in the half-height journal. */
 const MIN_DIAL = 140
 /** The room under the dial for the buttons and task, without and with tomatoes. */
 const BELOW = 170
@@ -176,9 +176,15 @@ export default function Focus() {
         }
       >
         {timer && settings && body.height > 0 ? (
-          <View
-            className="flex-1 items-center justify-center"
-            style={{ flexDirection: wide ? 'row' : 'column', gap: GAP }}
+          <ScrollView
+            className="flex-1"
+            contentContainerStyle={{
+              flexGrow: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexDirection: wide ? 'row' : 'column',
+              gap: GAP,
+            }}
           >
             <FocusDial
               phase={timer.phase}
@@ -378,7 +384,7 @@ export default function Focus() {
                 )}
               </View>
             </View>
-          </View>
+          </ScrollView>
         ) : null}
         {sidebar && (
           <View

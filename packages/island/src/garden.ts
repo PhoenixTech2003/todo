@@ -1,31 +1,6 @@
-import { isDecaying } from '@todo/backend/convex/habits/xp'
+import type { Stage } from './progression'
 import * as T from 'three'
 import { Model } from './forms'
-
-type Habit = {
-  goal?: 'build' | 'break'
-  frequency: string
-  completedToday: boolean
-  checkedInThisWeek: boolean
-  missedStreak: number
-  currentStreak: number
-  totalCompletions: number
-}
-
-export type Stage = 'bloom' | 'green' | 'sprout' | 'wilt' | 'rot'
-
-export function plantStage(habit: Habit): Stage {
-  const { completedToday, missedStreak, currentStreak } = habit
-  if (habit.goal === 'break') {
-    if (completedToday) return isDecaying({ missedStreak: missedStreak + 1 }) ? 'rot' : 'wilt'
-    if (currentStreak > 0) return currentStreak >= 3 ? 'bloom' : 'green'
-  } else if (habit.frequency === 'weekly' ? habit.checkedInThisWeek : completedToday) {
-    return 'bloom'
-  }
-  if (isDecaying(habit)) return 'rot'
-  if (missedStreak) return 'wilt'
-  return habit.totalCompletions ? 'green' : 'sprout'
-}
 
 export function gardenSummary(stages: Stage[]) {
   if (!stages.length) return 'Start a habit to grow your garden'

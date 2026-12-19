@@ -17,12 +17,12 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import { useCharacter } from './CharacterPicker'
+import { useIslandSettings } from './CharacterPicker'
 import { Progress } from './Progress'
-import { taskProgress, taskXP } from './task-progress'
+import { taskProgress, taskXP, type Stage } from './progression'
 import { landmarks, type Place } from './landmarks'
 import { islandSound } from './sound'
-import { gardenSummary, type Stage } from './garden'
+import { gardenSummary } from './garden'
 import { mountIsland } from './scene'
 import './island.css'
 
@@ -74,7 +74,7 @@ export function Island({
   destination,
   visit,
 }: IslandProps) {
-  const [character, choose] = useCharacter()
+  const { character, muted, update } = useIslandSettings()
   const active = !destination
   const canvas = useRef<HTMLCanvasElement>(null)
   const sky = useRef<HTMLCanvasElement>(null)
@@ -91,7 +91,7 @@ export function Island({
   const [collapsed, setCollapsed] = useState(() => innerWidth <= 840)
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
-  const [sound, setSound] = useState(() => localStorage.getItem('island-muted') !== 'true')
+  const sound = !muted
   const [reward, setReward] = useState(0)
   const audio = useRef<ReturnType<typeof islandSound> | null>(null)
   const previous = useRef(completed)
@@ -113,7 +113,6 @@ export function Island({
       enter,
       (sound) => audio.current?.play(sound),
       character,
-      choose,
     )
     return () => {
       scene.current?.dispose()
@@ -221,8 +220,7 @@ export function Island({
           aria-label={sound ? 'Mute island sounds' : 'Enable island sounds'}
           title={sound ? 'Mute island sounds' : 'Enable island sounds'}
           onClick={() => {
-            localStorage.setItem('island-muted', String(sound))
-            setSound(!sound)
+            update({ muted: sound })
             audio.current?.enable(!sound)
           }}
         >
@@ -239,7 +237,7 @@ export function Island({
             onClick={() => setCollapsed(!collapsed)}
           >
             <ScrollText className="gold" size={24} />
-            <strong>Daily quests</strong>
+            <strong>{visit ? 'Daily quests' : 'Sample quests'}</strong>
             <span title="Complete quests to light the cabin">
               {done} / {quests.length}
             </span>
