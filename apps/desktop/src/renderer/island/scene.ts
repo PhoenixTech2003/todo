@@ -2,7 +2,7 @@ import * as T from 'three'
 import { landmarks, nearby, type Place } from './landmarks'
 import type { Stage } from './garden'
 import type { Sound } from './sound'
-import { makeFox } from './fox'
+import { makeCast, type Character } from './characters'
 import { haloTexture, randomSequence } from './forms'
 import { paintSky } from './sky'
 import { fireX, fireZ, floorHeight, river, terrain, walkable } from './terrain'
@@ -24,6 +24,8 @@ export function mountIsland(
   pins: HTMLElement,
   visit: (place: Place) => void,
   play: (sound: Sound) => void,
+  character: Character,
+  choose: (next: Character) => void,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
@@ -35,8 +37,8 @@ export function mountIsland(
   const scene = new T.Scene()
   const halo = haloTexture()
   const { world, fire, light, progress, grow, flutter } = terrain(halo)
-  const fox = makeFox(halo)
-  scene.add(world, fox.player)
+  const cast = makeCast(halo, character)
+  scene.add(world, cast.group)
   const sun = new T.DirectionalLight('#ffdb9b', 2.28)
   sun.position.set(6, 9, 4)
   sun.castShadow = true
@@ -93,9 +95,8 @@ export function mountIsland(
     scale = 1
   let dirty = true
   let paused = false
-  const saved = { position: fox.player.position.clone(), angle: 0, zoom: 1 }
+  const saved = { position: cast.player.position.clone(), angle: 0, zoom: 1 }
   const water = new T.Plane(new T.Vector3(0, 1, 0), -0.055)
-  const foxBounds = new T.Box3()
   const splash = new T.Vector3()
   const burstOrigin = new T.Vector3()
   let effect: Sound = 'reward'
@@ -140,9 +141,8 @@ export function mountIsland(
       1 - ((event.clientY - rect.top) / rect.height) * 2,
     )
     ray.setFromCamera(pointer, camera)
-    foxBounds.min.set(pos.x - 0.46, pos.y, pos.z - 0.46)
-    foxBounds.max.set(pos.x + 0.46, pos.y + 1.65, pos.z + 0.54)
-    if (ray.ray.intersectsBox(foxBounds)) return 'pet'
+    const kind = cast.hit(ray)
+    if (kind) return { kind }
     let closest: Place | undefined
     let distance = Infinity
     for (const { place, bounds } of markers) {
@@ -240,6 +240,7 @@ export function mountIsland(
         event.ctrlKey ||
         event.altKey ||
         !!destination ||
+        !!document.querySelector('[role=dialog]') ||
         (!controls.includes(key) && key !== 'e') ||
         (event.target instanceof HTMLElement &&
           event.target.closest('input, textarea, [contenteditable], [role=dialog]'))
@@ -273,6 +274,10 @@ export function mountIsland(
       if (!drag) {
         const hovered = target(event)
         canvas.style.cursor = hovered ? 'pointer' : ''
+        canvas.title =
+          hovered && typeof hovered !== 'string' && 'kind' in hovered
+            ? (hovered.kind === character ? 'Pet ' : 'Play as ') + hovered.kind
+            : ''
         for (const { pin, place } of markers) pin.toggleAttribute('data-hover', place === hovered)
         return
       }
@@ -296,10 +301,13 @@ export function mountIsland(
     (event) => {
       if (!drag || drag.moved) return
       const place = target(event)
-      if (place === 'pet') react('pet', pos.x, pos.y + 1.45, pos.z)
-      else if (place === 'water') react('water', splash.x, splash.y, splash.z)
-      else if (place && place === destination) interact()
-      else if (place) visit(place)
+      if (!place) return
+      if (place === 'water') react('water', splash.x, splash.y, splash.z)
+      else if ('kind' in place) {
+        if (place.kind === character) react('pet', pos.x, pos.y + 1.45, pos.z)
+        else choose(place.kind)
+      } else if (place === destination) interact()
+      else visit(place)
     },
     { signal },
   )
@@ -323,7 +331,7 @@ export function mountIsland(
   let last = 0,
     elapsed = 0,
     reward = 9
-  const pos = fox.player.position
+  const pos = cast.player.position
   function animate(now: number) {
     if (paused || document.hidden || (now - last < (keys.size || drag ? 13 : 32) && !dirty)) return
     if (reduced.matches && !dirty && !keys.size) return
@@ -351,7 +359,13 @@ export function mountIsland(
     const t = elapsed
     reward += dt
     const bounce = Math.max(0, 1 - ((reward - 0.28) / 0.28) ** 2)
-    fox.update(t, moving, heading, effect === 'pet' || effect === 'reward' ? bounce * 0.62 : 0)
+    cast.update(
+      t,
+      moving,
+      heading,
+      effect === 'pet' || effect === 'reward' ? bounce * 0.62 : 0,
+      !!destination,
+    )
     ripple.visible = effect === 'water' && reward < 1
     if (ripple.visible) {
       ripple.scale.setScalar(0.06 + reward * 0.63)
@@ -422,6 +436,15 @@ export function mountIsland(
     zoom = 1
   }
   return {
+    select(next: Character) {
+      if (character === next) return
+      character = next
+      canvas.title = ''
+      cast.select(next)
+      react('pet', pos.x, pos.y + 1.45, pos.z)
+      renderer.shadowMap.needsUpdate = true
+      dirty = true
+    },
     zoom: changeZoom,
     interact,
     pause(value: boolean) {
@@ -439,16 +462,16 @@ export function mountIsland(
           saved.zoom = zoom
         }
         resetVisit(place)
-        // The fox stands beside the model for scale and returns to its trail on exit.
+        // The player stands beside the model for scale and returns to its trail on exit.
         const [x, z] = viewpoints[place.path]
         pos.set(x, floorHeight(x, z), z)
-        fox.face(angle + (x < place.x ? 0.54 : -0.54))
+        cast.player.rotation.y = angle + (x < place.x ? 0.54 : -0.54)
         for (const { pin } of markers) pin.removeAttribute('data-hover')
       } else if (destination) {
         pos.copy(saved.position)
         angle = saved.angle
         zoom = saved.zoom
-        fox.face(angle + 0.35)
+        cast.player.rotation.y = angle + 0.35
       }
       destination = place
       renderer.shadowMap.needsUpdate = true

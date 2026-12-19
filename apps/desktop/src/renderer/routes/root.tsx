@@ -8,6 +8,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { ThemeToaster } from '@/components/ui/theme-toaster'
 import { useDesktopAuth } from '~/auth'
 import { WorkspaceFrame } from '@/components/app/dashboard/workspace-frame'
+import { CharacterProvider } from '~/island/CharacterPicker'
 import { DesktopFrame } from '~/island/DesktopFrame'
 
 /** The web app's root route, signed in through the main process. */
@@ -35,7 +36,9 @@ function Root() {
     <ConvexProviderWithAuth client={convexQueryClient.convexClient} useAuth={useDesktopAuth}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
         <WorkspaceFrame.Provider value={DesktopFrame}>
-          <Outlet />
+          <CharacterProvider>
+            <Outlet />
+          </CharacterProvider>
         </WorkspaceFrame.Provider>
         <ThemeToaster />
         <ReloadIfStuckAfterSleep />

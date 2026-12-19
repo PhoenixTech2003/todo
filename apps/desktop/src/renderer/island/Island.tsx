@@ -17,6 +17,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
+import { useCharacter } from './CharacterPicker'
 import { Progress } from './Progress'
 import { taskProgress, taskXP } from './task-progress'
 import { landmarks, type Place } from './landmarks'
@@ -73,6 +74,7 @@ export function Island({
   destination,
   visit,
 }: IslandProps) {
+  const [character, choose] = useCharacter()
   const active = !destination
   const canvas = useRef<HTMLCanvasElement>(null)
   const sky = useRef<HTMLCanvasElement>(null)
@@ -104,14 +106,23 @@ export function Island({
       setSupported(false)
       return
     }
-    scene.current = mountIsland(canvas.current!, sky.current!, pins.current!, enter, (sound) =>
-      audio.current?.play(sound),
+    scene.current = mountIsland(
+      canvas.current!,
+      sky.current!,
+      pins.current!,
+      enter,
+      (sound) => audio.current?.play(sound),
+      character,
+      choose,
     )
     return () => {
       scene.current?.dispose()
       scene.current = null
     }
   }, [])
+  useEffect(() => {
+    scene.current?.select(character)
+  }, [character])
   useEffect(() => {
     scene.current?.setProgress(quests.length ? done / quests.length : 0, stages)
   }, [done, quests.length, stages])
@@ -157,7 +168,7 @@ export function Island({
         aria-label={
           destination
             ? destination.name + '. Press Enter to interact. Drag to rotate and scroll to zoom.'
-            : 'Ember Isle. Move with WASD or the arrow keys. Press E near a landmark to visit. Press Enter to pet the fox. Drag to rotate and scroll to zoom.'
+            : 'Ember Isle. Move with WASD or the arrow keys. Press E near a landmark to visit. Press Enter to pet your character. Drag to rotate and scroll to zoom.'
         }
       />
       <div className="isle-markers" ref={pins} hidden={!supported} inert={!active}>

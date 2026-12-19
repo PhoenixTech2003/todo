@@ -16,7 +16,7 @@ Production serves the renderer from `app://todo`, so real paths work.
 
 ## Ember Isle
 
-The desktop home is a Three.js island. Move the fox with WASD or the arrow
+The desktop home is a Three.js island. Move your character with WASD or the arrow
 keys, drag to orbit, and scroll to zoom. The sign-in screen lets you try it
 with temporary sample quests and a local timer.
 
@@ -35,9 +35,9 @@ and AI agents, and has the sync, theme and sign-out controls.
 | Temple | Open the Stoic challenge and evening review |
 
 A visit keeps the scene interactive beside a scrollable journal. Use the
-expand button for the full page. Click the fox to make it jump, tap the
+expand button for the full page. Click your character to make it jump, tap the
 stream for ripples, or tap the current landmark or its caption. With the
-canvas focused, Enter pets the fox at home and activates a landmark on a visit.
+canvas focused, Enter pets your character at home and activates a landmark on a visit.
 The speaker toggles island sounds independently of timer and reminder alerts.
 Sound starts on interaction and pauses when the window loses focus or the
 journal is expanded.
@@ -53,8 +53,12 @@ The daily quest list shows tasks due today. Quick add files a task in the
 Inbox. Click its title for full details, including subtasks and reminders.
 Close the panel or press Escape to return to the same spot on the island.
 
-**List view** switches to the traditional layout. Choose **Ember Isle** in
-its sidebar to return. Desktop remembers the view. Both use the same task
+**List view** and **3D view** in the header switch layouts on the current
+page. **Ember Isle** in the sidebar goes straight to the island home.
+
+Choose a fox, rabbit, panda or black cat from the portrait beside your XP
+bar in either view, or click a different animal on the island to play as it.
+Desktop remembers the character and view. Both use the same task
 records and Pomodoro timer. Each completed task contributes 10 XP and every
 100 XP adds a level. Reopening or deleting a task removes its XP. Habit XP
 and its existing decay rules remain separate.

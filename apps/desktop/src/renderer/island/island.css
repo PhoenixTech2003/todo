@@ -138,7 +138,7 @@
   left: var(--gap);
   top: 23px;
   gap: 13px;
-  & .fox-portrait {
+  & .character-portrait {
     width: 70px;
     filter: drop-shadow(0 4px 6px #160d36aa);
   }
@@ -470,7 +470,7 @@
     font-size: 16px;
     background: #271d47;
   }
-  .isle-profile .fox-portrait {
+  .isle-profile .character-portrait {
     width: 48px;
   }
   .isle-actions [data-slot='tooltip-trigger'] {

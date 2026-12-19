@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useValue } from '@legendapp/state/react'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { Compass, ListChecks, Maximize2, Minimize2, Trees, X } from 'lucide-react'
+import { Box, Compass, ListChecks, Maximize2, Minimize2, Trees, X } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { useFocus } from '@/components/app/focus/use-focus'
@@ -43,7 +43,19 @@ export function DesktopFrame(props: FrameProps) {
     return (
       <ListFrame
         {...props}
-        profile={<Progress completed={completed} compact />}
+        profile={
+          <>
+            <button
+              className="enter-island"
+              aria-label="3D view"
+              onClick={() => choose('island')}
+              title="Switch to 3D view"
+            >
+              <Box size={17} /> 3D<span> view</span>
+            </button>
+            <Progress completed={completed} compact />
+          </>
+        }
         modeLink={
           <SidebarMenuItem>
             <SidebarMenuButton asChild tooltip="Ember Isle">
@@ -116,7 +128,12 @@ function IslandWorkspace({ atHome, completed, showList, children, tools, welcome
   const fallback = path === '/plan' ? '/calendar' : path.startsWith('/connect') ? '/dashboard' : '/today'
   const destination = place ?? landmarks.find((item) => item.path === fallback)
   const listButton = (
-    <button className="glass switch-view" onClick={showList} aria-label="List view">
+    <button
+      className="glass switch-view"
+      title="Switch to List view"
+      onClick={showList}
+      aria-label="List view"
+    >
       <ListChecks />
       <span>List view</span>
     </button>

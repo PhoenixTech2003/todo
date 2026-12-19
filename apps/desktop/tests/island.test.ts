@@ -1,3 +1,5 @@
+import { Texture, Raycaster, Vector3 } from 'three'
+import { makeCast, characters } from '../src/renderer/island/characters'
 import { gardenSummary, plantStage, plots, type Stage } from '../src/renderer/island/garden'
 import { expect, test } from 'bun:test'
 import type { RecordData, Replica } from '@todo/backend/convex/sync/replica'
@@ -41,7 +43,7 @@ test('only live completed tasks contribute to XP in either view', () => {
   expect(countCompletedTasks(records)).toBe(1)
 })
 
-test('the fox can reach the interaction range of every landmark from spawn', () => {
+test('the player can reach the interaction range of every landmark from spawn', () => {
   const queue = [[-0.22, 2.28]]
   const visited = new Set<string>()
   const places = new Set<string>()
@@ -88,4 +90,24 @@ test('the garden represents mixed habits even when there are more habits than pl
   const stages: Stage[] = [...Array(29).fill('bloom'), 'rot']
   expect(plots(stages)).toContain('rot')
   expect(gardenSummary(stages)).toBe('29 in bloom · 1 decaying')
+})
+
+test('swapping characters keeps position and facing, with the other three available at home', () => {
+  const cast = makeCast(new Texture(), 'Fox')
+  const { player, group } = cast
+  player.position.set(0.54, 0, 1.9)
+  player.rotation.y = -0.6
+  const origin = player.position.clone().add(new Vector3(0, 1, 2))
+  const ray = new Raycaster(origin, new Vector3(0, 0, -1))
+  for (const kind of characters) {
+    cast.select(kind)
+    cast.update(1, false, 0, 0, false)
+    group.updateMatrixWorld()
+    expect(cast.hit(ray)).toBe(kind)
+    expect(player.position.toArray()).toEqual([0.54, 0, 1.9])
+    expect(player.rotation.y).toBe(-0.6)
+    expect(group.children.filter((child) => child.visible)).toHaveLength(4)
+    cast.update(2, false, 0, 0, true)
+    expect(group.children.filter((child) => child.visible)).toEqual([player])
+  }
 })
