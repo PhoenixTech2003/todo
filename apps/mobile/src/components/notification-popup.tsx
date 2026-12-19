@@ -32,7 +32,7 @@ export function NotificationPopup() {
 
   if (!popup) return null
   const dismiss = () => ui$.popup.set(null)
-  const { todoId, habitId, subTaskId, wrapId, breaking } = popup
+  const { todoId, habitId, subTaskId, wrapId, breaking, stoic } = popup
   const markDone = () => {
     dismiss()
     const done = habitId
@@ -91,6 +91,16 @@ export function NotificationPopup() {
             <X size={18} color={theme.mutedForeground} />
           </Pressable>
         </View>
+        {stoic && (
+          <Button
+            label="Open the challenge"
+            size="sm"
+            onPress={() => {
+              dismiss()
+              router.push('/stoic')
+            }}
+          />
+        )}
         {wrapId && (
           <Button
             label="Open your wrap"

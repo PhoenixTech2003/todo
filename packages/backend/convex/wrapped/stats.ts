@@ -1,6 +1,7 @@
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
 import { tallyReasons } from '../habits/slips'
 import { focusStats } from '../pomodoro/stats'
+import { POINTS, gradeOf } from '../stoic/challenges'
 import { daysOf, msOf, periodOf } from './period'
 import type { Range } from './period'
 import type { Doc } from '../_generated/dataModel'
@@ -31,6 +32,8 @@ export type StatsInput = {
   noteEntries: Array<Doc<'noteEntries'>>
   /** At least the focus blocks of this period and the one before. */
   sessions?: Array<Doc<'pomodoroSessions'>>
+  /** The Stoic challenge days in the period. */
+  stoicDays?: Array<Doc<'stoicDays'>>
   /** Note titles by note ID, as far as they are known. */
   noteTitles: Record<string, string>
 }
@@ -477,6 +480,10 @@ export function computeStats(input: StatsInput): WrapStats {
       input.previous,
       (id) => input.lists.find((list) => list._id === id)?.title,
     ),
+    stoic: stoicStats(
+      (input.stoicDays ?? []).filter((d) => inRange(d.date)),
+      days,
+    ),
     notes: {
       sent: sent.length,
       finished: sent.filter(({ todo }) => todo!.status === 'completed').length,
@@ -488,13 +495,33 @@ export function computeStats(input: StatsInput): WrapStats {
   }
 }
 
+function stoicStats(stoicDays: Array<Doc<'stoicDays'>>, days: Array<string>) {
+  if (!stoicDays.length) return undefined
+  const graded = stoicDays.filter((d) => d.grade)
+  const done = stoicDays.filter((d) => d.status === 'done')
+  return {
+    given: stoicDays.length,
+    done: done.length,
+    skipped: stoicDays.filter((d) => d.status === 'skipped').length,
+    reviewed: stoicDays.filter((d) => d.reviewedAt !== undefined).length,
+    average: graded.length
+      ? gradeOf(graded.reduce((sum, d) => sum + POINTS[d.grade!], 0) / graded.length)
+      : undefined,
+    streak: longestRun(
+      done.map((d) => d.date),
+      days,
+    ),
+  }
+}
+
 /** Whether the period had anything in it worth a story. */
-export const hasActivity = ({ tasks, habits, breaking, plans, focus }: WrapStats) =>
+export const hasActivity = ({ tasks, habits, breaking, plans, focus, stoic }: WrapStats) =>
   tasks.created +
     tasks.completed +
     tasks.deleted +
     habits.checkIns +
     (breaking ? breaking.cleanDays + breaking.slips : 0) +
     plans.accepted +
-    (focus?.minutes ?? 0) >
+    (focus?.minutes ?? 0) +
+    (stoic?.done ?? 0) >
   0

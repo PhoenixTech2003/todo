@@ -213,7 +213,7 @@ export function persona({ tasks, habits, plans, focus }: WrapStats) {
 }
 
 export function storyCards(wrap: WrapLike, live = false): Array<Card> {
-  const { tasks, habits, breaking, plans, notes, focus } = wrap.stats
+  const { tasks, habits, breaking, plans, notes, focus, stoic } = wrap.stats
   const { period } = wrap
   const noun = nounOf(wrap)
   const during = duringOf(wrap)
@@ -746,6 +746,26 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
       line: `${notes.finished} done already.${notes.top ? ` Most came from “${notes.top.title}”.` : ''}`,
     })
 
+  // ── Stoic challenge ──
+  if (stoic?.done)
+    add({
+      id: 'stoic',
+      kind: 'stat',
+      tone: 'ink',
+      kicker: 'Stoic tests',
+      value: `${stoic.done} of ${stoic.given}`,
+      label: 'Stoic challenges met',
+      line:
+        [
+          stoic.streak > 1 ? `${plural(stoic.streak, 'day')} in a row at best.` : '',
+          stoic.average
+            ? `You graded ${plural(stoic.reviewed, 'day')}, ${stoic.average} on average.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ') || 'Every setback was a test, and you sat it.',
+    })
+
   // ── Wrap-up ──
   const you = persona(wrap.stats)
   add({
@@ -772,6 +792,8 @@ export function storyCards(wrap: WrapLike, live = false): Array<Card> {
     rows.push({ label: 'Power day', value: WEEKDAYS[peakOf(tasks.byWeekday)] })
   if (plans.accepted)
     rows.push({ label: 'Days planned', value: String(plans.accepted) })
+  if (stoic?.done)
+    rows.push({ label: 'Stoic tests', value: `${stoic.done} of ${stoic.given}` })
   rows.push({ label: 'You were', value: you.title })
   add({
     id: 'summary',

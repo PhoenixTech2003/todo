@@ -19,4 +19,12 @@ crons.interval(
   {},
 )
 
+// Each user's Stoic challenge in the morning, and the nudge to review the day.
+crons.interval(
+  'send stoic challenges',
+  { minutes: 15 },
+  internal.stoic.mutations.runDue,
+  {},
+)
+
 export default crons

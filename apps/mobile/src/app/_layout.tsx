@@ -180,6 +180,7 @@ function RootStack() {
           options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }}
         />
         <Stack.Screen name="plan" />
+        <Stack.Screen name="stoic" />
         <Stack.Screen name="focus" />
         <Stack.Screen name="focus-stats" />
         <Stack.Screen

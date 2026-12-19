@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { focusStatsValidator } from '../pomodoro/validators'
+import { gradeValidator } from '../stoic/validators'
 import type { Infer } from 'convex/values'
 
 export const periodValidator = v.union(
@@ -144,6 +145,19 @@ export const statsValidator = v.object({
   }),
   /** Pomodoro focus time. Absent on older wraps. */
   focus: v.optional(focusStatsValidator),
+  /** The daily Stoic challenge. Absent when none was given, and on older wraps. */
+  stoic: v.optional(
+    v.object({
+      given: v.number(),
+      done: v.number(),
+      skipped: v.number(),
+      /** Days with an evening review, and their average grade. */
+      reviewed: v.number(),
+      average: v.optional(gradeValidator),
+      /** The most challenges done on consecutive days. */
+      streak: v.number(),
+    }),
+  ),
   notes: v.object({
     /** Brainstorm ideas that became todos, and how many are done. */
     sent: v.number(),

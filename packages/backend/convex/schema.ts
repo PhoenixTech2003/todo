@@ -16,6 +16,7 @@ import { releaseFields } from './releases/validators'
 import { habitGoalValidator } from './sync/validators'
 import { habitCategoryValidator, wrapFields } from './wrapped/validators'
 import { settingsFields, timerFields } from './pomodoro/validators'
+import { stoicDayFields, stoicSettingsFields } from './stoic/validators'
 
 const syncFields = {
   clientId: v.optional(v.string()),
@@ -387,6 +388,16 @@ export default defineSchema({
     /** Higher comes up more often. */
     priority: priorityValidator,
   }).index('by_createdBy', ['createdBy']),
+  /** When a user's Stoic challenge and evening review arrive, and the round so far. */
+  stoicSettings: defineTable(stoicSettingsFields)
+    .index('by_createdBy', ['createdBy'])
+    .index('by_nextMorningAt', ['nextMorningAt'])
+    .index('by_nextEveningAt', ['nextEveningAt']),
+  /** One row per day a Stoic challenge was given. */
+  stoicDays: defineTable(stoicDayFields).index('by_createdBy_and_date', [
+    'createdBy',
+    'date',
+  ]),
   /** The latest reminders, for the desktop app, which has no push service. */
   desktopAlerts: defineTable({
     createdBy: v.string(),

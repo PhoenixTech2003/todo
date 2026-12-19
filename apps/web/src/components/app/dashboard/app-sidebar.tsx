@@ -6,6 +6,7 @@ import {
   GalleryVerticalEnd,
   Home,
   Inbox,
+  Landmark,
   LayoutList,
   Timer,
 } from 'lucide-react'
@@ -32,6 +33,7 @@ const appNavItems = [
   { title: 'Focus', url: '/focus', icon: Timer },
   { title: 'Calendar', url: '/calendar', icon: CalendarDays },
   { title: 'Habits', url: '/habits', icon: Flame },
+  { title: 'Stoic', url: '/stoic', icon: Landmark },
   { title: 'Wrapped', url: '/wrapped', icon: GalleryVerticalEnd },
   { title: 'AI agents', url: '/connect/agent', icon: Bot },
 ] satisfies Array<NavItem>

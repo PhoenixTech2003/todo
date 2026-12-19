@@ -111,6 +111,7 @@ function DesktopAlerts({ sound }: { sound: boolean }) {
 }
 
 function pathOf(data: Record<string, string>) {
+  if (data.stoic) return '/stoic'
   if (data.wrapId) return `/wrapped?id=${data.wrapId}`
   if (data.date) return '/plan'
   if (data.habitId) return `/habits/${data.habitId}`

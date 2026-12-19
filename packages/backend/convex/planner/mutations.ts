@@ -22,6 +22,7 @@ import {
 } from './model'
 import { SLOT_SIZE, draftSlots, nextDay, rank } from './rank'
 import { fromNotes } from './edit'
+import { ensureStoic } from '../stoic/model'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 
@@ -53,8 +54,9 @@ async function firstRunAt(
 }
 
 /**
- * Gives every user an evening draft at 20:00 local time from their first
- * visit, and follows them when their time zone changes.
+ * Gives every user an evening draft at 20:00 local time, and a Stoic
+ * challenge each morning, from their first visit, and follows them when
+ * their time zone changes.
  */
 export const ensureSettings = mutation({
   args: { timeZone: v.string() },
@@ -62,6 +64,8 @@ export const ensureSettings = mutation({
   handler: async (ctx, { timeZone }) => {
     const user = await authComponent.getAuthUser(ctx)
     if (!isTimeZone(timeZone)) throw new ConvexError('Unknown time zone')
+    // The Stoic challenge's pushes follow the same clock.
+    await ensureStoic(ctx, user._id, timeZone)
     const settings = await settingsOf(ctx, user._id)
     if (settings?.timeZone === timeZone) return null
     const time = settings?.time ?? DEFAULT_PLAN_TIME

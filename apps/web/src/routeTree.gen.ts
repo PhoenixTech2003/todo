@@ -24,6 +24,7 @@ import { Route as appHabitsIndexRouteImport } from './routes/(app)/habits/index'
 import { Route as appHabitsHabitIdRouteImport } from './routes/(app)/habits/$habitId'
 import { Route as appInboxIndexRouteImport } from './routes/(app)/inbox/index'
 import { Route as appPlanIndexRouteImport } from './routes/(app)/plan/index'
+import { Route as appStoicIndexRouteImport } from './routes/(app)/stoic/index'
 import { Route as appTodayIndexRouteImport } from './routes/(app)/today/index'
 import { Route as appTodosTodoIdRouteImport } from './routes/(app)/todos/$todoId'
 import { Route as appWrappedIndexRouteImport } from './routes/(app)/wrapped/index'
@@ -106,6 +107,11 @@ const appPlanIndexRoute = appPlanIndexRouteImport.update({
   path: '/plan/',
   getParentRoute: () => appRouteRoute,
 } as any)
+const appStoicIndexRoute = appStoicIndexRouteImport.update({
+  id: '/stoic/',
+  path: '/stoic/',
+  getParentRoute: () => appRouteRoute,
+} as any)
 const appTodayIndexRoute = appTodayIndexRouteImport.update({
   id: '/today/',
   path: '/today/',
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/habits/': typeof appHabitsIndexRoute
   '/inbox/': typeof appInboxIndexRoute
   '/plan/': typeof appPlanIndexRoute
+  '/stoic/': typeof appStoicIndexRoute
   '/today/': typeof appTodayIndexRoute
   '/wrapped/': typeof appWrappedIndexRoute
   '/notes/$noteId/$entryId': typeof appNotesNoteIdEntryIdRoute
@@ -184,6 +191,7 @@ export interface FileRoutesByTo {
   '/habits': typeof appHabitsIndexRoute
   '/inbox': typeof appInboxIndexRoute
   '/plan': typeof appPlanIndexRoute
+  '/stoic': typeof appStoicIndexRoute
   '/today': typeof appTodayIndexRoute
   '/wrapped': typeof appWrappedIndexRoute
   '/notes/$noteId/$entryId': typeof appNotesNoteIdEntryIdRoute
@@ -209,6 +217,7 @@ export interface FileRoutesById {
   '/(app)/habits/': typeof appHabitsIndexRoute
   '/(app)/inbox/': typeof appInboxIndexRoute
   '/(app)/plan/': typeof appPlanIndexRoute
+  '/(app)/stoic/': typeof appStoicIndexRoute
   '/(app)/today/': typeof appTodayIndexRoute
   '/(app)/wrapped/': typeof appWrappedIndexRoute
   '/(app)/notes/$noteId/$entryId': typeof appNotesNoteIdEntryIdRoute
@@ -234,6 +243,7 @@ export interface FileRouteTypes {
     | '/habits/'
     | '/inbox/'
     | '/plan/'
+    | '/stoic/'
     | '/today/'
     | '/wrapped/'
     | '/notes/$noteId/$entryId'
@@ -257,6 +267,7 @@ export interface FileRouteTypes {
     | '/habits'
     | '/inbox'
     | '/plan'
+    | '/stoic'
     | '/today'
     | '/wrapped'
     | '/notes/$noteId/$entryId'
@@ -281,6 +292,7 @@ export interface FileRouteTypes {
     | '/(app)/habits/'
     | '/(app)/inbox/'
     | '/(app)/plan/'
+    | '/(app)/stoic/'
     | '/(app)/today/'
     | '/(app)/wrapped/'
     | '/(app)/notes/$noteId/$entryId'
@@ -402,6 +414,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appPlanIndexRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/stoic/': {
+      id: '/(app)/stoic/'
+      path: '/stoic'
+      fullPath: '/stoic/'
+      preLoaderRoute: typeof appStoicIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
     '/(app)/today/': {
       id: '/(app)/today/'
       path: '/today'
@@ -468,6 +487,7 @@ interface appRouteRouteChildren {
   appHabitsIndexRoute: typeof appHabitsIndexRoute
   appInboxIndexRoute: typeof appInboxIndexRoute
   appPlanIndexRoute: typeof appPlanIndexRoute
+  appStoicIndexRoute: typeof appStoicIndexRoute
   appTodayIndexRoute: typeof appTodayIndexRoute
   appWrappedIndexRoute: typeof appWrappedIndexRoute
   appNotesNoteIdEntryIdRoute: typeof appNotesNoteIdEntryIdRoute
@@ -489,6 +509,7 @@ const appRouteRouteChildren: appRouteRouteChildren = {
   appHabitsIndexRoute: appHabitsIndexRoute,
   appInboxIndexRoute: appInboxIndexRoute,
   appPlanIndexRoute: appPlanIndexRoute,
+  appStoicIndexRoute: appStoicIndexRoute,
   appTodayIndexRoute: appTodayIndexRoute,
   appWrappedIndexRoute: appWrappedIndexRoute,
   appNotesNoteIdEntryIdRoute: appNotesNoteIdEntryIdRoute,

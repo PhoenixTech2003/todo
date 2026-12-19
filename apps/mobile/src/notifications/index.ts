@@ -102,6 +102,7 @@ export function showPopup(notification: Notifications.Notification) {
     breaking: notification.request.content.data?.breaking === 'true',
     subTaskId: subTaskIdOf(notification),
     wrapId: wrapIdOf(notification),
+    stoic: typeof notification.request.content.data?.stoic === 'string',
   })
 }
 

@@ -1,0 +1,46 @@
+import { useEffect } from 'react'
+import { format } from 'date-fns'
+import { useMutation, useQuery } from 'convex/react'
+import { toast } from 'sonner'
+import { api } from '@todo/backend/convex/_generated/api'
+import { useNow } from '@/state/hooks'
+
+/**
+ * Today's Stoic challenge, with its history and settings. The challenge is
+ * chosen the first time any device asks for the day, unless the morning
+ * push chose it first.
+ */
+export function useStoic() {
+  // The replica's clock ticks every 30s, so the day rolls over at midnight.
+  const today = format(useNow(), 'yyyy-MM-dd')
+  const overview = useQuery(api.stoic.queries.overview, { today })
+  const start = useMutation(api.stoic.mutations.start)
+  const missing = !!overview && !overview.today
+  useEffect(() => {
+    if (missing) void start({ date: today }).catch(() => {})
+  }, [missing, start, today])
+  return { today, overview }
+}
+
+export type StoicOverview = NonNullable<ReturnType<typeof useStoic>['overview']>
+export type StoicDay = NonNullable<StoicOverview['today']>
+
+export function useStoicActions(date: string) {
+  const setStatus = useMutation(api.stoic.mutations.setStatus)
+  const reroll = useMutation(api.stoic.mutations.reroll)
+  const run = (work: Promise<unknown>, done?: string) =>
+    work
+      .then(() => done && toast.success(done))
+      .catch((error: unknown) => toast.error(errorText(error)))
+  return {
+    done: () => run(setStatus({ date, status: 'done' }), 'Test passed. Grade your day tonight.'),
+    skip: () => run(setStatus({ date, status: 'skipped' })),
+    reopen: () => run(setStatus({ date, status: 'pending' })),
+    reroll: () => run(reroll({ date }), 'Here’s another one. No more swaps today.'),
+  }
+}
+
+export const errorText = (error: unknown) =>
+  error instanceof Error
+    ? ((error as Error & { data?: unknown }).data?.toString() ?? error.message)
+    : 'Please try again.'

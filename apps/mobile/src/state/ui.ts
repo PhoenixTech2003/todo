@@ -13,6 +13,8 @@ export type Popup = {
   subTaskId?: string
   /** A finished week's or month's wrap, opened as its story. */
   wrapId?: string
+  /** The day's Stoic challenge or its evening review. */
+  stoic?: boolean
 }
 
 export type Toast = { id: string; message: string; tone: 'default' | 'error' }

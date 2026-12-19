@@ -64,14 +64,14 @@ export const mcp: McpServer = new McpServer(components.mcp, {
   instructions:
     "The user's to-do app: workspaces hold lists, lists hold tasks (todos) with subtasks; tasks without a list are in the inbox. " +
     'It also tracks habits (to build, with check-ins, or to break, with slips) and drafts a daily 3-3-3 plan: one deep-work task, ' +
-    'three important tasks and three focus habits, and runs a pomodoro timer shared by every device, whose breaks show quotes the user keeps. Start with overview for today, the time zone and the IDs of workspaces and lists. ' +
+    'three important tasks and three focus habits, and runs a pomodoro timer shared by every device, whose breaks show quotes the user keeps, and gives a daily Stoic challenge with an evening review. Start with overview for today, the time zone and the IDs of workspaces and lists. ' +
     "Dates and times are on the user's clock. Completing a recurring task creates its next occurrence and completing every subtask " +
     'completes the task, as in the app. Delete tools cannot be undone, so only use them when the user asked.',
   consentUrl: `${process.env.SITE_URL}/connect/agent`,
   scopes: {
     'todo:read': 'See your tasks, lists, habits, plans, wraps and focus time',
     'todo:write':
-      'Add, change, complete and delete your tasks, lists and habits, plan your days and run the focus timer',
+      'Add, change, complete and delete your tasks, lists and habits, plan your days, run the focus timer and log your Stoic challenges',
   },
   tools: {
     overview: tool({
@@ -759,6 +759,86 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           ...args,
         })
         return 'Deleted'
+      },
+    }),
+
+    stoic_challenge: tool({
+      description:
+        "Today's Stoic challenge (from William B. Irvine's The Stoic Challenge), chosen at random the first time it is asked for, " +
+        'with its status, the evening review (an A–F grade and a setback journal), the last 14 days, the streak, the average grade ' +
+        'and the morning and evening push times.',
+      annotations: edit,
+      scope: 'todo:read',
+      handler: async (ctx, _args, user) => {
+        await ctx.runMutation(internal.agent.stoic.start, { owner: user.userId })
+        return ctx.runQuery(internal.agent.stoic.overview, { owner: user.userId })
+      },
+    }),
+    stoic_library: tool({
+      description:
+        'Every Stoic challenge the daily draw picks from, with its ID, lesson group, kind (Do, Watch for, Reflect) and difficulty. ' +
+        "stoic_challenge's settings.disabled lists the ones switched off.",
+      annotations: read,
+      scope: 'todo:read',
+      handler: async (ctx) => ctx.runQuery(internal.agent.stoic.library, {}),
+    }),
+    set_stoic_status: tool({
+      description:
+        "Mark a day's Stoic challenge done, skipped or pending again. date is YYYY-MM-DD, today if left out.",
+      args: {
+        status: v.union(v.literal('pending'), v.literal('done'), v.literal('skipped')),
+        date: v.optional(v.string()),
+      },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.stoic.setStatus, { owner: user.userId, ...args })
+        return 'Saved'
+      },
+    }),
+    reroll_stoic: tool({
+      description:
+        "Swap today's Stoic challenge for another, once a day and only while it is pending. Only when the user asks.",
+      annotations: add,
+      scope: 'todo:write',
+      handler: async (ctx, _args, user) => {
+        await ctx.runMutation(internal.agent.stoic.reroll, { owner: user.userId })
+        return ctx.runQuery(internal.agent.stoic.overview, { owner: user.userId })
+      },
+    }),
+    review_stoic_day: tool({
+      description:
+        "The evening review of a day (YYYY-MM-DD, today if left out): an A–F grade for how calmly and cleverly its setbacks were met, " +
+        'and the setback journal (what went wrong and how it was handled). Only what you send changes; an empty journal clears it.',
+      args: {
+        date: v.optional(v.string()),
+        grade: v.optional(
+          v.union(v.literal('A'), v.literal('B'), v.literal('C'), v.literal('D'), v.literal('F')),
+        ),
+        journal: v.optional(v.string()),
+      },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.stoic.review, { owner: user.userId, ...args })
+        return 'Saved'
+      },
+    }),
+    set_stoic_settings: tool({
+      description:
+        "Change when the Stoic challenge is pushed (morning) and the review nudged (evening), both HH:mm on the user's clock, " +
+        'and switch challenges in or out of the draw by ID (from stoic_library).',
+      args: {
+        morning: v.optional(v.string()),
+        evening: v.optional(v.string()),
+        enable: v.optional(v.array(v.string())),
+        disable: v.optional(v.array(v.string())),
+      },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.agent.stoic.settings, { owner: user.userId, ...args })
+        return 'Saved'
       },
     }),
 

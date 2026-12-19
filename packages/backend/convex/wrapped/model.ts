@@ -70,6 +70,12 @@ export async function statsFor(
         .lte('date', range.end),
     )
     .take(MAX_ROWS)
+  const stoicDays = await ctx.db
+    .query('stoicDays')
+    .withIndex('by_createdBy_and_date', (q) =>
+      q.eq('createdBy', owner).gte('date', range.start).lte('date', range.end),
+    )
+    .take(366)
   const noteEntries = await ctx.db
     .query('noteEntries')
     .withIndex('by_createdBy_and_entryId', (q) => q.eq('createdBy', owner))
@@ -101,6 +107,7 @@ export async function statsFor(
     noteEntries,
     noteTitles,
     sessions,
+    stoicDays,
   })
 }
 

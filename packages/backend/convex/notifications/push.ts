@@ -79,6 +79,8 @@ export const send = internalAction({
       v.literal('slip'),
       v.literal('plan'),
       v.literal('wrap'),
+      /** The day's Stoic challenge, or the evening review: opens the Stoic page. */
+      v.literal('stoic'),
       /** A pomodoro phase ended: no action, nothing to complete. */
       v.literal('pomodoro'),
     ),

@@ -77,6 +77,10 @@ function useNotifications() {
         router.push('/focus')
         return
       }
+      if (typeof response.notification.request.content.data?.stoic === 'string') {
+        router.push('/stoic')
+        return
+      }
       const wrapId = wrapIdOf(response.notification)
       if (wrapId) {
         router.push({ pathname: '/wrapped/[id]', params: { id: wrapId } })
