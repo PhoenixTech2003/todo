@@ -9,6 +9,7 @@ import {
   Landmark,
   LayoutList,
   Timer,
+  Trees,
 } from 'lucide-react'
 import { Link, useLocation } from '@tanstack/react-router'
 import { motion } from 'motion/react'
@@ -23,6 +24,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
+import { desktop } from '@/lib/desktop'
 import { BetaBadge } from '@/components/ui/beta-badge'
 
 const appNavItems = [
@@ -101,6 +103,12 @@ export function AppSidebar() {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
+              {desktop && (
+                <NavLink
+                  item={{ title: 'Ember Isle', url: '/', icon: Trees }}
+                  isActive={location.pathname === '/'}
+                />
+              )}
               {appNavItems.map((item) => {
                 const isActive = location.pathname.startsWith(item.url)
                 return (

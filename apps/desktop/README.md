@@ -7,12 +7,26 @@ swaps out the few parts that need TanStack Start or a web server:
 | Web module | Desktop replacement |
 | --- | --- |
 | `routes/__root` | `src/renderer/routes/root.tsx` (no server functions) |
-| `routes/index` | `src/renderer/routes/index.tsx` (opens on Today) |
+| `routes/index` | `src/renderer/routes/index.tsx` (Ember Isle) |
 | `routes/(auth)/signup` | `src/renderer/routes/sign-in.tsx` |
 | `routes/api/auth/$` | `src/renderer/routes/no-auth-api.ts` |
 | `@/lib/auth-client` | `src/renderer/auth-client.ts` (over IPC) |
 
 Production serves the renderer from `app://todo`, so real paths work.
+
+## Ember Isle
+
+The desktop home is a Three.js island. Move the fox with WASD or the arrow
+keys, drag to orbit, and scroll to zoom. The sign-in screen lets you try it
+with temporary sample quests and a local timer.
+
+After signing in, daily quests are todos due today. Adding one files it in
+the Inbox. Click its title for details, or the circle to complete it and
+light up the cabin. Every completed todo is worth 10 XP, including tasks
+completed on other devices. Undoing a completion removes its XP.
+
+List view opens Today. Choose Ember Isle in the sidebar to return. Focus
+uses the shared Pomodoro timer and tray controls.
 
 ## Signing in
 
