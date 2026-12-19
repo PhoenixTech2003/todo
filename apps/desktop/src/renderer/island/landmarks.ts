@@ -1,5 +1,6 @@
 import { CalendarDays, Flame, Home, Inbox, Landmark, ScrollText, Sprout } from 'lucide-react'
 import { cabinX, cabinZ } from './cabin'
+import { garden } from './garden'
 import { Model } from './forms'
 
 // The same measurements place each model, its hit area and its keyboard prompt.
@@ -24,7 +25,16 @@ export const landmarks = [
     height: 2.1,
     radius: 0.84,
   },
-  { name: 'Campfire', title: 'Focus', path: '/focus', icon: Flame, x: -2.93, z: 1.67, height: 1.1, radius: 0.78 },
+  {
+    name: 'Campfire',
+    title: 'Focus',
+    path: '/focus',
+    icon: Flame,
+    x: -2.93,
+    z: 1.67,
+    height: 1.1,
+    radius: 0.78,
+  },
   {
     name: 'Quest board',
     title: 'Today',
@@ -35,7 +45,16 @@ export const landmarks = [
     height: 1.42,
     radius: 0.68,
   },
-  { name: 'Mailbox', title: 'Inbox', path: '/inbox', icon: Inbox, x: 0.93, z: 3.31, height: 1.29, radius: 0.38 },
+  {
+    name: 'Mailbox',
+    title: 'Inbox',
+    path: '/inbox',
+    icon: Inbox,
+    x: 0.93,
+    z: 3.31,
+    height: 1.29,
+    radius: 0.38,
+  },
   {
     name: 'Clock tower',
     title: 'Calendar',
@@ -77,7 +96,7 @@ export function buildLandmarks(m: Model, bright: Model) {
     pine = '#ad5f36',
     gold = '#ffae39',
     cream = '#ffe6b1'
-  const flowers = new Model()
+  const bed = landmarks.find((place) => place.path === '/habits')!
   for (const { path, x, z } of landmarks) {
     switch (path) {
       case '/inbox':
@@ -157,31 +176,8 @@ export function buildLandmarks(m: Model, bright: Model) {
           const row = z + i * 0.39 - 0.4
           m.box([x, 0.12, row], [1.83, 0.24, 0.39], pine)
           m.box([x, 0.24, row], [1.73, 0.05, 0.32], '#633438')
-          for (let j = -2; j <= 2; j++) {
-            const px = x + j * 0.338
-            for (const s of [-1, 1]) m.gem([px + s * 0.069, 0.36, row], [0.08, 0.16, 0.09], '#76b128', s * -0.8)
-            flowers.pole([px, 0.48, row], 0.022, 0.41, '#538138')
-            const petal = ['#ff6686', '#fff095', '#ffa23b'][i]
-            for (let k = 0; k < 5; k++)
-              flowers.rock(
-                [px + 0.081 * Math.cos(k * 1.256), 0.67 + 0.075 * Math.sin(k * 1.256), row],
-                [0.067, 0.077, 0.068],
-                petal,
-              )
-            flowers.rock([px, 0.67, row + 0.055], [0.064, 0.064, 0.066], gold)
-          }
         }
     }
   }
-  const blooms = flowers.mesh()
-  return {
-    blooms,
-    grow(checkIns: number) {
-      // Each check-in opens another patch of flowers, up to a full bed.
-      blooms.geometry.setDrawRange(
-        0,
-        (blooms.geometry.getAttribute('position').count / 15) * Math.min(15, checkIns * 3),
-      )
-    },
-  }
+  return garden(bed.x, bed.z)
 }

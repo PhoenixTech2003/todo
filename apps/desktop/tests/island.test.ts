@@ -1,3 +1,4 @@
+import { gardenSummary, plantStage, plots, type Stage } from '../src/renderer/island/garden'
 import { expect, test } from 'bun:test'
 import type { RecordData, Replica } from '@todo/backend/convex/sync/replica'
 import { countCompletedTasks, taskProgress } from '../src/renderer/island/task-progress'
@@ -53,4 +54,38 @@ test('the fox can reach the interaction range of every landmark from spawn', () 
     queue.push([x + 0.2, z], [x - 0.2, z], [x, z + 0.2], [x, z - 0.2])
   }
   expect(places).toEqual(new Set(landmarks.map((place) => place.name)))
+})
+
+const fresh = {
+  frequency: 'daily',
+  completedToday: false,
+  checkedInThisWeek: false,
+  missedStreak: 0,
+  currentStreak: 0,
+  totalCompletions: 0,
+}
+
+test('build habits wilt after a miss, decay beyond grace and revive with a check-in', () => {
+  expect(plantStage(fresh)).toBe('sprout')
+  expect(plantStage({ ...fresh, missedStreak: 1 })).toBe('wilt')
+  const missed = { ...fresh, missedStreak: 3 }
+  expect(plantStage(missed)).toBe('rot')
+  expect(plantStage({ ...missed, completedToday: true })).toBe('bloom')
+  expect(plantStage({ ...missed, frequency: 'weekly', checkedInThisWeek: true })).toBe('bloom')
+  expect(plantStage({ ...missed, checkedInThisWeek: true })).toBe('rot')
+})
+
+test('slips wilt a break habit and clean days bring greenery back', () => {
+  const breaking = { ...fresh, goal: 'break' as const }
+  expect(plantStage({ ...breaking, completedToday: true })).toBe('wilt')
+  expect(plantStage({ ...breaking, missedStreak: 2, completedToday: true })).toBe('rot')
+  expect(plantStage({ ...breaking, currentStreak: 1 })).toBe('green')
+  expect(plantStage({ ...breaking, currentStreak: 3 })).toBe('bloom')
+})
+
+test('the garden represents mixed habits even when there are more habits than plants', () => {
+  expect(plots([])).toEqual(Array(15).fill('sprout'))
+  const stages: Stage[] = [...Array(29).fill('bloom'), 'rot']
+  expect(plots(stages)).toContain('rot')
+  expect(gardenSummary(stages)).toBe('29 in bloom · 1 decaying')
 })

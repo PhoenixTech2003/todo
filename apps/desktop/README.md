@@ -30,9 +30,24 @@ and AI agents, and has the sync, theme and sign-out controls.
 | Cabin | Manage workspaces and lists |
 | Mailbox | Open the Inbox and manage tasks and reminders |
 | Campfire | Run focus sessions, choose tasks, review statistics and adjust settings |
-| Garden | Track habits. Each positive check-in opens three flowers today, up to 15 |
+| Garden | See habit progress in the garden and open a single habit to inspect its plants |
 | Clock tower | View the calendar and open Plan |
 | Temple | Open the Stoic challenge and evening review |
+
+A visit keeps the scene interactive beside a scrollable journal. Use the
+expand button for the full page. Click the fox to make it jump, tap the
+stream for ripples, or tap the current landmark or its caption. With the
+canvas focused, Enter pets the fox at home and activates a landmark on a visit.
+The speaker toggles island sounds independently of timer and reminder alerts.
+Sound starts on interaction and pauses when the window loses focus or the
+journal is expanded.
+
+Garden plants bloom for a daily check-in or a weekly check-in since Monday.
+Break habits turn green after a clean day and bloom after three. Missed
+days or weeks and logged slips cause wilting, then decay beyond the habit
+grace period. Checking in again or completing a clean day restores growth.
+The bed shares 15 plants across habits. When multiple habits share a plant,
+it shows the one most in need of care.
 
 The daily quest list shows tasks due today. Quick add files a task in the
 Inbox. Click its title for full details, including subtasks and reminders.

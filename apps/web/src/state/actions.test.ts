@@ -108,6 +108,24 @@ describe('offline domain actions', () => {
         .completedToday,
     ).toBe(false)
   })
+  it('keeps a weekly check-in through Sunday and resets on Monday', () => {
+    const { records, act } = local()
+    act(
+      'createHabit',
+      { title: 'Swim', frequency: 'weekly', category: 'health' },
+      'swim',
+    )
+    act('toggleHabitCompletion', {
+      habitId: 'swim',
+      date: '2026-09-23',
+      completed: true,
+    })
+    const met = (today: string) =>
+      selectors.getHabitsWithStatus(records, { today })[0].checkedInThisWeek
+    expect(met('2026-09-22')).toBe(false)
+    expect(met('2026-09-27')).toBe(true)
+    expect(met('2026-09-28')).toBe(false)
+  })
   it('logs slips with reasons on a habit to break and keeps them out of check-ins', () => {
     const { records, act } = local()
     act(

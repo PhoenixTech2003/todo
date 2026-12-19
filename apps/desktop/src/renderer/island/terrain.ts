@@ -6,7 +6,7 @@ import { cabin, cabinAngle, cabinX, cabinZ } from './cabin'
 
 const radius = 6.35,
   depth = 4.85
-const river = (z: number) => 2.18 + Math.sin(z * 1.42) * 0.32
+export const river = (z: number) => 2.18 + Math.sin(z * 1.42) * 0.32
 const bank = 0.8
 const bridgeZ = 0.45
 const edge = (x: number) => depth * Math.sqrt(1 - (x / radius) ** 2)
@@ -56,7 +56,11 @@ function cliffs(m: Model, rand: () => number) {
     Array.from({ length: 46 }, (_, i): Point => {
       const a = (i * Math.PI) / 23
       const r = scale[k] + (rand() - 0.5) * (k < 2 ? 0.025 : 0.13)
-      return [radius * r * Math.cos(a), y - rand() * (k === 0 ? 0 : k < 3 ? 0.21 : 0.74), depth * r * Math.sin(a)]
+      return [
+        radius * r * Math.cos(a),
+        y - rand() * (k === 0 ? 0 : k < 3 ? 0.21 : 0.74),
+        depth * r * Math.sin(a),
+      ]
     }),
   )
   rings.forEach((ring, k) => {
@@ -174,7 +178,9 @@ export function terrain(halo: T.Texture) {
   for (const [x, z, h] of pines) {
     land.pole([x, h * 0.22, z], h * 0.045, h * 0.44, '#60353c')
     const shades =
-      rand() < 0.5 ? ['#18535a', '#167262', '#228563', '#429660'] : ['#224662', '#1a6269', '#217073', '#28867a']
+      rand() < 0.5
+        ? ['#18535a', '#167262', '#228563', '#429660']
+        : ['#224662', '#1a6269', '#217073', '#28867a']
     for (let i = 0; i < 4; i++) {
       const r = h * (0.26 - i * 0.042)
       land.cone([x, h * (0.39 + i * 0.152), z], r, h * 0.39, shades[i])
@@ -303,7 +309,7 @@ export function terrain(halo: T.Texture) {
   light.position.set(fireX, 1.09, fireZ)
   glow(world, halo, [fireX, 0.7, fireZ + 0.28], 3.6, '#ff7823', 0.68)
   const { house, progress } = cabin(halo)
-  const { blooms, grow } = buildLandmarks(land, bright)
-  world.add(fire, light, land.mesh(), bright.mesh(true), house, blooms)
-  return { world, fire, light, progress, grow }
+  const { plants, grow, flutter } = buildLandmarks(land, bright)
+  world.add(fire, light, land.mesh(), bright.mesh(true), house, plants)
+  return { world, fire, light, progress, grow, flutter }
 }

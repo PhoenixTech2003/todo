@@ -41,6 +41,10 @@
 .isle-workspace {
   position: relative;
   isolation: isolate;
+  --edge: clamp(12px, 1.65vw, 32px);
+  --dock: clamp(428px, 41vw, 720px);
+  --scene-width: calc(100% - var(--dock) - var(--edge));
+  --scene-height: 100dvh;
 }
 .island[inert] > :not(canvas) {
   visibility: hidden;
@@ -93,13 +97,16 @@
 .place-backdrop {
   position: absolute;
   inset: 0;
-  background: #17103366;
-  display: grid;
-  place-items: center;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  pointer-events: none;
 }
 .place-window {
-  width: min(1360px, 88%);
-  height: 88dvh;
+  pointer-events: auto;
+  margin-right: var(--edge);
+  width: var(--dock);
+  height: calc(100dvh - 2 * var(--edge));
   display: flex;
   flex-direction: column;
   border-radius: 24px;
@@ -112,6 +119,7 @@
     inset 0 1px 0 #ffffff30;
   &[data-expanded='true'] {
     width: 100%;
+    margin-right: 0;
     height: 100dvh;
     border: 0;
     border-radius: 0;
@@ -218,67 +226,6 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-@media (max-width: 1150px) {
-  .place-window {
-    width: 95%;
-    height: 95dvh;
-  }
-  .place-bar {
-    gap: 9px;
-  }
-  .place-bar .place-tools > :is(button, a) > span:not(:only-child) {
-    display: none;
-  }
-  .place-bar .place-tools a[href='/focus'] {
-    max-width: 135px;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-}
-@media (max-width: 980px) {
-  .place-bar .switch-view span,
-  .isle-workspace .switch-view span {
-    display: none;
-  }
-  .isle-workspace .switch-view {
-    padding-inline: 12px;
-  }
-  .place-content {
-    padding: 8px;
-  }
-}
-@media (max-width: 850px) {
-  .place-window {
-    width: 100%;
-    height: 100dvh;
-    border-radius: 0;
-    border: none;
-  }
-  .place-bar .window-size,
-  .place-bar .place-tools,
-  .place-bar > strong,
-  .place-bar .clock-link {
-    display: none;
-  }
-  .place-bar {
-    justify-content: space-between;
-    min-height: 54px;
-    padding: 6px 10px;
-  }
-  .place-body {
-    flex-direction: column-reverse;
-  }
-  .place-body > nav {
-    width: 100%;
-    flex-direction: row;
-    overflow: auto;
-    padding: 6px 10px;
-    gap: 6px;
-  }
-  .place-content {
-    border-radius: 0;
-  }
-}
 @media (max-width: 730px) {
   .task-level {
     gap: 5px;
@@ -322,37 +269,245 @@
   --primary: #ff9979;
   --primary-foreground: #291531;
 }
-.return-island {
-  display: none;
-}
-@media (min-width: 1260px) {
-  .place-backdrop {
-    background: linear-gradient(90deg, transparent 13%, #18103170 32%);
-  }
-  .place-window:not([data-expanded='true']) {
-    width: 74%;
-    margin-left: 21%;
-    height: 93dvh;
-  }
-  .return-island {
-    display: flex;
+/* The marker layer also measures the unobstructed part of the world for Three.js. */
+.island[data-visiting='true'] {
+  & .isle-markers,
+  & .visit-controls {
     position: absolute;
-    bottom: 6vh;
-    left: 12%;
-    translate: -50% 0;
-    padding: 10px 17px;
-    background: #261e42ed;
-    border: 1px solid #fff4d961;
-    border-radius: 22px;
-    box-shadow: 0 6px 24px #1d163d66;
+    inset: 0 auto auto 0;
+    width: var(--scene-width);
+    height: var(--scene-height);
+    pointer-events: none;
+  }
+  & canvas[tabindex] {
+    height: var(--scene-height);
+  }
+  & .isle-markers button,
+  & .isle-title,
+  & .isle-hints {
+    display: none;
+  }
+  & .visit-controls > .switch-view {
+    pointer-events: auto;
+    position: absolute;
+    top: var(--edge);
+    left: var(--edge);
+  }
+  & .visit-caption {
+    text-align: left;
+    pointer-events: auto;
+    position: absolute;
+    display: flex;
     align-items: center;
-    gap: 9px;
-    color: #fff3d7;
-    font:
-      850 16px Nunito,
-      sans-serif;
-    &:hover {
-      background: #423161;
+    gap: 12px;
+    bottom: var(--edge);
+    left: var(--edge);
+    border-radius: 18px;
+    padding: 11px 18px;
+    line-height: 1.3;
+  }
+  & .visit-caption strong {
+    font-size: 20px;
+    font-weight: 900;
+  }
+  & .visit-caption:hover {
+    background: #443562;
+  }
+  & .visit-caption span span {
+    display: block;
+    color: #f6e8cf;
+    font-size: 14px;
+  }
+  & .isle-actions,
+  & .camera-controls {
+    right: calc(100% - var(--scene-width) + var(--edge));
+  }
+  & .isle-actions {
+    top: var(--edge);
+  }
+  & .camera-controls {
+    bottom: var(--edge);
+  }
+}
+.place-window[data-expanded='false'] {
+  & .place-bar {
+    min-height: 56px;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  & .place-bar > strong {
+    font-size: 17px;
+  }
+  & .place-bar .switch-view span {
+    display: none;
+  }
+  & .place-body {
+    flex-direction: column-reverse;
+  }
+  & .place-body > nav {
+    width: 100%;
+    flex-direction: row;
+    overflow: auto;
+    padding: 8px;
+    justify-content: space-evenly;
+    gap: 3px;
+  }
+  & .place-body > nav a {
+    padding: 9px;
+  }
+  & .place-content {
+    padding: 0;
+    border-radius: 0;
+    scrollbar-width: thin;
+  }
+  /* Keep the shared pages in one column while the journal is docked. */
+  & .place-content > div {
+    padding: 18px;
+  }
+  & .place-content[data-page='/focus'] > div:has(> div > header) {
+    flex-direction: column;
+    min-height: max-content;
+    & aside {
+      width: 100%;
+      padding-left: 0;
+      border: 0;
     }
+    & > div {
+      min-height: 620px;
+    }
+  }
+  & .place-content[data-page='/habits'] .lg\:grid-cols-12 {
+    display: flex;
+    flex-direction: column;
+  }
+  & .place-content:is([data-page^='/todos/'], [data-page^='/notes/']) > div > .grid {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  & .place-content[data-page='/habits'] li.group\/row {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    & .order-last {
+      order: 2;
+      width: 100%;
+      padding-left: 38px;
+    }
+    & .md\:flex {
+      display: none;
+    }
+    & .truncate {
+      flex-shrink: 1;
+    }
+  }
+  & .place-content .grid-cols-2.sm\:grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & .place-content[data-page='/calendar'] .grid:has(> aside) {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(310px, 1.4fr) minmax(220px, 1fr);
+    flex-shrink: 0;
+    min-height: 546px;
+  }
+  & .place-content[data-page='/calendar'] header {
+    flex-wrap: wrap;
+  }
+  @media (min-width: 768px) and (max-width: 1023px) {
+    & .place-content[data-page='/calendar'] aside {
+      display: block;
+    }
+  }
+  @media (max-width: 767px) {
+    & .place-content[data-page='/calendar'] .grid:has(> aside) {
+      grid-template-rows: 310px;
+      min-height: 310px;
+    }
+  }
+  & .place-content[data-page='/calendar'] .xl\:flex {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  .place-bar {
+    gap: 8px;
+  }
+  .place-bar .place-tools > :is(button, a) > span:not(:only-child),
+  .isle-workspace .switch-view span {
+    display: none;
+  }
+  .isle-workspace .switch-view {
+    padding-inline: 12px;
+  }
+  .island[data-visiting='true'] .camera-controls {
+    display: none;
+  }
+  .place-window[data-expanded='false'] .place-bar .level {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 10px;
+  }
+  .place-window[data-expanded='false'] .place-bar .level strong {
+    font-size: 12px;
+  }
+}
+@media (max-width: 920px) {
+  .isle-workspace {
+    --scene-width: 100%;
+    --scene-height: 50dvh;
+    --dock: calc(100% - 2 * var(--edge));
+  }
+  .place-backdrop {
+    align-items: end;
+  }
+  .place-window[data-expanded='false'] {
+    height: calc(100dvh - var(--scene-height) - var(--edge));
+    margin-bottom: var(--edge);
+  }
+  .island[data-visiting='true'] .visit-caption {
+    padding: 6px 12px;
+    & strong {
+      font-size: 15px;
+    }
+    & span {
+      font-size: 12px;
+    }
+  }
+  .place-bar .place-tools {
+    display: none;
+  }
+}
+@media (max-width: 670px) {
+  .island .isle-actions .round {
+    display: flex;
+    width: 36px;
+    height: 36px;
+  }
+  .place-bar .clock-link,
+  .place-bar > strong {
+    display: none;
+  }
+  .island[data-visiting='true'] .visit-caption {
+    max-width: calc(100% - 2 * var(--edge));
+  }
+  .place-bar {
+    justify-content: space-between;
+  }
+  .place-body {
+    flex-direction: column-reverse;
+  }
+  .place-body > nav {
+    width: 100%;
+    flex-direction: row;
+    overflow: auto;
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  .place-content {
+    padding: 0;
+    border-radius: 0;
+  }
+  .place-window[data-expanded='false'] .place-content > div {
+    padding: 10px;
   }
 }

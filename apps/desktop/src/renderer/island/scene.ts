@@ -1,26 +1,40 @@
 import * as T from 'three'
 import { landmarks, nearby, type Place } from './landmarks'
+import type { Stage } from './garden'
+import type { Sound } from './sound'
 import { makeFox } from './fox'
 import { haloTexture, randomSequence } from './forms'
 import { paintSky } from './sky'
-import { fireX, fireZ, floorHeight, terrain, walkable } from './terrain'
+import { fireX, fireZ, floorHeight, river, terrain, walkable } from './terrain'
+
+// Fox position and initial camera angle at each stop.
+const viewpoints: Record<Place['path'], [number, number, number]> = {
+  '/dashboard': [0.55, -0.12, 0.42],
+  '/today': [-0.49, 3.36, -0.13],
+  '/inbox': [-0.29, 3.19, 0.06],
+  '/habits': [3.23, 0.82, 0.26],
+  '/calendar': [3.37, 0.02, -0.26],
+  '/focus': [-1.04, 1.26, 1.03],
+  '/stoic': [-3.65, 0.16, -0.31],
+}
 
 export function mountIsland(
   canvas: HTMLCanvasElement,
   sky: HTMLCanvasElement,
   pins: HTMLElement,
   visit: (place: Place) => void,
+  play: (sound: Sound) => void,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  // Only the fox moves across the sun's shadow map.
+  // Refresh shadows on movement and garden changes instead of every ambient frame.
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   const scene = new T.Scene()
   const halo = haloTexture()
-  const { world, fire, light, progress, grow } = terrain(halo)
+  const { world, fire, light, progress, grow, flutter } = terrain(halo)
   const fox = makeFox(halo)
   scene.add(world, fox.player)
   const sun = new T.DirectionalLight('#ffdb9b', 2.28)
@@ -55,6 +69,17 @@ export function mountIsland(
   const sparks = particles(84, '#fffa80', 0.17)
   const smoke = particles(14, '#ffeade', 0.94, 0.28)
   const burst = particles(38, '#fff06e', 0.32)
+  const ripple = new T.Mesh(
+    new T.RingGeometry(0.92, 1, 48),
+    new T.MeshBasicMaterial({
+      color: '#aaffff',
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  ripple.rotation.x = -Math.PI / 2
+  ripple.visible = false
+  scene.add(ripple)
   const foam = particles(58, '#dcffff', 0.31, 0.72)
   const dust = Array.from({ length: sparks.positions.count }, () => [
     rand() * 13 - 6.5,
@@ -67,6 +92,32 @@ export function mountIsland(
     zoom = 1,
     scale = 1
   let dirty = true
+  let paused = false
+  const saved = { position: fox.player.position.clone(), angle: 0, zoom: 1 }
+  const water = new T.Plane(new T.Vector3(0, 1, 0), -0.055)
+  const foxBounds = new T.Box3()
+  const splash = new T.Vector3()
+  const burstOrigin = new T.Vector3()
+  let effect: Sound = 'reward'
+  function react(sound: Sound, x: number, y: number, z: number) {
+    play(sound)
+    if (reduced.matches) return
+    effect = sound
+    reward = 0
+    burstOrigin.set(x, y, z)
+    burst.material.color.set(
+      sound === 'water'
+        ? '#9ef7ff'
+        : sound === 'wilt'
+          ? '#b77231'
+          : sound === '/habits'
+            ? '#bcff60'
+            : sound === 'pet'
+              ? '#ff95bd'
+              : '#ffdd65',
+    )
+    if (sound === 'water') ripple.position.copy(burstOrigin)
+  }
   let destination: Place | undefined
   const markers = landmarks.map((place, i) => {
     const { x, z, height, radius } = place
@@ -74,7 +125,10 @@ export function mountIsland(
       place,
       pin: pins.children[i] as HTMLButtonElement,
       position: new T.Vector3(x, height + 0.48, z),
-      bounds: new T.Box3(new T.Vector3(x - radius, 0, z - radius), new T.Vector3(x + radius, height, z + radius)),
+      bounds: new T.Box3(
+        new T.Vector3(x - radius, 0, z - radius),
+        new T.Vector3(x + radius, height, z + radius),
+      ),
     }
   })
   const ray = new T.Raycaster()
@@ -86,6 +140,9 @@ export function mountIsland(
       1 - ((event.clientY - rect.top) / rect.height) * 2,
     )
     ray.setFromCamera(pointer, camera)
+    foxBounds.min.set(pos.x - 0.46, pos.y, pos.z - 0.46)
+    foxBounds.max.set(pos.x + 0.46, pos.y + 1.65, pos.z + 0.54)
+    if (ray.ray.intersectsBox(foxBounds)) return 'pet'
     let closest: Place | undefined
     let distance = Infinity
     for (const { place, bounds } of markers) {
@@ -96,37 +153,44 @@ export function mountIsland(
         closest = place
       }
     }
-    return closest
+    if (closest) return closest
+    if (
+      ray.ray.intersectPlane(water, splash) &&
+      Math.abs(splash.z) < 4.45 &&
+      Math.abs(splash.x - river(splash.z)) < 0.74 &&
+      Math.abs(splash.z - 0.45) > 0.5
+    )
+      return 'water'
   }
   function frameCamera() {
     const width = canvas.clientWidth,
       height = canvas.clientHeight
     if (!width || !height) return
-    // A wide window leaves the left quarter of the sky for the place being visited.
-    const closeUp = width >= 1260 ? destination : undefined
-    const panel = closeUp ? -0.76 * width : width > 840 ? T.MathUtils.clamp(width * 0.28, 314, 354) : 0
-    scale = closeUp
-      ? Math.min(height / 7.8, (width * 0.104) / Math.max(1.13, closeUp.radius * 1.3))
-      : Math.min((width - panel) / 14.65, height / 13.95) * zoom
-    const size = height / scale
+    const closeUp = destination
+    const w = closeUp ? pins.clientWidth : width
+    const panel = closeUp ? w - width : width > 840 ? T.MathUtils.clamp(width * 0.28, 314, 354) : 0
+    scale =
+      (closeUp
+        ? Math.min(w / (closeUp.path === '/dashboard' ? 8.2 : 5.9), height / (closeUp.height + 3.55))
+        : Math.min((width - panel) / 14.65, height / 13.95)) * zoom
     camera.left = -(width + panel) / (2 * scale)
     camera.right = (width - panel) / (2 * scale)
-    camera.top = size / 2
-    camera.bottom = -size / 2
+    camera.top = height / (2 * scale)
+    camera.bottom = -camera.top
     const target = closeUp
-      ? new T.Vector3(closeUp.x, closeUp.height * 0.51, closeUp.z)
+      ? new T.Vector3(closeUp.x, closeUp.height * 0.46 + 0.12, closeUp.z)
       : new T.Vector3(0, 0.39, 0)
-    const turn = closeUp ? closeUp.x * 0.054 : angle
-    camera.position.set(19 * Math.sin(turn), 12, 19 * Math.cos(turn)).add(target)
+    camera.position.set(19 * Math.sin(angle), 12, 19 * Math.cos(angle)).add(target)
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    for (const { pin, position } of markers) {
-      const point = position.clone().project(camera)
-      pin.style.left = (point.x + 1) * 50 + '%'
-      pin.style.top = (1 - point.y) * 50 + '%'
-      pin.style.zIndex = String(Math.round((1 - point.z) * 100))
-    }
+    if (!closeUp)
+      for (const { pin, position } of markers) {
+        const point = position.clone().project(camera)
+        pin.style.left = (point.x + 1) * 50 + '%'
+        pin.style.top = (1 - point.y) * 50 + '%'
+        pin.style.zIndex = String(Math.round((1 - point.z) * 100))
+      }
     dirty = true
   }
   const resize = new ResizeObserver(() => {
@@ -134,18 +198,36 @@ export function mountIsland(
       h = canvas.clientHeight
     if (w && h) {
       renderer.setSize(w, h, false)
-      paintSky(sky, w, h)
+      paintSky(sky, w, sky.clientHeight)
       frameCamera()
     }
   })
   resize.observe(canvas)
+  resize.observe(sky)
+  resize.observe(pins)
   function changeZoom(factor: number) {
     zoom = T.MathUtils.clamp(zoom * factor, 0.66, 1.58)
     frameCamera()
   }
 
+  function interact() {
+    if (destination) {
+      const { path, x, z, height, radius } = destination
+      react(path, x, height * 0.76, z + radius * 0.48)
+    } else react('pet', pos.x, pos.y + 1.45, pos.z)
+  }
   const controller = new AbortController()
   const { signal } = controller
+  canvas.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        if (!event.repeat) interact()
+      }
+    },
+    { signal },
+  )
   const keys = new Set<string>()
   let drag: { x: number; y: number; moved: boolean; angle: number } | undefined
   const controls = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
@@ -214,7 +296,10 @@ export function mountIsland(
     (event) => {
       if (!drag || drag.moved) return
       const place = target(event)
-      if (place) visit(place)
+      if (place === 'pet') react('pet', pos.x, pos.y + 1.45, pos.z)
+      else if (place === 'water') react('water', splash.x, splash.y, splash.z)
+      else if (place && place === destination) interact()
+      else if (place) visit(place)
     },
     { signal },
   )
@@ -234,13 +319,14 @@ export function mountIsland(
     { signal, passive: false },
   )
 
+  let nextStep = 0
   let last = 0,
     elapsed = 0,
     reward = 9
   const pos = fox.player.position
   function animate(now: number) {
-    if (document.hidden || (now - last < (keys.size || drag ? 13 : 32) && !dirty)) return
-    if ((destination || reduced.matches) && !dirty && !keys.size) return
+    if (paused || document.hidden || (now - last < (keys.size || drag ? 13 : 32) && !dirty)) return
+    if (reduced.matches && !dirty && !keys.size) return
     const dt = Math.min((now - last) / 1000, 0.066)
     last = now
     const pressed = (key: string, arrow: string) => Number(keys.has(key) || keys.has(arrow))
@@ -249,6 +335,10 @@ export function mountIsland(
     const moving = !!(x || z)
     const heading = angle + Math.atan2(x, z)
     if (moving) {
+      if (now >= nextStep) {
+        nextStep = now + 260
+        play('step')
+      }
       const nextX = pos.x + Math.sin(heading) * dt * 3.2
       const nextZ = pos.z + Math.cos(heading) * dt * 3.2
       if (walkable(nextX, pos.z)) pos.x = nextX
@@ -261,9 +351,16 @@ export function mountIsland(
     const t = elapsed
     reward += dt
     const bounce = Math.max(0, 1 - ((reward - 0.28) / 0.28) ** 2)
-    fox.update(t, moving, heading, bounce * 0.62)
-    light.intensity = 5.8 + Math.cos(t * 13)
-    fire.scale.y = 0.91 + 0.14 * Math.sin(t * 11)
+    fox.update(t, moving, heading, effect === 'pet' || effect === 'reward' ? bounce * 0.62 : 0)
+    ripple.visible = effect === 'water' && reward < 1
+    if (ripple.visible) {
+      ripple.scale.setScalar(0.06 + reward * 0.63)
+      ripple.material.opacity = 1 - reward
+    }
+    flutter(t, effect === '/habits' && reward < 1 ? Math.sin(reward * Math.PI) * 0.76 : 0)
+    const flare = effect === '/focus' ? bounce : 0
+    light.intensity = 5.8 + Math.cos(t * 13) + 8 * flare
+    fire.scale.y = 0.91 + 0.14 * Math.sin(t * 11) + flare * 0.93
     dust.forEach(([a, b, c], i) => {
       if (i < 15) {
         const age = (i / 15 + t * 0.59) % 1
@@ -272,12 +369,22 @@ export function mountIsland(
     })
     for (let i = 0; i < smoke.positions.count; i++) {
       const age = (i / smoke.positions.count + t * 0.284) % 1
-      smoke.positions.setXYZ(i, -2.66 - age * age * 1.2 + 0.1 * Math.sin(8 * age + t), 4.14 + age * 1.35, -1.73)
+      smoke.positions.setXYZ(
+        i,
+        -2.66 - age * age * 1.2 + 0.1 * Math.sin(8 * age + t),
+        4.14 + age * 1.35,
+        -1.73,
+      )
     }
     for (let i = 0; i < foam.positions.count; i++) {
       const f = (i * 0.618 + t * 0.55) % 1
       const fx = 2.24 + dust[i][0] * 0.122
-      foam.positions.setXYZ(i, fx, 0.09 - 5.33 * f ** 2, 4.85 * Math.sqrt(1 - (fx / 6.35) ** 2) + 0.12 + f * 0.56)
+      foam.positions.setXYZ(
+        i,
+        fx,
+        0.09 - 5.33 * f ** 2,
+        4.85 * Math.sqrt(1 - (fx / 6.35) ** 2) + 0.12 + f * 0.56,
+      )
     }
     burst.material.visible = reward < 1
     if (reward < 1) {
@@ -285,9 +392,9 @@ export function mountIsland(
       for (let i = 0; i < burst.positions.count; i++) {
         burst.positions.setXYZ(
           i,
-          pos.x + dust[i][0] * reward * 0.38,
-          pos.y + 1 + (dust[i][1] + 3) * reward - 5 * reward ** 2,
-          pos.z + dust[i][2] * reward * 0.45,
+          burstOrigin.x + dust[i][0] * reward * 0.31,
+          burstOrigin.y + (effect === 'water' ? 0.25 : 0.72) * ((dust[i][1] + 2) * reward - 5 * reward ** 2),
+          burstOrigin.z + dust[i][2] * reward * 0.38,
         )
       }
     }
@@ -308,31 +415,78 @@ export function mountIsland(
     { signal },
   )
   renderer.setAnimationLoop(animate)
+  let stages: Stage[] = []
+  let lastFraction = -1
+  function resetVisit(place: Place) {
+    angle = viewpoints[place.path][2]
+    zoom = 1
+  }
   return {
     zoom: changeZoom,
+    interact,
+    pause(value: boolean) {
+      paused = value
+      dirty = true
+    },
     setDestination(place?: Place) {
       keys.clear()
-      destination = place
+      drag = undefined
+      reward = 9
       if (place) {
-        reward = 9
-        drag = undefined
+        if (!destination) {
+          saved.position.copy(pos)
+          saved.angle = angle
+          saved.zoom = zoom
+        }
+        resetVisit(place)
+        // The fox stands beside the model for scale and returns to its trail on exit.
+        const [x, z] = viewpoints[place.path]
+        pos.set(x, floorHeight(x, z), z)
+        fox.face(angle + (x < place.x ? 0.54 : -0.54))
         for (const { pin } of markers) pin.removeAttribute('data-hover')
+      } else if (destination) {
+        pos.copy(saved.position)
+        angle = saved.angle
+        zoom = saved.zoom
+        fox.face(angle + 0.35)
       }
+      destination = place
+      renderer.shadowMap.needsUpdate = true
       frameCamera()
     },
-    setProgress(fraction: number, checkIns: number) {
+    setProgress(fraction: number, next: Stage[]) {
+      if (lastFraction === fraction && stages.length === next.length && next.every((s, i) => s === stages[i]))
+        return
+      lastFraction = fraction
       progress(fraction)
-      grow(checkIns)
+      if (stages.length === next.length && destination?.path === '/habits') {
+        const changed = next.find((stage, i) => stage !== stages[i])
+        if (changed)
+          react(
+            changed === 'wilt' || changed === 'rot' ? 'wilt' : '/habits',
+            destination.x,
+            0.61,
+            destination.z,
+          )
+      }
+      stages = next
+      grow(stages)
       renderer.shadowMap.needsUpdate = true
       dirty = true
     },
     reset() {
       angle = 0
       zoom = 1
+      if (destination) resetVisit(destination)
       frameCamera()
     },
     celebrate() {
-      if (!reduced.matches) reward = 0
+      if (!reduced.matches) {
+        effect = 'reward'
+        reward = 0
+        burstOrigin.set(pos.x, pos.y + 1.1, pos.z)
+        burst.material.color.set('#fff06e')
+      }
     },
     dispose() {
       renderer.setAnimationLoop(null)

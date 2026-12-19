@@ -16,6 +16,7 @@ import { Island } from './Island'
 import { Timer } from './Timer'
 import { Progress } from './Progress'
 import { countCompletedTasks, taskProgress, taskXP } from './task-progress'
+import { plantStage } from './garden'
 import { landmarks } from './landmarks'
 import './workspace.css'
 
@@ -65,17 +66,22 @@ function IslandWorkspace({ atHome, completed, showList, children, tools, welcome
   const now = useNow()
   const date = format(now, 'yyyy-MM-dd')
   const { todos } = useLocalQuery('getTodosByDate', { date })
-  const growth = useLocalQuery('getWeekCompletions', { startDate: date, endDate: date })
+  const habits = useLocalQuery('getHabitsWithStatus', { today: date })
   const create = useLocalMutation('createTodo')
   const toggle = useLocalMutation('toggleTodoStatus')
   const navigate = useNavigate()
   const path = useLocation({ select: (location) => location.pathname })
+  const selected = habits.find((h) => path === '/habits/' + h._id)
+  const stages = (selected ? [selected] : habits).map(plantStage)
   const [expanded, setExpanded] = useState(false)
   const [menu, setMenu] = useState(false)
   const closeButton = useRef<HTMLAnchorElement>(null)
   const places = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (atHome) return
+    if (atHome) {
+      setExpanded(false)
+      return
+    }
     setMenu(false)
     closeButton.current?.focus({ preventScroll: true })
     // Let the frontmost editor, search bar or dialog consume Escape first.
@@ -88,7 +94,8 @@ function IslandWorkspace({ atHome, completed, showList, children, tools, welcome
         )
       )
         return
-      if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]')) return
+      if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]'))
+        return
       event.preventDefault()
       void navigate(home)
     }
@@ -106,7 +113,8 @@ function IslandWorkspace({ atHome, completed, showList, children, tools, welcome
       ? 'Notes'
       : (current?.title ?? 'Connections')
   const place = landmarks.find((item) => item.path === current?.url)
-  const destination = place ?? landmarks.find((item) => item.path === (path === '/plan' ? '/calendar' : '/today'))
+  const fallback = path === '/plan' ? '/calendar' : path.startsWith('/connect') ? '/dashboard' : '/today'
+  const destination = place ?? landmarks.find((item) => item.path === fallback)
   const listButton = (
     <button className="glass switch-view" onClick={showList} aria-label="List view">
       <ListChecks />
@@ -119,7 +127,9 @@ function IslandWorkspace({ atHome, completed, showList, children, tools, welcome
         day={now}
         quests={todos}
         completed={completed}
-        growth={growth}
+        stages={stages}
+        expanded={expanded}
+        returnHome={() => void navigate(home)}
         destination={atHome ? undefined : destination}
         visit={(to) => void navigate({ to })}
         add={(title) => create({ title, dueDate: date, priority: 'none' })}
@@ -157,11 +167,6 @@ function IslandWorkspace({ atHome, completed, showList, children, tools, welcome
       />
       {!atHome && (
         <section aria-label={title} className="place-backdrop">
-          {!expanded && (
-            <Link {...home} className="return-island">
-              <Trees size={18} /> Ember Isle
-            </Link>
-          )}
           <div className="place-window" data-expanded={expanded}>
             <header className="place-bar">
               <Link
@@ -184,7 +189,7 @@ function IslandWorkspace({ atHome, completed, showList, children, tools, welcome
                 </Link>
               )}
               <Progress completed={completed} compact />
-              <div className="place-tools">{tools}</div>
+              {expanded && <div className="place-tools">{tools}</div>}
               {listButton}
               <button
                 className="window-size"
@@ -208,7 +213,7 @@ function IslandWorkspace({ atHome, completed, showList, children, tools, welcome
                   </Link>
                 ))}
               </nav>
-              <div className="place-content" data-scroll-restoration-id="app-content">
+              <div className="place-content" data-page={path} data-scroll-restoration-id="app-content">
                 {children}
               </div>
             </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { format } from 'date-fns'
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronUp,
@@ -19,8 +20,20 @@ import {
 import { Progress } from './Progress'
 import { taskProgress, taskXP } from './task-progress'
 import { landmarks, type Place } from './landmarks'
+import { islandSound } from './sound'
+import { gardenSummary, type Stage } from './garden'
 import { mountIsland } from './scene'
 import './island.css'
+
+const interactions: Record<Place['path'], string> = {
+  '/dashboard': 'Knock on the cabin',
+  '/inbox': 'Tap the mailbox',
+  '/today': 'Tap the board for sparks',
+  '/calendar': 'Ring the clock tower',
+  '/focus': 'Stoke the fire',
+  '/stoic': 'Sound the temple bell',
+  '/habits': '',
+}
 
 export type Quest = {
   _id: string
@@ -36,7 +49,9 @@ type IslandProps = {
   add: (title: string) => Promise<unknown>
   toggle: (quest: Quest) => Promise<unknown>
   open?: (id: string) => void
-  growth?: number
+  stages?: Stage[]
+  returnHome?: () => void
+  expanded?: boolean
   destination?: Place
   visit?: (path: Place['path']) => void
   actions: ReactNode
@@ -52,7 +67,9 @@ export function Island({
   open,
   actions,
   timer,
-  growth = 0,
+  stages = [],
+  returnHome,
+  expanded,
   destination,
   visit,
 }: IslandProps) {
@@ -74,71 +91,76 @@ export function Island({
   const [error, setError] = useState('')
   const [sound, setSound] = useState(() => localStorage.getItem('island-muted') !== 'true')
   const [reward, setReward] = useState(0)
-  const audio = useRef<AudioContext | null>(null)
+  const audio = useRef<ReturnType<typeof islandSound> | null>(null)
+  const previous = useRef(completed)
   const done = quests.filter((q) => q.status === 'completed').length
 
+  useEffect(() => {
+    audio.current = islandSound(sound)
+    return () => audio.current?.dispose()
+  }, [])
   useEffect(() => {
     if (!canvas.current!.getContext('webgl2', { alpha: true, antialias: true })) {
       setSupported(false)
       return
     }
-    scene.current = mountIsland(canvas.current!, sky.current!, pins.current!, enter)
+    scene.current = mountIsland(canvas.current!, sky.current!, pins.current!, enter, (sound) =>
+      audio.current?.play(sound),
+    )
     return () => {
       scene.current?.dispose()
       scene.current = null
-      void audio.current?.close()
-      audio.current = null
     }
   }, [])
   useEffect(() => {
-    scene.current?.setProgress(quests.length ? done / quests.length : 0, growth)
-  }, [done, quests.length, growth])
+    scene.current?.setProgress(quests.length ? done / quests.length : 0, stages)
+  }, [done, quests.length, stages])
   useEffect(() => {
+    audio.current?.visit(destination?.path)
     scene.current?.setDestination(destination)
   }, [destination])
+  useEffect(() => {
+    scene.current?.pause(!!expanded)
+    audio.current?.pause(!!expanded)
+  }, [expanded])
+  useEffect(() => {
+    if (completed === previous.current + 1) {
+      scene.current?.celebrate()
+      audio.current?.play(taskProgress(completed).xp === 0 ? 'level' : 'reward')
+    }
+    previous.current = completed
+  }, [completed])
   useEffect(() => {
     if (!reward) return
     const id = setTimeout(() => setReward(0), 1500)
     return () => clearTimeout(id)
   }, [reward])
 
-  function chime() {
-    const ctx = (audio.current ??= new AudioContext())
-    for (const [i, frequency] of [659, 988, 1319].entries()) {
-      const start = ctx.currentTime + i * 0.074
-      const tone = ctx.createOscillator(),
-        gain = ctx.createGain()
-      tone.frequency.value = frequency
-      gain.gain.setValueAtTime(0.065, start)
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55)
-      tone.connect(gain).connect(ctx.destination)
-      tone.start(start)
-      tone.stop(start + 0.6)
-    }
-  }
   async function check(quest: Quest) {
     setError('')
     try {
       await toggle(quest)
       if (quest.status !== 'completed') {
         setReward(Date.now())
-        scene.current?.celebrate()
       } else setReward(0)
     } catch (e) {
       return setError(e instanceof Error ? e.message : 'Could not update quest')
     }
-    if (quest.status !== 'completed' && sound) chime()
   }
 
   return (
-    <main className="island" inert={!active}>
+    <main className="island" data-visiting={!active} inert={expanded}>
       <canvas ref={sky} aria-hidden="true" />
       <canvas
         ref={canvas}
         tabIndex={0}
-        aria-label="Ember Isle. Move with WASD or the arrow keys. Press E near a landmark to visit. Drag to rotate and scroll to zoom."
+        aria-label={
+          destination
+            ? destination.name + '. Press Enter to interact. Drag to rotate and scroll to zoom.'
+            : 'Ember Isle. Move with WASD or the arrow keys. Press E near a landmark to visit. Press Enter to pet the fox. Drag to rotate and scroll to zoom.'
+        }
       />
-      <div className="isle-markers" ref={pins} hidden={!supported}>
+      <div className="isle-markers" ref={pins} hidden={!supported} inert={!active}>
         {landmarks.map((place) => (
           <button key={place.path} aria-label={place.name + ' · ' + place.title} onClick={() => enter(place)}>
             <place.icon size={16} />
@@ -149,6 +171,23 @@ export function Island({
           </button>
         ))}
       </div>
+      {destination && (
+        <div className="visit-controls">
+          <button onClick={returnHome} className="glass switch-view">
+            <ArrowLeft size={17} />
+            Ember Isle
+          </button>
+          <button className="visit-caption glass" onClick={() => scene.current?.interact()}>
+            <destination.icon size={23} className="gold" />
+            <span>
+              <strong>{destination.name}</strong>
+              <span aria-live="polite">
+                {destination.path === '/habits' ? gardenSummary(stages) : interactions[destination.path]}
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
       {tour && (
         <div role="status" className="isle-tour glass">
           <tour.icon size={20} />
@@ -164,120 +203,131 @@ export function Island({
         <h1>Ember Isle</h1>
         <time dateTime={format(day, 'yyyy-MM-dd')}>{format(day, 'EEEE, MMMM d')}</time>
       </div>
-      <Progress completed={completed} />
+      {active && <Progress completed={completed} />}
       <div className="isle-actions">
         <button
           className="glass round"
-          aria-label={sound ? 'Mute quest sounds' : 'Enable quest sounds'}
-          title={sound ? 'Mute quest sounds' : 'Enable quest sounds'}
+          aria-label={sound ? 'Mute island sounds' : 'Enable island sounds'}
+          title={sound ? 'Mute island sounds' : 'Enable island sounds'}
           onClick={() => {
             localStorage.setItem('island-muted', String(sound))
             setSound(!sound)
-            if (!sound) chime()
+            audio.current?.enable(!sound)
           }}
         >
           {sound ? <Volume2 /> : <VolumeX />}
         </button>
-        {actions}
+        {active && actions}
       </div>
 
-      <section className="glass journal" aria-label="Daily quests">
-        <button className="journal-title" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-          <ScrollText className="gold" size={24} />
-          <strong>Daily quests</strong>
-          <span title="Complete quests to light the cabin">
-            {done} / {quests.length}
-          </span>
-          {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
-        </button>
-        {!collapsed && (
-          <>
-            <div className="quest-list">
-              {!quests.length && !creating && <p>Add your first quest for today.</p>}
-              {quests.map((q) => {
-                const finished = q.status === 'completed'
-                const label = `Mark ${q.title} ${finished ? 'incomplete' : 'complete'}`
-                return (
-                  <div className="quest" key={q._id} data-done={finished}>
-                    <button className="tick" aria-label={label} aria-pressed={finished} onClick={() => check(q)}>
-                      {finished && <Check size={15} strokeWidth={3.5} />}
-                    </button>
-                    <button
-                      className="quest-name"
-                      onClick={() => (open ? open(q._id) : check(q))}
-                      title={q.title}
-                    >
-                      {q.title}
-                    </button>
-                    {!finished &&
-                      (q.status === 'overdue' ? (
-                        <small>Late</small>
-                      ) : (
-                        q.priority &&
-                        q.priority !== 'none' && (
-                          <Flag
-                            className={q.priority}
-                            aria-label={q.priority + ' priority'}
-                            size={15}
-                            fill="currentColor"
-                          />
-                        )
-                      ))}
-                  </div>
-                )
-              })}
-            </div>
-            {visit && (
-              <button className="quest-board-link" onClick={() => visit('/today')}>
-                <ScrollText size={15} /> Open quest board
-              </button>
-            )}
-            {error && <p role="alert">{error}</p>}
-            {creating ? (
-              <form
-                className="quick-add"
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  const title = String(new FormData(e.currentTarget).get('title')).trim()
-                  if (!title) return
-                  try {
-                    await add(title)
-                    setCreating(false)
-                    setError('')
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Could not add quest')
-                  }
-                }}
-              >
-                <input
-                  autoFocus
-                  required
-                  name="title"
-                  aria-label="New quest"
-                  placeholder="What’s the quest?"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') setCreating(false)
+      {active && (
+        <section className="glass journal" aria-label="Daily quests">
+          <button
+            className="journal-title"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            <ScrollText className="gold" size={24} />
+            <strong>Daily quests</strong>
+            <span title="Complete quests to light the cabin">
+              {done} / {quests.length}
+            </span>
+            {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+          </button>
+          {!collapsed && (
+            <>
+              <div className="quest-list">
+                {!quests.length && !creating && <p>Add your first quest for today.</p>}
+                {quests.map((q) => {
+                  const finished = q.status === 'completed'
+                  const label = `Mark ${q.title} ${finished ? 'incomplete' : 'complete'}`
+                  return (
+                    <div className="quest" key={q._id} data-done={finished}>
+                      <button
+                        className="tick"
+                        aria-label={label}
+                        aria-pressed={finished}
+                        onClick={() => check(q)}
+                      >
+                        {finished && <Check size={15} strokeWidth={3.5} />}
+                      </button>
+                      <button
+                        className="quest-name"
+                        onClick={() => (open ? open(q._id) : check(q))}
+                        title={q.title}
+                      >
+                        {q.title}
+                      </button>
+                      {!finished &&
+                        (q.status === 'overdue' ? (
+                          <small>Late</small>
+                        ) : (
+                          q.priority &&
+                          q.priority !== 'none' && (
+                            <Flag
+                              className={q.priority}
+                              aria-label={q.priority + ' priority'}
+                              size={15}
+                              fill="currentColor"
+                            />
+                          )
+                        ))}
+                    </div>
+                  )
+                })}
+              </div>
+              {visit && (
+                <button className="quest-board-link" onClick={() => visit('/today')}>
+                  <ScrollText size={15} /> Open quest board
+                </button>
+              )}
+              {error && <p role="alert">{error}</p>}
+              {creating ? (
+                <form
+                  className="quick-add"
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    const title = String(new FormData(e.currentTarget).get('title')).trim()
+                    if (!title) return
+                    try {
+                      await add(title)
+                      setCreating(false)
+                      setError('')
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Could not add quest')
+                    }
                   }}
-                />
-                <button type="submit" aria-label="Save quest">
-                  <Check size={20} />
+                >
+                  <input
+                    autoFocus
+                    required
+                    name="title"
+                    aria-label="New quest"
+                    placeholder="What’s the quest?"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setCreating(false)
+                    }}
+                  />
+                  <button type="submit" aria-label="Save quest">
+                    <Check size={20} />
+                  </button>
+                  <button type="button" aria-label="Cancel" onClick={() => setCreating(false)}>
+                    <X size={18} />
+                  </button>
+                </form>
+              ) : (
+                <button className="add-quest" onClick={() => setCreating(true)}>
+                  <Plus size={18} /> Add quest
                 </button>
-                <button type="button" aria-label="Cancel" onClick={() => setCreating(false)}>
-                  <X size={18} />
-                </button>
-              </form>
-            ) : (
-              <button className="add-quest" onClick={() => setCreating(true)}>
-                <Plus size={18} /> Add quest
-              </button>
-            )}
-          </>
-        )}
-      </section>
+              )}
+            </>
+          )}
+        </section>
+      )}
       {!supported && (
         <p className="graphics-error">The 3D island needs WebGL 2. Quests and focus are still available.</p>
       )}
-      {reward > 0 && (
+      {active && reward > 0 && (
         <div key={reward} role="status" className="isle-reward">
           <Star fill="currentColor" size={22} />{' '}
           {taskProgress(completed).xp === 0 ? 'Level up!' : `+${taskXP} XP`}

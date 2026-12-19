@@ -40,7 +40,13 @@ export function makeFox(halo: T.Texture) {
   fox.add(body.mesh(), eyes.mesh(true), brush)
   const shadow = new T.Mesh(
     new T.PlaneGeometry(1.53, 1.35),
-    new T.MeshBasicMaterial({ map: halo, transparent: true, color: '#39203c', opacity: 0.84, depthWrite: false }),
+    new T.MeshBasicMaterial({
+      map: halo,
+      transparent: true,
+      color: '#39203c',
+      opacity: 0.84,
+      depthWrite: false,
+    }),
   )
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.072
@@ -56,6 +62,9 @@ export function makeFox(halo: T.Texture) {
   fox.rotation.y = 0.35
   return {
     player,
+    face(angle: number) {
+      fox.rotation.y = angle
+    },
     update(time: number, moving: boolean, direction: number, jump: number) {
       if (moving) fox.rotation.y = direction
       diamond.position.y = 2.05 + 0.071 * Math.sin(time * 3) + jump
