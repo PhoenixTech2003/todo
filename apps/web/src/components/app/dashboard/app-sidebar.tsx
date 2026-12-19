@@ -9,10 +9,10 @@ import {
   Landmark,
   LayoutList,
   Timer,
-  Trees,
 } from 'lucide-react'
 import { Link, useLocation } from '@tanstack/react-router'
 import { motion } from 'motion/react'
+import type { ReactNode } from 'react'
 import {
   Sidebar,
   SidebarContent,
@@ -24,10 +24,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-import { desktop } from '@/lib/desktop'
 import { BetaBadge } from '@/components/ui/beta-badge'
 
-const appNavItems = [
+export const appNavItems = [
   { title: 'Workspaces', url: '/dashboard', icon: Home },
   { title: 'Inbox', url: '/inbox', icon: Inbox },
   { title: 'Today', url: '/today', icon: CheckCircleIcon },
@@ -82,7 +81,7 @@ function NavLink({ item, isActive }: { item: NavItem; isActive: boolean }) {
   )
 }
 
-export function AppSidebar() {
+export function AppSidebar({ modeLink }: { modeLink?: ReactNode }) {
   const location = useLocation()
 
   return (
@@ -103,12 +102,7 @@ export function AppSidebar() {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
-              {desktop && (
-                <NavLink
-                  item={{ title: 'Ember Isle', url: '/', icon: Trees }}
-                  isActive={location.pathname === '/'}
-                />
-              )}
+              {modeLink}
               {appNavItems.map((item) => {
                 const isActive = location.pathname.startsWith(item.url)
                 return (

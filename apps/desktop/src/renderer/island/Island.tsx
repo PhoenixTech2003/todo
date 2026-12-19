@@ -16,6 +16,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
+import { Progress } from './Progress'
+import { taskProgress, taskXP } from './task-progress'
+import { landmarks, type Place } from './landmarks'
 import { mountIsland } from './scene'
 import './island.css'
 
@@ -33,36 +36,37 @@ type IslandProps = {
   add: (title: string) => Promise<unknown>
   toggle: (quest: Quest) => Promise<unknown>
   open?: (id: string) => void
+  growth?: number
+  destination?: Place
+  visit?: (path: Place['path']) => void
   actions: ReactNode
   timer: ReactNode
 }
 
-function Portrait() {
-  return (
-    <svg className="fox-portrait" viewBox="0 0 80 80" aria-hidden="true">
-      <circle cx="40" cy="40" r="38" fill="#7253a2" stroke="#ffda8b" strokeWidth="3" />
-      <path
-        fill="#432954"
-        d="M11 48 10 12Q11 9 15 11L33 22Q40 20 47 22L65 11Q69 9 70 13L69 48 75 54 54 64 40 71 25 64 5 54Z"
-      />
-      <path fill="#ff9432" d="M14 46 13 14 34 26Q40 24 46 26L67 14 66 46 71 53 40 68 9 53Z" />
-      <path fill="#ffbd52" d="m14 15 19 11-10 5-8 10ZM66 15 47 26 57 31 65 41Z" />
-      <path fill="#873b45" d="m17 22 10 7-9 9Zm46 0-10 7 9 9Z" />
-      <path fill="#f66728" d="M10 52 24 34 40 53 55 33 70 52 40 66Z" />
-      <path fill="#ffefc9" d="M10 53Q22 39 40 54 58 39 70 53L40 68Z" />
-      <g fill="#321f39">
-        <ellipse cx="28" cy="44" rx="3" ry="4.5" />
-        <ellipse cx="52" cy="44" rx="3" ry="4.5" />
-        <path d="M35 54Q40 51 45 54Q46 56 40 60Q34 56 35 54Z" />
-      </g>
-      <path d="M23 65 40 71 57 65 54 74Q40 80 26 74Z" fill="#4dd5b4" />
-    </svg>
-  )
-}
-
-export function Island({ day, quests, completed, add, toggle, open, actions, timer }: IslandProps) {
+export function Island({
+  day,
+  quests,
+  completed,
+  add,
+  toggle,
+  open,
+  actions,
+  timer,
+  growth = 0,
+  destination,
+  visit,
+}: IslandProps) {
+  const active = !destination
   const canvas = useRef<HTMLCanvasElement>(null)
   const sky = useRef<HTMLCanvasElement>(null)
+  const pins = useRef<HTMLDivElement>(null)
+  const [tour, setTour] = useState<Place>()
+  const onVisit = useRef(visit)
+  onVisit.current = visit
+  function enter(place: Place) {
+    if (onVisit.current) onVisit.current(place.path)
+    else setTour(place)
+  }
   const scene = useRef<ReturnType<typeof mountIsland> | null>(null)
   const [supported, setSupported] = useState(true)
   const [collapsed, setCollapsed] = useState(() => innerWidth <= 840)
@@ -71,8 +75,6 @@ export function Island({ day, quests, completed, add, toggle, open, actions, tim
   const [sound, setSound] = useState(() => localStorage.getItem('island-muted') !== 'true')
   const [reward, setReward] = useState(0)
   const audio = useRef<AudioContext | null>(null)
-  const level = 1 + Math.floor(completed / 10)
-  const xp = (completed % 10) * 10
   const done = quests.filter((q) => q.status === 'completed').length
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function Island({ day, quests, completed, add, toggle, open, actions, tim
       setSupported(false)
       return
     }
-    scene.current = mountIsland(canvas.current!, sky.current!)
+    scene.current = mountIsland(canvas.current!, sky.current!, pins.current!, enter)
     return () => {
       scene.current?.dispose()
       scene.current = null
@@ -89,8 +91,11 @@ export function Island({ day, quests, completed, add, toggle, open, actions, tim
     }
   }, [])
   useEffect(() => {
-    scene.current?.setProgress(quests.length ? done / quests.length : 0)
-  }, [done, quests.length])
+    scene.current?.setProgress(quests.length ? done / quests.length : 0, growth)
+  }, [done, quests.length, growth])
+  useEffect(() => {
+    scene.current?.setDestination(destination)
+  }, [destination])
   useEffect(() => {
     if (!reward) return
     const id = setTimeout(() => setReward(0), 1500)
@@ -126,29 +131,40 @@ export function Island({ day, quests, completed, add, toggle, open, actions, tim
   }
 
   return (
-    <main className="island">
+    <main className="island" inert={!active}>
       <canvas ref={sky} aria-hidden="true" />
       <canvas
         ref={canvas}
         tabIndex={0}
-        aria-label="Ember Isle. Move with WASD or the arrow keys. Drag to rotate and scroll to zoom."
+        aria-label="Ember Isle. Move with WASD or the arrow keys. Press E near a landmark to visit. Drag to rotate and scroll to zoom."
       />
+      <div className="isle-markers" ref={pins} hidden={!supported}>
+        {landmarks.map((place) => (
+          <button key={place.path} aria-label={place.name + ' · ' + place.title} onClick={() => enter(place)}>
+            <place.icon size={16} />
+            <span>
+              <kbd>E</kbd>
+              {place.title}
+            </span>
+          </button>
+        ))}
+      </div>
+      {tour && (
+        <div role="status" className="isle-tour glass">
+          <tour.icon size={20} />
+          <span>
+            {tour.name} · Sign in to open {tour.title}
+          </span>
+          <button aria-label="Dismiss" onClick={() => setTour(undefined)}>
+            <X size={17} />
+          </button>
+        </div>
+      )}
       <div className="isle-title">
         <h1>Ember Isle</h1>
         <time dateTime={format(day, 'yyyy-MM-dd')}>{format(day, 'EEEE, MMMM d')}</time>
       </div>
-      <div className="isle-profile" title="Each completed task earns 10 XP. Gain a level every 100 XP.">
-        <Portrait />
-        <div>
-          <div className="level">
-            <strong>Level {level}</strong>
-            <span>{xp} / 100 XP</span>
-          </div>
-          <div className="xp-track">
-            <div style={{ width: xp + '%' }} />
-          </div>
-        </div>
-      </div>
+      <Progress completed={completed} />
       <div className="isle-actions">
         <button
           className="glass round"
@@ -211,6 +227,11 @@ export function Island({ day, quests, completed, add, toggle, open, actions, tim
                 )
               })}
             </div>
+            {visit && (
+              <button className="quest-board-link" onClick={() => visit('/today')}>
+                <ScrollText size={15} /> Open quest board
+              </button>
+            )}
             {error && <p role="alert">{error}</p>}
             {creating ? (
               <form
@@ -258,7 +279,8 @@ export function Island({ day, quests, completed, add, toggle, open, actions, tim
       )}
       {reward > 0 && (
         <div key={reward} role="status" className="isle-reward">
-          <Star fill="currentColor" size={22} /> +10 XP
+          <Star fill="currentColor" size={22} />{' '}
+          {taskProgress(completed).xp === 0 ? 'Level up!' : `+${taskXP} XP`}
         </div>
       )}
       {supported && (
@@ -287,7 +309,7 @@ export function Island({ day, quests, completed, add, toggle, open, actions, tim
           </div>
         </>
       )}
-      {timer}
+      {active && timer}
     </main>
   )
 }

@@ -1,0 +1,56 @@
+import { expect, test } from 'bun:test'
+import type { RecordData, Replica } from '@todo/backend/convex/sync/replica'
+import { countCompletedTasks, taskProgress } from '../src/renderer/island/task-progress'
+import { landmarks, nearby } from '../src/renderer/island/landmarks'
+import { walkable } from '../src/renderer/island/terrain'
+
+test('level progress rolls over every ten completed tasks', () => {
+  expect(taskProgress(0)).toEqual({ total: 0, level: 1, xp: 0 })
+  expect(taskProgress(9)).toEqual({ total: 90, level: 1, xp: 90 })
+  expect(taskProgress(10)).toEqual({ total: 100, level: 2, xp: 0 })
+  expect(taskProgress(32)).toEqual({ total: 320, level: 4, xp: 20 })
+})
+
+test('only live completed tasks contribute to XP in either view', () => {
+  const task: RecordData = {
+    id: 'one',
+    kind: 'todos',
+    createdBy: 'owner',
+    createdAt: 1,
+    updatedAt: 1,
+    deleted: false,
+    remoteId: '',
+    writeId: '',
+    status: 'completed',
+  }
+  const records: Replica = {
+    one: task,
+    two: { ...task, id: 'two', listId: 'list' },
+    list: { ...task, id: 'list', kind: 'lists', workspaceId: 'workspace' },
+    workspace: { ...task, id: 'workspace', kind: 'workspace' },
+    sub: { ...task, id: 'sub', kind: 'subTasks', todoId: 'one', completed: true },
+    gone: { ...task, id: 'gone', deleted: true },
+  }
+  expect(countCompletedTasks(records)).toBe(2)
+  records.workspace!.deleted = true
+  expect(countCompletedTasks(records)).toBe(1)
+  task.status = 'pending'
+  expect(countCompletedTasks(records)).toBe(0)
+  task.status = 'completed'
+  expect(countCompletedTasks(records)).toBe(1)
+})
+
+test('the fox can reach the interaction range of every landmark from spawn', () => {
+  const queue = [[-0.22, 2.28]]
+  const visited = new Set<string>()
+  const places = new Set<string>()
+  for (const [x, z] of queue) {
+    const cell = Math.round(x * 5) + ',' + Math.round(z * 5)
+    if (visited.has(cell) || !walkable(x, z)) continue
+    visited.add(cell)
+    const place = nearby(x, z)
+    if (place) places.add(place.name)
+    queue.push([x + 0.2, z], [x - 0.2, z], [x, z + 0.2], [x, z - 0.2])
+  }
+  expect(places).toEqual(new Set(landmarks.map((place) => place.name)))
+})

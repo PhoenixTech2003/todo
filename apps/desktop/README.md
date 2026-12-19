@@ -20,13 +20,29 @@ The desktop home is a Three.js island. Move the fox with WASD or the arrow
 keys, drag to orbit, and scroll to zoom. The sign-in screen lets you try it
 with temporary sample quests and a local timer.
 
-After signing in, daily quests are todos due today. Adding one files it in
-the Inbox. Click its title for details, or the circle to complete it and
-light up the cabin. Every completed todo is worth 10 XP, including tasks
-completed on other devices. Undoing a completion removes its XP.
+After signing in, select a landmark or walk up and press **E**. The Places
+menu also opens every page from the traditional sidebar, including Wrapped
+and AI agents, and has the sync, theme and sign-out controls.
 
-List view opens Today. Choose Ember Isle in the sidebar to return. Focus
-uses the shared Pomodoro timer and tray controls.
+| Landmark | What you can do |
+| --- | --- |
+| Quest board | Manage today's tasks and overdue work, search and filter |
+| Cabin | Manage workspaces and lists |
+| Mailbox | Open the Inbox and manage tasks and reminders |
+| Campfire | Run focus sessions, choose tasks, review statistics and adjust settings |
+| Garden | Track habits. Each positive check-in opens three flowers today, up to 15 |
+| Clock tower | View the calendar and open Plan |
+| Temple | Open the Stoic challenge and evening review |
+
+The daily quest list shows tasks due today. Quick add files a task in the
+Inbox. Click its title for full details, including subtasks and reminders.
+Close the panel or press Escape to return to the same spot on the island.
+
+**List view** switches to the traditional layout. Choose **Ember Isle** in
+its sidebar to return. Desktop remembers the view. Both use the same task
+records and Pomodoro timer. Each completed task contributes 10 XP and every
+100 XP adds a level. Reopening or deleting a task removes its XP. Habit XP
+and its existing decay rules remain separate.
 
 ## Signing in
 

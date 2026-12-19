@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { landmarks, buildLandmarks } from './landmarks'
 import { Model, glow, randomSequence } from './forms'
 import type { Point } from './forms'
 import { cabin, cabinAngle, cabinX, cabinZ } from './cabin'
@@ -10,23 +11,22 @@ const bank = 0.8
 const bridgeZ = 0.45
 const edge = (x: number) => depth * Math.sqrt(1 - (x / radius) ** 2)
 const pines = [
-  [-5.3, -0.85, 3],
+  [-5.51, -1.79, 2.7],
   [-4.57, -2.13, 4.1],
   [-3.57, -3, 3.05],
   [-2.4, -3.7, 3.6],
   [-0.8, -4, 2.5],
   [0.25, -3.75, 3.8],
   [1.22, -3.55, 2.3],
-  [4.09, -2.45, 3.7],
+  [3.35, -3.11, 2.83],
   [4.91, -1.55, 2.8],
   [5.54, -0.62, 2.25],
-  [4.88, 1.88, 2.18],
-  [-5.14, 1.53, 2.18],
+  [5.59, 1.04, 1.74],
+  [-5.67, 1.37, 1.27],
   [-4.25, 2.46, 1.5],
-  [3.72, 3.1, 1.28],
+  [3.37, 3.26, 1.08],
 ]
-export const fireX = -2.93,
-  fireZ = 1.67
+export const { x: fireX, z: fireZ } = landmarks.find((place) => place.path === '/focus')!
 
 export function walkable(x: number, z: number) {
   if ((x / 6.05) ** 2 + (z / 4.54) ** 2 > 1) return false
@@ -36,7 +36,11 @@ export function walkable(x: number, z: number) {
   const c = Math.cos(cabinAngle),
     s = Math.sin(cabinAngle)
   if (Math.abs(dx * c - dz * s) < 1.85 && Math.abs(dx * s + dz * c - 0.4) < 1.89) return false
-  if (Math.hypot(x - fireX, z - fireZ) < 0.97) return false
+  for (const place of landmarks) {
+    if (place.path === '/dashboard') continue
+    const distance = Math.hypot(x - place.x, z - place.z)
+    if (distance < place.radius + 0.16) return false
+  }
   return !pines.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 0.38)
 }
 
@@ -223,6 +227,7 @@ export function terrain(halo: T.Texture) {
     if (Math.abs(x - river(z)) < 1 || path(x, z) < 0.65) continue
     const size = rand() * 0.53 + 0.21
     const bush = rand() < 0.68
+    if (landmarks.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + size * 0.8)) continue
     land.rock(
       [x, 0.13, z],
       [size, size * (bush ? 0.99 : 0.71), size * 0.96],
@@ -249,9 +254,8 @@ export function terrain(halo: T.Texture) {
   }
   // Split rail fences and lanterns.
   for (const [x, z, angle] of [
-    [-3.72, 3.27, -0.27],
-    [3.62, -1.4, 0.44],
-    [-5.47, 0.4, 0.16],
+    [-3.82, 3.12, -0.17],
+    [3.62, -2.71, -0.44],
   ]) {
     for (let i = 0; i < 4; i++) {
       const dx = Math.cos(angle) * 0.72,
@@ -266,8 +270,7 @@ export function terrain(halo: T.Texture) {
   for (const [x, z] of [
     [-1.55, 1],
     [1.03, -0.33],
-    [3.72, 1.3],
-    [0.97, 3.28],
+    [3.46, 1.17],
   ]) {
     land.pole([x, 0.5, z], 0.063, 1, '#633535')
     land.box([x, 0.92, z], [0.31, 0.07, 0.31], '#4f3441')
@@ -300,6 +303,7 @@ export function terrain(halo: T.Texture) {
   light.position.set(fireX, 1.09, fireZ)
   glow(world, halo, [fireX, 0.7, fireZ + 0.28], 3.6, '#ff7823', 0.68)
   const { house, progress } = cabin(halo)
-  world.add(fire, light, land.mesh(), bright.mesh(true), house)
-  return { world, fire, light, progress }
+  const { blooms, grow } = buildLandmarks(land, bright)
+  world.add(fire, light, land.mesh(), bright.mesh(true), house, blooms)
+  return { world, fire, light, progress, grow }
 }

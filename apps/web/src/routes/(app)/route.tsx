@@ -4,19 +4,14 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState } from 'react'
 import { useConvexAuth, useMutation } from 'convex/react'
 import { api } from '@todo/backend/convex/_generated/api'
 import { toast } from 'sonner'
 import { LoaderCircle, LogOut } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ReplicaProvider } from '@/state/provider'
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/app/dashboard/app-sidebar'
+import { WorkspaceFrame } from '@/components/app/dashboard/workspace-frame'
 import { authClient } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import {
@@ -49,6 +44,7 @@ export const Route = createFileRoute('/(app)')({
 })
 
 export function DashboardLayout() {
+  const Frame = useContext(WorkspaceFrame)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { isPending, isRefetching, data } = authClient.useSession()
@@ -93,58 +89,49 @@ export function DashboardLayout() {
   }
 
   return (
-    <SidebarProvider>
+    <>
       <FocusBridge />
-      <AppSidebar />
-      <main className="flex min-w-0 flex-1 flex-col h-screen max-h-screen overflow-hidden">
-        {/* The workspace is a sheet of paper resting on the sidebar surface. */}
-        <SidebarInset className="flex min-w-0 min-h-0 flex-1 flex-col overflow-hidden md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-hairline md:peer-data-[variant=inset]:shadow-[inset_0_1px_0_0_var(--edge-highlight),var(--elev-3)]">
-          {/* Content scrolls in the sibling below, not under this bar, so it
-              stays opaque — no blur to pay for. */}
-          <header className="flex shrink-0 items-center gap-4 px-6 h-14 z-30 border-b border-hairline bg-background">
-            <SidebarTrigger />
-            <div className="flex-1 min-w-0">
-              {isPending || isRefetching ? (
-                <span className="text-muted-foreground text-sm">Loading…</span>
-              ) : (
-                <p className="text-sm truncate text-muted-foreground">
-                  Welcome back,{' '}
-                  <span className="text-foreground font-medium">
-                    {data?.user.name}
-                  </span>
-                </p>
-              )}
-            </div>
-            <HeaderTimer />
-            <SyncIndicator />
-            <ThemeSwitcher />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={handleSignOut}
-                  className="text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
-                  aria-label="Sign out"
-                >
-                  <LogOut className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>
-                Sign out
-              </TooltipContent>
-            </Tooltip>
-          </header>
-          <div
-            data-scroll-restoration-id="app-content"
-            className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 sm:p-6 pb-20 sm:pb-6"
-          >
-            <StartFocusProvider>
-              <Outlet />
-            </StartFocusProvider>
-          </div>
-        </SidebarInset>
-      </main>
-    </SidebarProvider>
+      <StartFocusProvider>
+        <Frame
+          welcome={
+            isPending || isRefetching ? (
+              <span className="text-muted-foreground text-sm">Loading…</span>
+            ) : (
+              <p className="text-sm truncate text-muted-foreground">
+                Welcome back,{' '}
+                <span className="text-foreground font-medium">
+                  {data?.user.name}
+                </span>
+              </p>
+            )
+          }
+          tools={
+            <>
+              <HeaderTimer />
+              <SyncIndicator />
+              <ThemeSwitcher />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={handleSignOut}
+                    className="text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
+                    aria-label="Sign out"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={6}>
+                  Sign out
+                </TooltipContent>
+              </Tooltip>
+            </>
+          }
+        >
+          <Outlet />
+        </Frame>
+      </StartFocusProvider>
+    </>
   )
 }

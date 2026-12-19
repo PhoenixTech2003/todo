@@ -1,0 +1,358 @@
+/* The same task level fits the paper toolbar and the island window. */
+.task-level {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 9px;
+  font-family: Nunito, sans-serif;
+  & svg {
+    width: 34px;
+  }
+  & .level {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+  & strong {
+    font-size: 14px;
+    font-weight: 950;
+  }
+  & span {
+    opacity: 0.78;
+  }
+  & .xp-track {
+    height: 5px;
+    margin-top: 4px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+  & .xp-track div {
+    background: linear-gradient(100deg, #ec8925, #ffcb5b);
+    height: 100%;
+    border-radius: inherit;
+    transition: width 0.28s;
+  }
+}
+.isle-workspace {
+  position: relative;
+  isolation: isolate;
+}
+.island[inert] > :not(canvas) {
+  visibility: hidden;
+}
+.isle-workspace .isle-actions {
+  gap: 8px;
+}
+.places-menu {
+  font:
+    800 15px Nunito,
+    sans-serif;
+  width: min(335px, 94vw);
+  padding: 14px;
+  border-radius: 20px;
+  & > p {
+    padding: 4px 9px 11px;
+  }
+  & nav {
+    padding-block: 6px;
+    border-block: 1px solid var(--border);
+  }
+  & nav a {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 9px;
+    border-radius: 10px;
+  }
+  & nav a:hover,
+  & nav a:focus-visible {
+    background: var(--accent);
+  }
+  & nav span {
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted-foreground);
+  }
+  & .place-tools {
+    justify-content: space-between;
+    padding-top: 12px;
+    flex-wrap: wrap;
+  }
+}
+.place-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.place-backdrop {
+  position: absolute;
+  inset: 0;
+  background: #17103366;
+  display: grid;
+  place-items: center;
+}
+.place-window {
+  width: min(1360px, 88%);
+  height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  overflow: hidden;
+  color: #fffaef;
+  background: linear-gradient(135deg, #383158fa, #191735fa);
+  border: 1px solid #fff4d94a;
+  box-shadow:
+    0 26px 64px #160b32a3,
+    inset 0 1px 0 #ffffff30;
+  &[data-expanded='true'] {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+}
+.place-bar,
+.place-body > nav {
+  display: flex;
+  align-items: center;
+  & > :is(button, a) {
+    border-radius: 13px;
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    cursor: pointer;
+    flex: none;
+  }
+  & > :is(button, a):hover,
+  & > :is(button, a):focus-visible {
+    background: #ffffff22;
+  }
+  & :focus-visible {
+    outline-color: #ffdc8a;
+  }
+}
+.place-bar {
+  gap: 14px;
+  min-height: 64px;
+  padding: 8px 14px;
+  font:
+    800 15px Nunito,
+    sans-serif;
+  & > a {
+    background: #ffffff16;
+  }
+  & > strong {
+    font-size: 19px;
+    letter-spacing: -0.025em;
+    flex: 1;
+  }
+  & .switch-view {
+    font-size: 14px;
+    background: #ffffff13;
+  }
+  & .switch-view svg {
+    width: 17px;
+    height: 17px;
+  }
+  & .place-tools {
+    border-left: 1px solid #ffffff30;
+    padding-left: 14px;
+  }
+  & .place-tools > :is(button, a) {
+    color: #fff7ee;
+    border-color: #ffffff30;
+    cursor: pointer;
+  }
+  & .place-tools > button:hover {
+    background: #ffffff22;
+  }
+  & .place-tools a[href='/focus'] {
+    background: #ffffff1a;
+  }
+}
+.place-body {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  & > nav {
+    width: 66px;
+    padding: 4px 0 12px;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex: none;
+    scrollbar-width: thin;
+    & a {
+      color: #e5ddff;
+    }
+    & a[aria-current='page'] {
+      background: #ffda82;
+      color: #34204a;
+    }
+  }
+}
+.place-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 16px 0 0 0;
+  padding: 16px;
+  font-family: Nunito, sans-serif;
+  --background: #fcf7ed;
+  --foreground: #30233f;
+  --card: #fffcf7;
+  --muted-foreground: #73647d;
+  --primary: #ae4528;
+  --surface-sunken: #f0e7db;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 1150px) {
+  .place-window {
+    width: 95%;
+    height: 95dvh;
+  }
+  .place-bar {
+    gap: 9px;
+  }
+  .place-bar .place-tools > :is(button, a) > span:not(:only-child) {
+    display: none;
+  }
+  .place-bar .place-tools a[href='/focus'] {
+    max-width: 135px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 980px) {
+  .place-bar .switch-view span,
+  .isle-workspace .switch-view span {
+    display: none;
+  }
+  .isle-workspace .switch-view {
+    padding-inline: 12px;
+  }
+  .place-content {
+    padding: 8px;
+  }
+}
+@media (max-width: 850px) {
+  .place-window {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+  .place-bar .window-size,
+  .place-bar .place-tools,
+  .place-bar > strong,
+  .place-bar .clock-link {
+    display: none;
+  }
+  .place-bar {
+    justify-content: space-between;
+    min-height: 54px;
+    padding: 6px 10px;
+  }
+  .place-body {
+    flex-direction: column-reverse;
+  }
+  .place-body > nav {
+    width: 100%;
+    flex-direction: row;
+    overflow: auto;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .place-content {
+    border-radius: 0;
+  }
+}
+@media (max-width: 730px) {
+  .task-level {
+    gap: 5px;
+  }
+  .task-level .level {
+    gap: 4px;
+    flex-direction: column;
+    font-size: 10px;
+    line-height: 1;
+  }
+  .task-level strong {
+    font-size: 12px;
+  }
+  .task-level svg {
+    width: 26px;
+  }
+  [data-slot='sidebar-inset']:has(.task-level) > header {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  [data-slot='sidebar-inset']:has(.task-level) > header > div.flex-1 {
+    display: none;
+  }
+  [data-slot='sidebar-inset']:has(.task-level) > header > a[href='/focus'] {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-level .xp-track div {
+    transition: none;
+  }
+}
+.dark .place-content {
+  --background: #201e34;
+  --card: #2a263f;
+  --foreground: #fff7e6;
+  --muted-foreground: #c1b8d5;
+  --surface-sunken: #18152b;
+  --primary: #ff9979;
+  --primary-foreground: #291531;
+}
+.return-island {
+  display: none;
+}
+@media (min-width: 1260px) {
+  .place-backdrop {
+    background: linear-gradient(90deg, transparent 13%, #18103170 32%);
+  }
+  .place-window:not([data-expanded='true']) {
+    width: 74%;
+    margin-left: 21%;
+    height: 93dvh;
+  }
+  .return-island {
+    display: flex;
+    position: absolute;
+    bottom: 6vh;
+    left: 12%;
+    translate: -50% 0;
+    padding: 10px 17px;
+    background: #261e42ed;
+    border: 1px solid #fff4d961;
+    border-radius: 22px;
+    box-shadow: 0 6px 24px #1d163d66;
+    align-items: center;
+    gap: 9px;
+    color: #fff3d7;
+    font:
+      850 16px Nunito,
+      sans-serif;
+    &:hover {
+      background: #423161;
+    }
+  }
+}

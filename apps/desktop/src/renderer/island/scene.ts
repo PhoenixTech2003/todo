@@ -1,10 +1,16 @@
 import * as T from 'three'
+import { landmarks, nearby, type Place } from './landmarks'
 import { makeFox } from './fox'
 import { haloTexture, randomSequence } from './forms'
 import { paintSky } from './sky'
 import { fireX, fireZ, floorHeight, terrain, walkable } from './terrain'
 
-export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
+export function mountIsland(
+  canvas: HTMLCanvasElement,
+  sky: HTMLCanvasElement,
+  pins: HTMLElement,
+  visit: (place: Place) => void,
+) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
   renderer.shadowMap.enabled = true
@@ -14,7 +20,7 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
   renderer.shadowMap.needsUpdate = true
   const scene = new T.Scene()
   const halo = haloTexture()
-  const { world, fire, light, progress } = terrain(halo)
+  const { world, fire, light, progress, grow } = terrain(halo)
   const fox = makeFox(halo)
   scene.add(world, fox.player)
   const sun = new T.DirectionalLight('#ffdb9b', 2.28)
@@ -61,20 +67,66 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
     zoom = 1,
     scale = 1
   let dirty = true
+  let destination: Place | undefined
+  const markers = landmarks.map((place, i) => {
+    const { x, z, height, radius } = place
+    return {
+      place,
+      pin: pins.children[i] as HTMLButtonElement,
+      position: new T.Vector3(x, height + 0.48, z),
+      bounds: new T.Box3(new T.Vector3(x - radius, 0, z - radius), new T.Vector3(x + radius, height, z + radius)),
+    }
+  })
+  const ray = new T.Raycaster()
+  const hit = new T.Vector3()
+  function target(event: PointerEvent) {
+    const rect = canvas.getBoundingClientRect()
+    const pointer = new T.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((event.clientY - rect.top) / rect.height) * 2,
+    )
+    ray.setFromCamera(pointer, camera)
+    let closest: Place | undefined
+    let distance = Infinity
+    for (const { place, bounds } of markers) {
+      if (!ray.ray.intersectBox(bounds, hit)) continue
+      const d = hit.distanceTo(ray.ray.origin)
+      if (d < distance) {
+        distance = d
+        closest = place
+      }
+    }
+    return closest
+  }
   function frameCamera() {
     const width = canvas.clientWidth,
       height = canvas.clientHeight
     if (!width || !height) return
-    const panel = width > 840 ? T.MathUtils.clamp(width * 0.28, 314, 354) : 0
-    scale = Math.min((width - panel) / 14.65, height / 13.95) * zoom
+    // A wide window leaves the left quarter of the sky for the place being visited.
+    const closeUp = width >= 1260 ? destination : undefined
+    const panel = closeUp ? -0.76 * width : width > 840 ? T.MathUtils.clamp(width * 0.28, 314, 354) : 0
+    scale = closeUp
+      ? Math.min(height / 7.8, (width * 0.104) / Math.max(1.13, closeUp.radius * 1.3))
+      : Math.min((width - panel) / 14.65, height / 13.95) * zoom
     const size = height / scale
     camera.left = -(width + panel) / (2 * scale)
     camera.right = (width - panel) / (2 * scale)
     camera.top = size / 2
     camera.bottom = -size / 2
-    camera.position.set(19 * Math.sin(angle), 12.4, 19 * Math.cos(angle))
-    camera.lookAt(0, 0.39, 0)
+    const target = closeUp
+      ? new T.Vector3(closeUp.x, closeUp.height * 0.51, closeUp.z)
+      : new T.Vector3(0, 0.39, 0)
+    const turn = closeUp ? closeUp.x * 0.054 : angle
+    camera.position.set(19 * Math.sin(turn), 12, 19 * Math.cos(turn)).add(target)
+    camera.lookAt(target)
     camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    for (const { pin, position } of markers) {
+      const point = position.clone().project(camera)
+      pin.style.left = (point.x + 1) * 50 + '%'
+      pin.style.top = (1 - point.y) * 50 + '%'
+      pin.style.zIndex = String(Math.round((1 - point.z) * 100))
+    }
     dirty = true
   }
   const resize = new ResizeObserver(() => {
@@ -95,7 +147,7 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
   const controller = new AbortController()
   const { signal } = controller
   const keys = new Set<string>()
-  let drag: { x: number; angle: number } | undefined
+  let drag: { x: number; y: number; moved: boolean; angle: number } | undefined
   const controls = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
   window.addEventListener(
     'keydown',
@@ -105,11 +157,17 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
-        !controls.includes(key) ||
+        !!destination ||
+        (!controls.includes(key) && key !== 'e') ||
         (event.target instanceof HTMLElement &&
           event.target.closest('input, textarea, [contenteditable], [role=dialog]'))
       )
         return
+      if (key === 'e') {
+        const place = nearby(pos.x, pos.z)
+        if (!event.repeat && place) visit(place)
+        return
+      }
       event.preventDefault()
       keys.add(key)
     },
@@ -120,8 +178,9 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
   canvas.addEventListener(
     'pointerdown',
     (event) => {
+      if (event.button !== 0) return
       canvas.focus()
-      drag = { x: event.clientX, angle }
+      drag = { x: event.clientX, y: event.clientY, moved: false, angle }
       canvas.setPointerCapture(event.pointerId)
     },
     { signal },
@@ -129,9 +188,33 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
   canvas.addEventListener(
     'pointermove',
     (event) => {
-      if (!drag) return
+      if (!drag) {
+        const hovered = target(event)
+        canvas.style.cursor = hovered ? 'pointer' : ''
+        for (const { pin, place } of markers) pin.toggleAttribute('data-hover', place === hovered)
+        return
+      }
+      if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return
+      drag.moved = true
+      canvas.style.cursor = ''
       angle = drag.angle - (event.clientX - drag.x) * 0.008
       frameCamera()
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointerleave',
+    () => {
+      for (const { pin } of markers) pin.removeAttribute('data-hover')
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointerup',
+    (event) => {
+      if (!drag || drag.moved) return
+      const place = target(event)
+      if (place) visit(place)
     },
     { signal },
   )
@@ -157,7 +240,7 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
   const pos = fox.player.position
   function animate(now: number) {
     if (document.hidden || (now - last < (keys.size || drag ? 13 : 32) && !dirty)) return
-    if (reduced.matches && !dirty && !keys.size) return
+    if ((destination || reduced.matches) && !dirty && !keys.size) return
     const dt = Math.min((now - last) / 1000, 0.066)
     last = now
     const pressed = (key: string, arrow: string) => Number(keys.has(key) || keys.has(arrow))
@@ -171,6 +254,8 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
       if (walkable(nextX, pos.z)) pos.x = nextX
       if (walkable(pos.x, nextZ)) pos.z = nextZ
       pos.y = floorHeight(pos.x, pos.z)
+      const next = nearby(pos.x, pos.z)
+      for (const { pin, place } of markers) pin.toggleAttribute('data-near', next === place)
     }
     if (!reduced.matches) elapsed += dt
     const t = elapsed
@@ -225,8 +310,20 @@ export function mountIsland(canvas: HTMLCanvasElement, sky: HTMLCanvasElement) {
   renderer.setAnimationLoop(animate)
   return {
     zoom: changeZoom,
-    setProgress(fraction: number) {
+    setDestination(place?: Place) {
+      keys.clear()
+      destination = place
+      if (place) {
+        reward = 9
+        drag = undefined
+        for (const { pin } of markers) pin.removeAttribute('data-hover')
+      }
+      frameCamera()
+    },
+    setProgress(fraction: number, checkIns: number) {
       progress(fraction)
+      grow(checkIns)
+      renderer.shadowMap.needsUpdate = true
       dirty = true
     },
     reset() {
