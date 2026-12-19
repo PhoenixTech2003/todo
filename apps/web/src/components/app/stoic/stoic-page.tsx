@@ -64,7 +64,7 @@ function Today({ day, date }: { day: StoicDay; date: string }) {
       </p>
       <h3
         className={cn(
-          'text-3xl leading-tight font-black tracking-[-0.03em] sm:text-4xl',
+          'font-inscription max-w-[30ch] text-3xl leading-[1.25] sm:text-4xl',
           day.status !== 'pending' && 'text-muted-foreground',
         )}
       >

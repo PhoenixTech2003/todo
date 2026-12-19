@@ -11,6 +11,7 @@ import {
   Inter_700Bold,
   useFonts,
 } from '@expo-google-fonts/inter'
+import { Marcellus_400Regular } from '@expo-google-fonts/marcellus'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -39,6 +40,8 @@ export default function RootLayout() {
     InterMedium: Inter_500Medium,
     InterSemiBold: Inter_600SemiBold,
     InterBold: Inter_700Bold,
+    // The Stoic challenge's inscription face.
+    Marcellus: Marcellus_400Regular,
   })
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme
   const colors = palette[scheme]

@@ -192,3 +192,18 @@ export const POINTS: Record<Grade, number> = { A: 4, B: 3, C: 2, D: 1, F: 0 }
 /** The nearest grade to an average of points. */
 export const gradeOf = (points: number): Grade =>
   points >= 3.5 ? 'A' : points >= 2.5 ? 'B' : points >= 1.5 ? 'C' : points >= 0.5 ? 'D' : 'F'
+
+/**
+ * The challenge is drawn as a bronze tablet gone green with age, the same in
+ * light and dark, so it stands apart from the paper dockets around it.
+ */
+export const TABLET = {
+  patina: '#1F4A45',
+  /** Raised surfaces on the tablet: the secondary button, the done seal. */
+  patinaLight: '#2B5F57',
+  brass: '#C9A86A',
+  /** The inscription. */
+  stone: '#F1EADB',
+  /** Quieter lines: the lesson, the status. */
+  faded: '#9FBDB5',
+} as const

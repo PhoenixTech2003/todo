@@ -62,8 +62,8 @@ function Today({ day, date }: { day: StoicDay; date: string }) {
         {group.title} · {KINDS[challenge.kind]} · {LEVELS[challenge.level]}
       </Caption>
       <Text
-        className="text-[26px] font-sans-bold leading-8 tracking-[-0.6px]"
-        style={{ color: pending ? theme.foreground : theme.mutedForeground }}
+        className="text-[26px] leading-[34px]"
+        style={{ fontFamily: 'Marcellus', color: pending ? theme.foreground : theme.mutedForeground }}
       >
         {challenge.text}
       </Text>

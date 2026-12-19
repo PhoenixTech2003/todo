@@ -26,6 +26,7 @@
         "@better-auth/expo": "~1.6.15",
         "@convex-dev/better-auth": "^0.12.5",
         "@expo-google-fonts/inter": "^0.4.2",
+        "@expo-google-fonts/marcellus": "^0.4.1",
         "@expo/ui": "~57.0.21",
         "@legendapp/state": "3.0.0-beta.48",
         "@react-native-community/datetimepicker": "9.1.0",
@@ -589,6 +590,8 @@
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
     "@expo-google-fonts/inter": ["@expo-google-fonts/inter@0.4.2", "", {}, "sha512-syfiImMaDmq7cFi0of+waE2M4uSCyd16zgyWxdPOY7fN2VBmSLKEzkfbZgeOjJq61kSqPBNNtXjggiQiSD6gMQ=="],
+
+    "@expo-google-fonts/marcellus": ["@expo-google-fonts/marcellus@0.4.1", "", {}, "sha512-oSi/MHPkzy8WXTv1ii71zRZq5NyLbb73dNhQf7zJTZkuar9pUqUeutii9IqzXYEkCyR+auq5Fz8zbFO2zkHaaA=="],
 
     "@expo-google-fonts/material-symbols": ["@expo-google-fonts/material-symbols@0.4.48", "", {}, "sha512-aZztj44PyA/sj3TXSwwpLJwqMlTUJ49okbZJYURzEcuERxMQB0KbX7RrLBi8WJnuWz5HFOLlTRxORrJfNnUPNQ=="],
 
