@@ -292,11 +292,6 @@ export const selectors = {
         result[row.completedDate!] = (result[row.completedDate!] ?? 0) + 1
     return result
   },
-  getWeekCompletions: (r: Replica, a: { startDate: string; endDate: string }) =>
-    checkInRows(r).filter(
-      (row) =>
-        row.completedDate! >= a.startDate && row.completedDate! <= a.endDate,
-    ).length,
   getHabitCompletions: (
     r: Replica,
     a: { habitId: string; startDate: string; endDate: string },

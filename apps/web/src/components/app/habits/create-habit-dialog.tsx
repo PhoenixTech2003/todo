@@ -33,13 +33,13 @@ export function CreateHabitDialog() {
   return (
     <>
       <Button
-        variant="outline"
+        variant="default"
         size="sm"
         onClick={() => setOpen(true)}
-        className="gap-2 h-8 px-3 rounded-md text-xs"
+        className="h-10 gap-1.5 rounded-xl px-3"
       >
         <Plus className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">New Habit</span>
+        New habit
       </Button>
 
       <EntrySlip

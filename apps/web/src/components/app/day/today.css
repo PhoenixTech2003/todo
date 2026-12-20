@@ -78,23 +78,6 @@
   align-items: start;
   margin-top: 24px;
 }
-/* Habits: a row of figures above the Today-style columns. */
-.habit-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-.habit-columns {
-  margin-top: 16px;
-}
-.panorama progress.day-progress {
-  width: min(18vw, 210px);
-}
-@media (max-width: 1050px) {
-  .habit-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 .daily-tool {
   padding: 20px;
   background: var(--card);

@@ -1,4 +1,4 @@
-import { format, subDays } from 'date-fns'
+import { format, startOfWeek, subDays } from 'date-fns'
 import { isPastDue } from '@todo/backend/convex/todos/due'
 import {
   byPriorityThenDue,
@@ -270,11 +270,16 @@ export const selectors = {
   getHabitsWithStatus: (
     r: Replica,
     a: { today: string },
-  ): Array<HabitWithStatus> =>
-    rows(r, 'habits').map((row) => {
+  ): Array<HabitWithStatus & { checkedInThisWeek: boolean }> => {
+    const weekStart = format(
+      startOfWeek(new Date(a.today + 'T12:00:00'), { weekStartsOn: 1 }),
+      'yyyy-MM-dd',
+    )
+    const completions = completionRows(r)
+    return rows(r, 'habits').map((row) => {
       const dates = [
         ...new Set(
-          completionRows(r)
+          completions
             .filter((c) => c.habitId === row.id)
             .map((c) => c.completedDate!),
         ),
@@ -290,6 +295,7 @@ export const selectors = {
           ...doc<'habits'>(row),
           totalCompletions: dates.length,
           currentStreak: run.current,
+          checkedInThisWeek: false,
           longestStreak: run.longest,
           completedToday: done.has(a.today),
           ...computeHabitXp({
@@ -326,6 +332,9 @@ export const selectors = {
         totalCompletions: dates.length,
         currentStreak,
         longestStreak,
+        checkedInThisWeek: dates.some(
+          (date) => date >= weekStart && date <= a.today,
+        ),
         completedToday: done.has(a.today),
         ...computeHabitXp({
           frequency: row.frequency!,
@@ -335,7 +344,8 @@ export const selectors = {
           today: a.today,
         }),
       }
-    }),
+    })
+  },
   getActivityData: (r: Replica, a: { startDate: string; endDate: string }) => {
     const result: Record<string, number> = {}
     for (const row of checkInRows(r))

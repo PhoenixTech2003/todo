@@ -1,10 +1,18 @@
 import { Text } from '@/components/typography'
 import { endOfWeek, format, startOfWeek, subDays } from 'date-fns'
 import { router } from 'expo-router'
-import { Bell, BellRing, Flame, Plus, Target } from 'lucide-react-native'
+import {
+  Bell,
+  BellRing,
+  Check,
+  Flame,
+  Plus,
+  Target,
+  X,
+} from 'lucide-react-native'
 import { Pressable, View } from 'react-native'
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated'
-import { useValue } from '@legendapp/state/react'
+import { useObservable, useValue } from '@legendapp/state/react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
 import {
   CATEGORY_META,
@@ -20,6 +28,7 @@ import {
   IconButton,
   Caption,
   Screen,
+  Segmented,
 } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useTheme } from '@/lib/theme'
@@ -37,7 +46,8 @@ import type { HabitWithStatus } from '@/types/global'
 const WEEKS_SHOWN = 17
 
 export default function Habits() {
-  const theme = useTheme()
+  const view$ = useObservable<'check' | 'progress'>('check')
+  const view = useValue(view$)
   const now = new Date(useValue(useReplica().clock$))
   const today = format(now, 'yyyy-MM-dd')
   const allHabits = useLocalQuery('getHabitsWithStatus', { today })
@@ -45,34 +55,23 @@ export default function Habits() {
   const breaking = allHabits.filter((h) => h.goal === 'break')
   const loading = useFirstSync()
   const page = usePages(habits)
-  const activity = useLocalQuery('getActivityData', {
-    startDate: format(subDays(now, 364), 'yyyy-MM-dd'),
-    endDate: today,
-  })
-  const weekCompletions = useLocalQuery('getWeekCompletions', {
-    startDate: format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
-    endDate: format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
-  })
-  const doneToday = habits.filter((h) => h.completedToday).length
-  const totalXP = allHabits.reduce((sum, h) => sum + h.xp, 0)
-  const level = getLevel(totalXP)
-  const run = computeRun(activity, today)
-  const weeklyRate = habits.length
-    ? Math.round((weekCompletions / (habits.length * 7)) * 100)
-    : 0
+  const done = habits.filter((h) =>
+    h.frequency === 'weekly' ? h.checkedInThisWeek : h.completedToday,
+  ).length
   const create = () => router.push('/habit-new')
 
   return (
-    <Screen scene="meadow"
+    <Screen
+      scene="meadow"
       title="Habits"
       subtitle={
         habits.length === 0
           ? breaking.length
-            ? 'Every quiet day counts as a clean one.'
-            : 'One mark a day is the whole method.'
-          : doneToday === habits.length
-            ? 'All marked. The day is closed.'
-            : `${habits.length - doneToday} left to mark today`
+            ? 'Only log a slip if it happens.'
+            : 'Start with one small change.'
+          : done === habits.length
+            ? 'All goals met for today'
+            : `${done} of ${habits.length} goals met`
       }
       actions={
         <IconButton
@@ -95,69 +94,124 @@ export default function Habits() {
           body="Pick one small thing to do every day or every week, or one you want to stop doing."
           action={<Button label="Add a habit" onPress={create} />}
         />
-      ) : habits.length === 0 ? (
-        <Breaking habits={breaking} today={today} now={now} />
       ) : (
         <>
-          {/* The run: consecutive days with at least one mark. */}
-          <Docket className="gap-5 p-6">
-            <View className="flex-row flex-wrap items-end justify-between gap-x-5 gap-y-2">
-              <View className="max-w-full">
-                <Caption className="text-primary uppercase tracking-[2px]">
-                  Your momentum
-                </Caption>
-                <View className="flex-row flex-wrap items-baseline gap-x-2">
-                  <Text className="text-[64px] font-sans-semibold leading-[80px] tracking-[-2px] text-foreground">
-                    {run.length}
-                  </Text>
-                  <Text className="text-sm leading-6 text-muted-foreground">
-                    {run.length === 1 ? 'day' : 'days'}
-                  </Text>
-                </View>
-              </View>
-              <View className="items-end gap-1">
-                <Caption>longest {run.longest}d</Caption>
-                <Caption>this week {weeklyRate}%</Caption>
-              </View>
-            </View>
-            <ActivityGrid activity={activity} today={now} />
-            <View className="gap-1.5">
-              <View className="flex-row justify-between">
-                <Text className="text-[13px] font-sans-semibold text-foreground">
-                  Level {level.level} · {level.title}
-                </Text>
-                <Caption>
-                  {level.xpInLevel}/{level.xpNeeded} XP
-                </Caption>
-              </View>
-              <View className="h-2 overflow-hidden rounded-full bg-sunken">
-                <View
-                  className="h-full rounded-full bg-primary"
-                  style={{ width: `${level.progress}%` }}
-                />
-              </View>
-            </View>
-          </Docket>
-
-          <Docket>
-            <DocketHeader label="Today" count={doneToday} />
-            {page.visible.map((habit) => (
-              <HabitRow key={habit._id} habit={habit} today={today} now={now} />
-            ))}
-            <Pager page={page.controls} />
-          </Docket>
-          {breaking.length > 0 && (
-            <Breaking habits={breaking} today={today} now={now} />
+          <Segmented
+            value$={view$}
+            options={[
+              { value: 'check', label: 'Check-ins' },
+              { value: 'progress', label: 'Progress' },
+            ]}
+          />
+          {view === 'progress' ? (
+            <Progress habits={allHabits} now={now} today={today} />
+          ) : (
+            <>
+              {habits.length > 0 && (
+                <Docket>
+                  <DocketHeader label="Building" count={habits.length} />
+                  {page.visible.map((habit) => (
+                    <HabitRow
+                      key={habit._id}
+                      habit={habit}
+                      today={today}
+                      now={now}
+                    />
+                  ))}
+                  <Pager page={page.controls} />
+                </Docket>
+              )}
+              {breaking.length > 0 && (
+                <Breaking habits={breaking} today={today} now={now} />
+              )}
+              <Caption className="text-center">
+                Tap a habit for details or hold to remove it.
+              </Caption>
+            </>
           )}
-          <Caption
-            className="text-center"
-            style={{ color: theme.mutedForeground }}
-          >
-            Tap a habit for its details; long-press to remove it.
-          </Caption>
         </>
       )}
     </Screen>
+  )
+}
+
+function Progress({
+  habits,
+  now,
+  today,
+}: {
+  habits: Array<HabitWithStatus>
+  now: Date
+  today: string
+}) {
+  const activity = useLocalQuery('getActivityData', {
+    startDate: format(subDays(now, 364), 'yyyy-MM-dd'),
+    endDate: today,
+  })
+  const weekCompletions = useLocalQuery('getWeekCompletions', {
+    startDate: format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
+    endDate: format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
+  })
+  const totalXP = habits.reduce((sum, h) => sum + h.xp, 0)
+  const level = getLevel(totalXP)
+  const run = computeRun(activity, today)
+
+  const breaking = habits.filter((h) => h.goal === 'break')
+  const count = habits.length - breaking.length
+  return (
+    <>
+      {count > 0 && (
+        <Docket className="gap-4 p-5">
+          <View className="flex-row items-center gap-2">
+            <Flame color="#f97316" size={20} />
+            <Text className="font-sans-semibold text-xl text-foreground">
+              {run.length}-day streak
+            </Text>
+          </View>
+          <Caption>
+            Best in 12 months · {run.longest}{' '}
+            {run.longest === 1 ? 'day' : 'days'}
+          </Caption>
+          <ActivityGrid activity={activity} today={now} />
+          <Caption>
+            {weekCompletions} {weekCompletions === 1 ? 'check-in' : 'check-ins'}{' '}
+            since Monday
+          </Caption>
+        </Docket>
+      )}
+      {breaking.length > 0 && (
+        <Docket className="gap-3 p-5">
+          <Text className="text-lg font-sans-semibold text-foreground">
+            Clean days in a row
+          </Text>
+          {breaking.map((h) => (
+            <View key={h._id} className="flex-row items-center gap-2">
+              <Text className="flex-1 text-sm text-foreground">{h.title}</Text>
+              <Caption>
+                {h.currentStreak} now · {h.longestStreak} best
+              </Caption>
+            </View>
+          ))}
+        </Docket>
+      )}
+      <Docket className="gap-3 p-5">
+        <Text className="text-lg font-sans-semibold text-foreground">
+          Level {level.level} · {level.title}
+        </Text>
+        <View className="h-2 overflow-hidden rounded-full bg-sunken">
+          <View
+            className="h-full rounded-full bg-primary"
+            style={{ width: `${level.progress}%` }}
+          />
+        </View>
+        <View className="flex-row flex-wrap justify-between gap-2">
+          <Caption>{totalXP} XP</Caption>
+          <Caption>
+            {Math.max(0, level.xpNeeded - level.xpInLevel)} XP to next level
+          </Caption>
+        </View>
+      </Docket>
+    </>
   )
 }
 
@@ -173,10 +227,7 @@ function Breaking({
 }) {
   return (
     <Docket>
-      <DocketHeader
-        label="Breaking"
-        count={habits.filter((h) => h.completedToday).length}
-      />
+      <DocketHeader label="Breaking" count={habits.length} />
       {habits.map((habit) => (
         <BreakRow key={habit._id} habit={habit} today={today} now={now} />
       ))}
@@ -230,7 +281,7 @@ function BreakRow({
             },
           ])
         }
-        className="gap-4 border-t border-hairline px-5 py-5"
+        className="gap-3 border-t border-hairline px-4 py-4"
       >
         <View className="flex-row items-center gap-3">
           <View className="min-w-0 flex-1">
@@ -242,7 +293,7 @@ function BreakRow({
             </Text>
             <View className="mt-0.5 flex-row items-center gap-1">
               <Icon size={11} color={categoryColor} />
-              <Caption className="text-[10px]">
+              <Caption className="text-[11px]">
                 {meta.label} · breaking · {habit.xp} XP
               </Caption>
             </View>
@@ -298,18 +349,24 @@ function BreakRow({
                 className="min-h-11 flex-1 items-center gap-1.5"
               >
                 <View
-                  className="h-6 w-full rounded-lg"
+                  className="h-7 w-full items-center justify-center rounded-lg"
                   style={{
                     backgroundColor: slipped
                       ? theme.destructive
                       : clean
-                        ? categoryColor
+                        ? theme.success
                         : theme.sunken,
                   }}
-                />
+                >
+                  {slipped ? (
+                    <X size={15} color={theme.card} />
+                  ) : clean ? (
+                    <Check size={15} color={theme.card} />
+                  ) : null}
+                </View>
                 <Caption
                   className={cn(
-                    'text-[9px]',
+                    'text-[11px]',
                     key === today && 'text-foreground',
                   )}
                 >
@@ -388,7 +445,7 @@ function HabitRow({
   today,
   now,
 }: {
-  habit: HabitWithStatus
+  habit: HabitWithStatus & { checkedInThisWeek: boolean }
   today: string
   now: Date
 }) {
@@ -428,7 +485,7 @@ function HabitRow({
             },
           ])
         }
-        className="gap-4 border-t border-hairline px-5 py-5"
+        className="gap-3 border-t border-hairline px-4 py-4"
       >
         <View className="flex-row items-center gap-3">
           <Checkbox
@@ -440,17 +497,17 @@ function HabitRow({
           <View className="min-w-0 flex-1">
             <Text
               numberOfLines={1}
-              className={cn(
-                'text-[16px] font-sans-semibold text-foreground',
-                habit.completedToday && 'text-muted-foreground line-through',
-              )}
+              className="text-[16px] font-sans-semibold text-foreground"
             >
               {habit.title}
             </Text>
             <View className="mt-0.5 flex-row items-center gap-1">
               <Icon size={11} color={categoryColor} />
-              <Caption className="text-[10px]">
-                {meta.label} · {habit.frequency} · {habit.xp} XP
+              <Caption className="text-[11px]">
+                {meta.label} ·{' '}
+                {habit.frequency === 'weekly' && habit.checkedInThisWeek
+                  ? 'Met this week'
+                  : habit.frequency}
               </Caption>
             </View>
           </View>
@@ -507,7 +564,7 @@ function HabitRow({
             {decaying
               ? `−${habit.missedStreak}${unit}`
               : habit.currentStreak > 0
-                ? `${habit.currentStreak}${unit}`
+                ? `${habit.currentStreak}d`
                 : ''}
           </Text>
         </View>
@@ -525,14 +582,16 @@ function HabitRow({
                 className="min-h-11 flex-1 items-center gap-1.5"
               >
                 <View
-                  className="h-6 w-full rounded-lg"
+                  className="h-7 w-full items-center justify-center rounded-lg"
                   style={{
-                    backgroundColor: marked ? categoryColor : theme.sunken,
+                    backgroundColor: marked ? theme.success : theme.sunken,
                   }}
-                />
+                >
+                  {marked && <Check size={15} color={theme.card} />}
+                </View>
                 <Caption
                   className={cn(
-                    'text-[9px]',
+                    'text-[11px]',
                     key === today && 'text-foreground',
                   )}
                 >

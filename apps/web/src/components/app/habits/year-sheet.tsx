@@ -14,7 +14,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 
-const MAX_CELL = 16
+const MAX_CELL = 20
 const MIN_CELL = 6
 const GAP = 2
 const MONTH_GAP = 5
@@ -22,12 +22,8 @@ const MONTH_GAP = 5
 const PAD_X = 32
 const DAY_LABEL_W = 26
 
-/**
- * Ink density, five steps. The record is printed in the same ink the marks are
- * struck in — colour on this page means one thing only, and it means today.
- */
 const INK = [6, 17, 32, 52, 80].map(
-  (pct) => `color-mix(in srgb, var(--foreground) ${pct}%, transparent)`,
+  (pct) => `color-mix(in srgb, var(--chart-3) ${pct}%, transparent)`,
 )
 
 function inkFor(count: number, totalHabits: number): string {
@@ -39,15 +35,12 @@ function inkFor(count: number, totalHabits: number): string {
   return INK[1]
 }
 
-/**
- * The year, printed. Weeks run down the columns, months are pulled apart by a
- * hair so the eye can find its way, and the only coloured cell on the sheet is
- * today's.
- */
 export function YearSheet({
+  today,
   activityData,
   totalHabits,
 }: {
+  today: string
   activityData: Record<string, number>
   totalHabits: number
 }) {
@@ -64,8 +57,7 @@ export function YearSheet({
     return () => observer.disconnect()
   }, [])
   const { weeks, monthLabels, todayStr } = useMemo(() => {
-    const now = new Date()
-    const today = format(now, 'yyyy-MM-dd')
+    const now = new Date(today + 'T12:00:00')
     const gridStart = startOfWeek(subDays(now, 364), { weekStartsOn: 1 })
     const gridEnd = endOfWeek(now, { weekStartsOn: 1 })
     const allDays = eachDayOfInterval({ start: gridStart, end: gridEnd })
@@ -87,7 +79,7 @@ export function YearSheet({
     })
 
     return { weeks: grid, monthLabels: labels, todayStr: today }
-  }, [])
+  }, [today])
 
   // Cells shrink to fit the card; only below MIN_CELL does the strip scroll.
   const months = monthLabels.filter((l, i) => l !== null && i > 0).length
@@ -127,7 +119,7 @@ export function YearSheet({
             style={{ width: CELL, marginLeft: offsetFor(i) }}
           >
             {label && (
-              <span className="label-meta whitespace-nowrap text-muted-foreground/60">
+              <span className="label-meta whitespace-nowrap text-muted-foreground">
                 {label}
               </span>
             )}
@@ -146,7 +138,7 @@ export function YearSheet({
               className="flex items-center justify-end"
               style={{ height: CELL }}
             >
-              <span className="label-meta pr-1 leading-none text-muted-foreground/45">
+              <span className="label-meta pr-1 leading-none text-muted-foreground">
                 {label}
               </span>
             </div>
@@ -177,7 +169,7 @@ export function YearSheet({
                       style={{
                         width: CELL,
                         height: CELL,
-                        borderRadius: 1.5,
+                        borderRadius: 3,
                         background:
                           isToday && count > 0
                             ? 'var(--primary)'
@@ -200,7 +192,6 @@ export function YearSheet({
           </div>
         ))}
       </div>
-
     </div>
   )
 }
@@ -209,14 +200,14 @@ export function YearSheet({
 export function InkLegend() {
   return (
     <span className="flex items-center gap-1.5">
-      <span className="label-meta text-muted-foreground/45">None</span>
+      <span className="label-meta text-muted-foreground">None</span>
       {INK.map((ink) => (
         <span
           key={ink}
-          style={{ width: 9, height: 9, borderRadius: 1.5, background: ink }}
+          style={{ width: 9, height: 9, borderRadius: 3, background: ink }}
         />
       ))}
-      <span className="label-meta text-muted-foreground/45">All</span>
+      <span className="label-meta text-muted-foreground">All</span>
     </span>
   )
 }

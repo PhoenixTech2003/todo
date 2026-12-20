@@ -1,244 +1,206 @@
 import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { motion } from 'motion/react'
-import { format, subDays } from 'date-fns'
-import { Check, Trash2 } from 'lucide-react'
+import { format } from 'date-fns'
+import { Check, Flame, Minus, Plus, Target, X } from 'lucide-react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
-import { CATEGORY_FILL, CATEGORY_META } from './habit-helpers'
+import { CATEGORY_META } from './habit-helpers'
+import { SlipLogger } from './slip-logger'
 import type { HabitWithStatus } from '@/types/global'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { cn } from '@/lib/utils'
 
-/**
- * A habit is a ruled line in the record, not a card: name on the left, a
- * leader carrying the eye across, its standing on the right. The only control
- * is the slot where today's mark goes.
- */
-export function HabitRow({
-  habit,
-  index,
+type Habit = HabitWithStatus & { checkedInThisWeek: boolean }
+type Week = { days: Array<Date>; today: string }
+
+export function HabitGroup({
+  habits,
+  days,
   today,
-}: {
-  habit: HabitWithStatus
-  index: number
-  today: string
-}) {
-  const toggle = useLocalMutation('toggleHabitCompletion')
-  const deleteHabit = useLocalMutation('deleteHabit')
-  const completedToday = habit.completedToday
-  const meta = CATEGORY_META[habit.category]
-  const Icon = meta.icon
-  const decaying = isDecaying(habit)
-  const missedUnit = habit.frequency === 'weekly' ? 'w' : 'd'
-
-  function handleToggle() {
-    void toggle({ habitId: habit._id, date: today, completed: !completedToday })
-  }
-
-  function handleDelete() {
-    void deleteHabit({ habitId: habit._id })
-    toast.success('Habit removed on this device')
-  }
-
+}: Week & { habits: Array<Habit> }) {
+  const breaking = habits[0].goal === 'break'
+  const title = breaking ? 'Breaking' : 'Building'
   return (
-    <>
-      <motion.li
-        layout
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{
-          duration: 0.24,
-          delay: index * 0.035,
-          ease: [0.22, 1, 0.36, 1],
-        }}
-        className="group/row relative flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hairline py-3.5 pr-1 transition-colors duration-200 last:border-b-0 hover:bg-accent/45 sm:flex-nowrap sm:gap-4"
-      >
-        <button
-          onClick={handleToggle}
-          aria-pressed={completedToday}
-          className="-my-1 flex shrink-0 items-center justify-center rounded-sm px-2 py-1 transition-transform duration-100 active:translate-y-px disabled:opacity-60"
-          aria-label={
-            completedToday ? `Unmark ${habit.title} for today` : `Mark ${habit.title} done today`
-          }
-        >
-          <span
-            className={cn(
-              'size-6 rounded-full grid place-items-center border',
-              completedToday
-                ? 'bg-chart-3 border-chart-3 text-background'
-                : 'border-input hover:border-primary',
-            )}
-          >
-            {completedToday && <Check size={16} />}
-          </span>
-        </button>
-
-        <Link
-          to="/habits/$habitId"
-          params={{ habitId: habit._id }}
-          className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm text-left"
-          aria-label={`Open ${habit.title}`}
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <span
-              className={cn(
-                'min-w-0 truncate text-[15px] leading-snug font-semibold transition-colors duration-200',
-                completedToday
-                  ? 'text-muted-foreground line-through decoration-primary/70 decoration-[1.5px]'
-                  : 'text-foreground',
-              )}
-            >
-              {habit.title}
-            </span>
-            {habit.focus && (
-              <span className="shrink-0 rounded-full bg-chart-3/15 px-2 py-0.5 text-[11px] font-semibold text-chart-3">
-                In focus
-              </span>
-            )}
-          </span>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Icon className={cn('size-3.5', meta.accent)} />
-            {meta.label}
-          </span>
-        </Link>
-
-        <WeekStrip habit={habit} today={today} />
-
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <Standing
-            streak={habit.currentStreak}
-            missed={habit.missedStreak}
-            unit={missedUnit}
-            decaying={decaying}
-            graceLeft={habit.graceLeft}
-            decayXp={habit.decayXp}
-          />
-
-          <button
-            onClick={handleDelete}
-            className="rounded-sm p-1.5 text-muted-foreground/0 transition-colors duration-200 group-hover/row:text-muted-foreground/45 hover:!text-destructive focus-visible:text-destructive"
-            aria-label={`Remove ${habit.title}`}
-          >
-            <Trash2 className="size-3.5" />
-          </button>
-        </div>
-      </motion.li>
-    </>
+    <section
+      aria-label={title}
+      data-breaking={breaking}
+      className="habit-group"
+    >
+      <div className="habit-line habit-dates">
+        <h2>
+          {title}
+          <span>{habits.length}</span>
+        </h2>
+        {days.map((day) => (
+          <time key={day.getTime()} dateTime={format(day, 'yyyy-MM-dd')}>
+            {format(day, 'yyyy-MM-dd') === today
+              ? 'Today'
+              : format(day, 'EEE d')}
+          </time>
+        ))}
+      </div>
+      <ul>
+        {habits.map((habit) => (
+          <HabitRow key={habit._id} habit={habit} days={days} today={today} />
+        ))}
+      </ul>
+    </section>
   )
 }
 
-/**
- * The right-hand figure. A live run counts up in ink; a habit that has spent
- * its grace counts down in red. A habit that is simply new says nothing.
- */
-function Standing({
-  streak,
-  missed,
-  unit,
-  decaying,
-  graceLeft,
-  decayXp,
-}: {
-  streak: number
-  missed: number
-  unit: string
-  decaying: boolean
-  graceLeft: number
-  decayXp: number
-}) {
-  if (streak > 0) {
-    return (
-      <span
-        data-numeric
-        title={`${streak} in a row`}
-        className={cn(
-          'font-mono text-xs font-semibold tabular-nums',
-          streak >= 7 ? 'text-foreground' : 'text-muted-foreground',
-        )}
-      >
-        {streak}
-        <span className="font-normal text-muted-foreground/60">{unit}</span>
-      </span>
-    )
-  }
-
-  if (missed > 0) {
-    return (
-      <span
-        data-numeric
-        title={
-          decaying
-            ? `Draining ${decayXp} XP — ${missed} missed`
-            : `${graceLeft} more missed and XP starts draining`
-        }
-        className={cn(
-          'font-mono text-xs font-semibold tabular-nums',
-          decaying ? 'text-destructive' : 'text-muted-foreground/60',
-        )}
-      >
-        −{missed}
-        <span className="font-normal opacity-60">{unit}</span>
-      </span>
-    )
-  }
-
-  return <span className="w-6" aria-hidden="true" />
-}
-
-/**
- * The last seven days, oldest first. Any of them can be marked or unmarked —
- * a day missed in the app is often a day done but not recorded.
- */
-function WeekStrip({ habit, today }: { habit: HabitWithStatus; today: string }) {
+function HabitRow({ habit, days, today }: Week & { habit: Habit }) {
   const toggle = useLocalMutation('toggleHabitCompletion')
-  const anchor = new Date(`${today}T12:00:00`)
-  const days = Array.from({ length: 7 }, (_, i) => subDays(anchor, 6 - i))
+  const [logging, setLogging] = useState<string | null>(null)
   const marked = useLocalQuery('getHabitCompletions', {
     habitId: habit._id,
     startDate: format(days[0], 'yyyy-MM-dd'),
     endDate: today,
   })
-
+  const meta = CATEGORY_META[habit.category]
+  const breaking = habit.goal === 'break'
+  const started = format(habit._creationTime, 'yyyy-MM-dd')
+  const weekly = habit.frequency === 'weekly'
+  const streak = habit.currentStreak
   return (
-    <div
-      role="group"
-      aria-label={`${habit.title}, last seven days`}
-      className="order-last flex w-full gap-1 pl-10 sm:order-none sm:w-auto sm:pl-0"
-    >
+    <li className="habit-line">
+      <Link
+        to="/habits/$habitId"
+        params={{ habitId: habit._id }}
+        aria-label={`Open ${habit.title}`}
+        className="habit-name"
+      >
+        <span
+          title={meta.label}
+          className={cn('habit-icon', meta.bg, meta.accent)}
+        >
+          <meta.icon size={20} />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate font-semibold" title={habit.title}>
+            {habit.title}
+          </span>
+          <span className="habit-note">
+            {habit.focus && (
+              <Target
+                size={14}
+                className="text-primary"
+                aria-label="In focus"
+              />
+            )}
+            {breaking
+              ? `${streak} ${streak === 1 ? 'day' : 'days'} clean`
+              : weekly
+                ? habit.checkedInThisWeek
+                  ? 'Met this week'
+                  : 'Weekly'
+                : 'Daily'}
+            {isDecaying(habit) && habit.decayXp > 0 ? (
+              <span className="text-destructive">−{habit.decayXp} XP</span>
+            ) : (
+              !breaking &&
+              !weekly &&
+              streak > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <Flame size={13} className="text-orange-500" />
+                  {streak} {streak === 1 ? 'day' : 'days'}
+                </span>
+              )
+            )}
+          </span>
+        </span>
+      </Link>
       {days.map((day) => {
         const key = format(day, 'yyyy-MM-dd')
+        const current = key === today
         const done = marked.includes(key)
-        const isToday = key === today
-        return (
+        const clean = breaking && !done && !current && key >= started
+        const date = current ? 'today' : format(day, 'EEEE d MMMM')
+        const extra = current && weekly && habit.checkedInThisWeek && !done
+        const action = extra
+          ? 'Add extra check-in for'
+          : breaking
+            ? done
+              ? 'Undo slip'
+              : 'Log slip'
+            : done
+              ? 'Unmark'
+              : 'Check in'
+        const button = (
           <button
             key={key}
             type="button"
+            className="habit-cell"
+            data-state={
+              breaking
+                ? done
+                  ? 'slip'
+                  : clean
+                    ? 'clean'
+                    : 'open'
+                : done
+                  ? 'done'
+                  : 'open'
+            }
+            data-current={current}
+            aria-label={`${action} ${habit.title} ${date}`}
             aria-pressed={done}
-            aria-label={`${format(day, 'EEEE d MMMM')}: ${done ? 'marked' : 'not marked'}`}
-            title={format(day, 'EEE d MMM')}
-            onClick={() => void toggle({ habitId: habit._id, date: key, completed: !done })}
-            className="group/day flex w-6 flex-col items-center gap-1 rounded-sm py-0.5 focus-visible:outline-2 focus-visible:outline-ring"
+            title={`${format(day, 'EEE d MMM')} · ${clean ? 'Clean day · ' : ''}${action}`}
+            onClick={
+              breaking && !done
+                ? undefined
+                : () =>
+                    void toggle({
+                      habitId: habit._id,
+                      date: key,
+                      completed: !done,
+                    }).catch((e: Error) => toast.error(e.message))
+            }
           >
-            <span
-              className={cn(
-                'h-1.5 w-full rounded-full transition-colors duration-200',
-                done
-                  ? CATEGORY_FILL[habit.category]
-                  : 'bg-surface-sunken group-hover/day:bg-muted-foreground/25',
+            <span className="habit-stamp">
+              {current ? (
+                breaking ? (
+                  done ? (
+                    'Undo slip'
+                  ) : (
+                    'Log slip'
+                  )
+                ) : done ? (
+                  <>
+                    <Check size={16} /> Done
+                  </>
+                ) : (
+                  <>
+                    <Plus size={16} /> {extra ? 'Add extra' : 'Check in'}
+                  </>
+                )
+              ) : done && breaking ? (
+                <X size={16} />
+              ) : done || clean ? (
+                <Check size={16} strokeWidth={2.5} />
+              ) : (
+                <Minus size={12} />
               )}
-            />
-            <span
-              className={cn(
-                'font-mono text-[9px] leading-none',
-                isToday ? 'font-bold text-foreground' : 'text-muted-foreground/70',
-              )}
-            >
-              {format(day, 'EEEEE')}
             </span>
+            {!current && (
+              <span className="habit-weekday">{format(day, 'EEEEE')}</span>
+            )}
           </button>
         )
+        return breaking && !done ? (
+          <SlipLogger
+            key={key}
+            habitId={habit._id}
+            date={key}
+            today={today}
+            open={logging === key}
+            onOpenChange={(open) => setLogging(open ? key : null)}
+          >
+            {button}
+          </SlipLogger>
+        ) : (
+          button
+        )
       })}
-    </div>
+    </li>
   )
 }
