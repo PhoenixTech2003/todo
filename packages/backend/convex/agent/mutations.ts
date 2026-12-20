@@ -9,7 +9,7 @@ import { writeRecord } from '../sync/mutations'
 import { find } from '../sync/model'
 import { recurrenceValidator } from '../todos/recurrence'
 import { timeZoneOf } from '../wrapped/model'
-import { act, dueOf, dueText, instantsOf, replicaFor } from './model'
+import { act, dueOf, dueText, instantsOf, taskEdit } from './model'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 
@@ -139,9 +139,13 @@ export const updateTodo = internalMutation({
     description: v.optional(v.union(v.string(), v.null())),
   },
   handler: async (ctx, { owner, todoId, listId, description, ...edit }) => {
-    const todo = (await replicaFor(ctx, owner))[todoId]
-    if (!todo || todo.kind !== 'todos')
-      throw new ConvexError('No task with that ID')
+    const { item: todo, apply } = await taskEdit(
+      ctx,
+      owner,
+      'todos',
+      todoId,
+      listId,
+    )
     const changed = []
     const times = await reminders(ctx, owner, edit.reminders)
     if (
@@ -151,7 +155,7 @@ export const updateTodo = internalMutation({
       edit.recurrence !== undefined
     )
       changed.push(
-        ...(await act(ctx, owner, 'updateTodo', {
+        ...(await apply('updateTodo', {
           todoId,
           title: edit.title ?? todo.title ?? '',
           dueDate:
@@ -166,14 +170,14 @@ export const updateTodo = internalMutation({
       )
     else if (times)
       changed.push(
-        ...(await act(ctx, owner, 'setTodoReminders', {
+        ...(await apply('setTodoReminders', {
           todoId,
           reminders: times,
         })),
       )
     if (listId !== undefined)
       changed.push(
-        ...(await act(ctx, owner, 'moveTodoToList', {
+        ...(await apply('moveTodoToList', {
           todoId,
           listId: listId ?? undefined,
         })),
@@ -249,9 +253,12 @@ export const updateSubTask = internalMutation({
     reminders: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { owner, subTaskId, ...edit }) => {
-    const subTask = (await replicaFor(ctx, owner))[subTaskId]
-    if (!subTask || subTask.kind !== 'subTasks')
-      throw new ConvexError('No subtask with that ID')
+    const { item: subTask, apply } = await taskEdit(
+      ctx,
+      owner,
+      'subTasks',
+      subTaskId,
+    )
     const times = await reminders(ctx, owner, edit.reminders)
     if (
       times &&
@@ -260,11 +267,11 @@ export const updateSubTask = internalMutation({
       edit.due === undefined &&
       edit.priority === undefined
     )
-      return act(ctx, owner, 'setSubTaskReminders', {
+      return apply('setSubTaskReminders', {
         subTaskId,
         reminders: times,
       })
-    return act(ctx, owner, 'updateSubTask', {
+    return apply('updateSubTask', {
       subTaskId,
       title: edit.title ?? subTask.title ?? '',
       description:

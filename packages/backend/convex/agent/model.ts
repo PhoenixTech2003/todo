@@ -1,12 +1,12 @@
 import { ConvexError } from 'convex/values'
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
 import { changesFor } from '../sync/changes'
-import { find, record } from '../sync/model'
+import { find, parents, record } from '../sync/model'
 import { writeRecord } from '../sync/mutations'
-import { kinds } from '../sync/replica'
+import { isLive, kinds, parentId } from '../sync/replica'
 import { timeZoneOf } from '../wrapped/model'
 import type { ActionArgs } from '../sync/changes'
-import type { RecordData, Replica } from '../sync/replica'
+import type { Kind, RecordData, Replica } from '../sync/replica'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
@@ -20,7 +20,7 @@ import type { MutationCtx, QueryCtx } from '../_generated/server'
  * Every record but habit check-ins, which only `habitId`'s are loaded for:
  * no action reads another habit's.
  */
-export async function replicaFor(
+async function replicaFor(
   ctx: QueryCtx,
   owner: string,
   habitId?: string,
@@ -48,6 +48,47 @@ export async function replicaFor(
   return records
 }
 
+// Editing fields or moving a task only needs the item and its ancestors.
+// Completion, recurrence and deletion still need siblings or descendants.
+export async function taskEdit(
+  ctx: MutationCtx,
+  owner: string,
+  kind: 'todos' | 'subTasks',
+  id: string,
+  listId?: string | null,
+) {
+  const records: Replica = Object.create(null)
+  async function load(kind: Kind, id: string): Promise<void> {
+    if (records[id]) return
+    const row = await find(ctx, kind, owner, id)
+    if (!row) return
+    const item = await record(ctx, kind, row)
+    records[item.id] = item
+    const parent = parentId(item)
+    const relation = parents[kind]
+    if (parent && relation) await load(relation[1], parent)
+  }
+  await load(kind, id)
+  if (listId) await load('lists', listId)
+  const item = records[id]
+  if (!item || item.kind !== kind || !isLive(records, item))
+    throw new ConvexError(
+      kind === 'todos' ? 'No task with that ID' : 'No subtask with that ID',
+    )
+
+  type Edit =
+    | 'updateTodo'
+    | 'setTodoReminders'
+    | 'moveTodoToList'
+    | 'updateSubTask'
+    | 'setSubTaskReminders'
+  return {
+    item,
+    apply: <T extends Edit>(action: T, input: ActionArgs[T]) =>
+      applyAction(ctx, owner, records, action, input),
+  }
+}
+
 /**
  * Runs one of the app's actions for `owner` in their time zone and saves
  * each change as a sync write. Returns what changed, created records first.
@@ -60,6 +101,16 @@ export async function act<T extends keyof ActionArgs>(
 ) {
   const { habitId } = input as { habitId?: string }
   const records = await replicaFor(ctx, owner, habitId)
+  return applyAction(ctx, owner, records, action, input)
+}
+
+async function applyAction<T extends keyof ActionArgs>(
+  ctx: MutationCtx,
+  owner: string,
+  records: Replica,
+  action: T,
+  input: ActionArgs[T],
+) {
   const zone = await timeZoneOf(ctx, owner)
   let changes
   try {

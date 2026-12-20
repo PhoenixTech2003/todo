@@ -226,3 +226,172 @@ describe('MCP agent', () => {
     expect((await other('overview')).workspaces).toEqual([])
   })
 })
+
+describe('MCP task reads', () => {
+  async function tasks() {
+    // Reading even one unrelated large document exceeds the whole budget.
+    const t = convexTest({
+      schema,
+      modules,
+      transactionLimits: { bytesRead: 32_768 },
+    })
+    const owner = 'owner'
+    const ids = await t.run(async ({ db }) => {
+      const workspaceId = await db.insert('workspace', {
+        createdBy: owner,
+        title: 'Home',
+      })
+      const listId = await db.insert('lists', {
+        createdBy: owner,
+        workspaceId,
+        title: 'Chores',
+        clientId: 'my-chores',
+      })
+      const base = {
+        createdBy: owner,
+        priority: 'none',
+        status: 'pending',
+      } as const
+      const todoId = await db.insert('todos', {
+        ...base,
+        title: 'Plants',
+        description: 'Water them',
+        dueDate: '2030-01-01',
+        listId,
+      })
+      const subTaskId = await db.insert('subTasks', {
+        createdBy: owner,
+        todoId,
+        title: 'Fill can',
+        completed: true,
+      })
+      const description = 'x'.repeat(65_536)
+      await db.insert('todos', {
+        ...base,
+        status: 'completed',
+        title: 'Old',
+        description,
+      })
+      const later = await db.insert('todos', {
+        ...base,
+        status: 'overdue',
+        title: 'Garden',
+        dueDate: '2030-01-02',
+      })
+      await db.insert('subTasks', {
+        createdBy: owner,
+        todoId: later,
+        title: 'Later',
+        completed: false,
+        description,
+      })
+      return { workspaceId, todoId, subTaskId }
+    })
+    return { t, owner, ...ids }
+  }
+
+  it('reads a task and its own subtasks, checking ownership and deleted parents', async () => {
+    const { t, owner, todoId, workspaceId } = await tasks()
+    const get = (owner: string) =>
+      t.query(internal.agent.queries.todo, { owner, todoId })
+    expect(await get(owner)).toMatchObject({
+      id: todoId,
+      list: { id: 'my-chores' },
+      subtasks: [{ title: 'Fill can' }],
+    })
+    await expect(get('other')).rejects.toThrow('No task')
+    await t.run(({ db }) => db.patch(workspaceId, { deleted: true }))
+    await expect(get(owner)).rejects.toThrow('No task')
+    expect(
+      await t.query(internal.agent.queries.todos, {
+        owner,
+        status: 'open',
+        listId: 'my-chores',
+        limit: 1,
+      }),
+    ).toEqual({ total: 0, todos: [] })
+  })
+
+  it('uses indexed filters and reads subtasks only for the returned page', async () => {
+    const { t, owner, todoId } = await tasks()
+    const args = { owner, status: 'open', limit: 1 } as const
+    const result = { id: todoId, subtasks: { done: 1, total: 1 } }
+    expect(await t.query(internal.agent.queries.todos, args)).toMatchObject({
+      total: 2,
+      todos: [result],
+    })
+    for (const filter of [
+      { listId: 'my-chores' },
+      { from: '2030-01-01', to: '2030-01-01' },
+      { to: '2030-01-01' },
+    ]) {
+      expect(
+        await t.query(internal.agent.queries.todos, {
+          ...args,
+          status: 'all',
+          ...filter,
+        }),
+      ).toMatchObject({ total: 1, todos: [result] })
+    }
+    expect(
+      await t.query(internal.agent.queries.todos, {
+        ...args,
+        search: ' WATER ',
+      }),
+    ).toMatchObject({ total: 1, todos: [result] })
+  })
+
+  it('keeps completed tasks and subtask details out of overview and habit reads', async () => {
+    const { t, owner } = await tasks()
+    expect(
+      await t.query(internal.agent.queries.overview, { owner }),
+    ).toMatchObject({
+      inbox: { openTasks: 1 },
+      workspaces: [{ lists: [{ id: 'my-chores', openTasks: 1 }] }],
+    })
+    expect(
+      await t.query(internal.agent.queries.habits, { owner, days: 7 }),
+    ).toMatchObject({ habits: [] })
+  })
+
+  it('edits and moves tasks and edits subtasks without loading unrelated records', async () => {
+    const { t, owner, todoId, subTaskId } = await tasks()
+    await t.mutation(internal.agent.mutations.updateTodo, {
+      owner,
+      todoId,
+      title: 'Updated',
+      listId: null,
+      due: null,
+    })
+    await t.mutation(internal.agent.mutations.updateSubTask, {
+      owner,
+      subTaskId,
+      priority: 'high',
+    })
+    expect(
+      await t.query(internal.agent.queries.todo, { owner, todoId }),
+    ).toMatchObject({
+      title: 'Updated',
+      list: null,
+      due: null,
+      subtasks: [{ title: 'Fill can', priority: 'high' }],
+    })
+    await t.mutation(internal.agent.mutations.updateTodo, {
+      owner,
+      todoId,
+      listId: 'my-chores',
+    })
+    expect(
+      await t.query(internal.agent.queries.todo, { owner, todoId }),
+    ).toMatchObject({
+      list: { id: 'my-chores' },
+    })
+    await expect(
+      t.mutation(internal.agent.mutations.updateTodo, {
+        owner: 'other',
+        todoId,
+        title: 'Not mine',
+      }),
+    ).rejects.toThrow('No task')
+  })
+})
