@@ -1,5 +1,6 @@
 {
   "name": "@todo/desktop",
+  "desktopName": "todo.desktop",
   "version": "1.0.0",
   "private": true,
   "description": "Todo for the desktop",

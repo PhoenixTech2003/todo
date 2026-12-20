@@ -9,6 +9,7 @@ extraResources:
   - from: resources
     to: resources
 linux:
+  syncDesktopName: true
   target: [AppImage]
   # The package name (@todo/desktop) isn't a valid file name.
   executableName: todo
