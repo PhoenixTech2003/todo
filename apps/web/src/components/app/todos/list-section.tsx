@@ -15,19 +15,16 @@ export function ListSection({
   tone,
   hideEmpty,
   listId,
-  searchTerm,
   priority,
 }: {
   hideEmpty?: boolean
   tone: keyof typeof sections
   listId: Id<'lists'>
-  searchTerm?: string
   priority?: string
 }) {
   const [query, title, empty] = sections[tone]
   const filters = {
     listId,
-    searchTerm: searchTerm || undefined,
     priority: priority === 'all' ? undefined : priority,
   }
   const tasks = useLocalQuery(query, filters)
@@ -38,7 +35,7 @@ export function ListSection({
       <TodoSectionHeading tone={tone} title={title} count={tasks.length} />
       {tasks.length === 0 && <DocketEmpty>{empty}</DocketEmpty>}
       {page.visible.map((todo) => (
-        <TodoCard key={todo._id} todo={todo} />
+        <TodoCard key={todo._id} todo={todo} showLocation={false} />
       ))}
       <PaginationController label={title} page={page.controls} />
     </Docket>

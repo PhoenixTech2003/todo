@@ -1,6 +1,4 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { zodValidator } from '@tanstack/zod-adapter'
-import { z } from 'zod'
 import { usePages } from '@todo/backend/paging'
 import { CreateWorkspaceDialog } from '@/components/app/dashboard/create-workspace-dialog'
 import { DashboardPageSkeleton } from '@/components/app/dashboard/dashboard-page-skeleton'
@@ -9,34 +7,19 @@ import { Collection } from '@/components/app/day/collection'
 import { useLocalQuery } from '@/state/hooks'
 import { WorkspaceCard } from '@/components/app/dashboard/workspace-card'
 
-const searchSchema = z.object({
-  searchTerm: z.string().optional(),
-})
-
 export const Route = createFileRoute('/(app)/dashboard/')({
-  validateSearch: zodValidator(searchSchema),
   pendingComponent: DashboardPageSkeleton,
   component: DashboardPage,
 })
 
 function DashboardPage() {
-  const navigate = Route.useNavigate()
-  const { searchTerm } = Route.useSearch()
-  const items = useLocalQuery('getUserWorkspaces', { searchTerm })
+  const items = useLocalQuery('getUserWorkspaces', {})
   const lists = useLocalQuery('GetUserListsForMove', {})
-  const page = usePages(items, searchTerm)
+  const page = usePages(items)
   return (
     <Collection
       title="Workspaces"
       kind="workspaces"
-      search={searchTerm}
-      onSearch={(term) =>
-        navigate({
-          search: { searchTerm: term || undefined },
-          replace: true,
-          viewTransition: false,
-        })
-      }
       summary={
         items.length === 1 ? '1 workspace' : items.length + ' workspaces'
       }
@@ -56,9 +39,7 @@ function DashboardPage() {
       </div>
       {!items.length && (
         <p className="journal-empty">
-          {searchTerm
-            ? 'No matching workspaces.'
-            : 'Create a workspace for a project, a client or an area of your life.'}
+          Create a workspace for a project, a client or an area of your life.
         </p>
       )}
       <PaginationController page={page.controls} label="Workspaces" />

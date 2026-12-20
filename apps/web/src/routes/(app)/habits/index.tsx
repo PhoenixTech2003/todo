@@ -1,7 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { TrendingDown } from 'lucide-react'
 import { endOfWeek, format, startOfWeek, subDays } from 'date-fns'
 import { AnimatePresence, motion } from 'motion/react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
+import type { ReactNode } from 'react'
 import type { HabitWithStatus } from '@/types/global'
 import { HabitsPageSkeleton } from '@/components/app/habits/habits-page-skeleton'
 import { useLocalQuery, useNow } from '@/state/hooks'
@@ -9,8 +11,9 @@ import { computeRun } from '@/components/app/habits/habit-helpers'
 import { RunWall } from '@/components/app/habits/run-wall'
 import { HabitRow } from '@/components/app/habits/habit-row'
 import { BreakRow } from '@/components/app/habits/break-row'
-import { StandingLedger } from '@/components/app/habits/standing-ledger'
-import { YearSheet } from '@/components/app/habits/year-sheet'
+import { StatTiles } from '@/components/app/habits/stat-tiles'
+import '@/components/app/day/today.css'
+import { InkLegend, YearSheet } from '@/components/app/habits/year-sheet'
 import { CreateHabitDialog } from '@/components/app/habits/create-habit-dialog'
 import { HabitsEmptyState } from '@/components/app/habits/habits-empty-state'
 
@@ -46,7 +49,6 @@ function HabitsPage() {
   const doneToday = habits.filter((h) => h.completedToday).length
   const totalHabits = habits.length
   const totalXP = allHabits.reduce((sum, h) => sum + h.xp, 0)
-  const totalEarned = allHabits.reduce((sum, h) => sum + h.earnedXp, 0)
   const totalDecay = allHabits.reduce((sum, h) => sum + h.decayXp, 0)
   const decayingHabits = allHabits.filter(isDecaying)
   const run = computeRun(activityData, today)
@@ -57,98 +59,124 @@ function HabitsPage() {
 
   return (
     <div className="journal">
-      <header className="panorama meadow mb-5">
+      <header className="panorama meadow mb-4">
         <h1>Habits</h1>
-        <p>
-          {totalHabits
-            ? doneToday === totalHabits
-              ? 'All habits checked in today.'
-              : totalHabits - doneToday + ' left to check in today'
-            : breaking.length
+        {totalHabits > 0 ? (
+          <div className="flex items-center gap-3 text-sm font-medium">
+            <progress
+              className="day-progress"
+              aria-label="Habits checked in today"
+              value={doneToday}
+              max={totalHabits}
+            />
+            <span aria-live="polite">
+              {doneToday === totalHabits
+                ? 'All habits checked in today'
+                : `${doneToday} of ${totalHabits} checked in today`}
+            </span>
+          </div>
+        ) : (
+          <p>
+            {breaking.length
               ? 'Keep your streak going.'
               : 'Start with one small change.'}
-        </p>
+          </p>
+        )}
         <CreateHabitDialog />
       </header>
       {allHabits.length === 0 ? (
         <HabitsEmptyState />
-      ) : totalHabits === 0 ? (
-        <div className="journal-panel">
-          <BreakingSection habits={breaking} today={today} />
-        </div>
       ) : (
-        <div className="w-full flex-1 space-y-6 pb-8">
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="min-w-0 space-y-5 lg:col-span-8">
-              <motion.section
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ ...RISE, delay: 0.06 }}
-                className="journal-panel"
-                aria-label="Today's habits"
-              >
-                <div className="flex items-baseline justify-between border-b border-hairline-strong pb-2">
-                  <h2 className="label-meta text-muted-foreground">Today</h2>
-                  <span
-                    data-numeric
-                    className="font-mono text-[11px] font-semibold text-muted-foreground"
-                  >
-                    {doneToday}/{totalHabits}
-                  </span>
-                </div>
-
-                <ul>
-                  <AnimatePresence mode="popLayout">
-                    {habits.map((habit, i) => (
-                      <HabitRow key={habit._id} habit={habit} index={i} today={today} />
-                    ))}
-                  </AnimatePresence>
-                </ul>
-
-                {breaking.length > 0 && (
-                  <div className="mt-6">
-                    <BreakingSection habits={breaking} today={today} />
-                  </div>
-                )}
-              </motion.section>
-
-              <motion.section
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ ...RISE, delay: 0.12 }}
-                className="journal-panel"
-                aria-label="The last twelve months"
-              >
-                <div className="flex items-baseline justify-between border-b border-hairline-strong pb-2">
-                  <h2 className="label-meta text-muted-foreground">Last 12 months</h2>
-                  <span
-                    data-numeric
-                    className="font-mono text-[11px] font-semibold text-muted-foreground"
-                  >
-                    {marksThisYear.toLocaleString()} {marksThisYear === 1 ? 'check-in' : 'check-ins'}
-                  </span>
-                </div>
-                <div className="pt-3">
-                  <YearSheet activityData={activityData} totalHabits={totalHabits} />
-                </div>
-              </motion.section>
-            </div>
-            <div className="min-w-0 lg:col-span-4 space-y-4">
+        <>
+          <StatTiles
+            run={run}
+            weeklyRate={weeklyRate}
+            weekCompletions={weekCompletions}
+            totalXP={totalXP}
+            totalDecay={totalDecay}
+          />
+          <div className="daily-columns habit-columns">
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...RISE, delay: 0.06 }}
+              className="daily-list space-y-7"
+            >
+              {totalHabits > 0 && (
+                <section aria-label="Habits to build">
+                  <SectionHead
+                    title="Build"
+                    note={`${doneToday}/${totalHabits} today`}
+                  />
+                  <ul>
+                    <AnimatePresence mode="popLayout">
+                      {habits.map((habit, i) => (
+                        <HabitRow
+                          key={habit._id}
+                          habit={habit}
+                          index={i}
+                          today={today}
+                        />
+                      ))}
+                    </AnimatePresence>
+                  </ul>
+                </section>
+              )}
+              {breaking.length > 0 && (
+                <BreakingSection habits={breaking} today={today} />
+              )}
+            </motion.div>
+            <aside className="daily-tools grid gap-4" aria-label="This week">
               <RunWall run={run} today={today} activity={activityData} />
-              <StandingLedger
-                doneToday={doneToday}
-                totalHabits={totalHabits}
-                weeklyRate={weeklyRate}
-                weekCompletions={weekCompletions}
-                totalXP={totalXP}
-                totalEarned={totalEarned}
-                totalDecay={totalDecay}
-                decayingHabits={decayingHabits}
-              />
-            </div>
+              {decayingHabits.length > 0 && (
+                <p className="journal-panel flex items-start gap-2 text-sm text-muted-foreground">
+                  <TrendingDown className="mt-0.5 size-4 shrink-0 text-destructive" />
+                  <span>
+                    <span className="font-medium text-foreground">
+                      {decayingHabits.length === 1
+                        ? decayingHabits[0].title + ' is'
+                        : decayingHabits.length + ' habits are'}
+                    </span>{' '}
+                    draining XP. Mark one to stop the slide.
+                  </span>
+                </p>
+              )}
+            </aside>
           </div>
-        </div>
+          {totalHabits > 0 && (
+            <section
+              className="journal-panel mt-6"
+              aria-label="The last twelve months"
+            >
+              <SectionHead
+                title="Last 12 months"
+                note={
+                  <span className="flex items-center gap-4">
+                    <InkLegend />
+                    {marksThisYear.toLocaleString()}{' '}
+                    {marksThisYear === 1 ? 'check-in' : 'check-ins'}
+                  </span>
+                }
+              />
+              <div className="pt-3">
+                <YearSheet
+                  activityData={activityData}
+                  totalHabits={totalHabits}
+                />
+              </div>
+            </section>
+          )}
+        </>
       )}
+    </div>
+  )
+}
+
+function SectionHead({ title, note }: { title: string; note: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-hairline pb-3">
+      <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+      <span className="text-xs font-medium text-muted-foreground">{note}</span>
     </div>
   )
 }
@@ -157,18 +185,11 @@ function HabitsPage() {
 function BreakingSection({ habits, today }: { habits: Array<HabitWithStatus>; today: string }) {
   const slippedToday = habits.filter((h) => h.completedToday).length
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...RISE, delay: 0.09 }}
-      aria-label="Habits to break"
-    >
-      <div className="flex items-baseline justify-between border-b border-hairline-strong pb-2">
-        <h2 className="label-meta text-muted-foreground">Habits to break</h2>
-        <span className="font-mono text-[11px] font-semibold text-muted-foreground">
-          {slippedToday ? `${slippedToday} slipped today` : 'Clean so far today'}
-        </span>
-      </div>
+    <section aria-label="Habits to break">
+      <SectionHead
+        title="Break"
+        note={slippedToday ? `${slippedToday} slipped today` : 'Clean so far today'}
+      />
       <ul>
         <AnimatePresence mode="popLayout">
           {habits.map((habit, i) => (
@@ -176,6 +197,6 @@ function BreakingSection({ habits, today }: { habits: Array<HabitWithStatus>; to
           ))}
         </AnimatePresence>
       </ul>
-    </motion.section>
+    </section>
   )
 }

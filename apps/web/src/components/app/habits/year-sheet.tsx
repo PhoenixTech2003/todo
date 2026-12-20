@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   eachDayOfInterval,
   endOfWeek,
@@ -14,9 +14,12 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 
-const CELL = 11
-const GAP = 2.5
-const MONTH_GAP = 7
+const MAX_CELL = 16
+const MIN_CELL = 6
+const GAP = 2
+const MONTH_GAP = 5
+/** The strip's horizontal padding, px-4 on each side. */
+const PAD_X = 32
 const DAY_LABEL_W = 26
 
 /**
@@ -49,8 +52,16 @@ export function YearSheet({
   totalHabits: number
 }) {
   const strip = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
-    if (strip.current) strip.current.scrollLeft = strip.current.scrollWidth
+    const el = strip.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      setWidth(el.clientWidth)
+      el.scrollLeft = el.scrollWidth
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
   }, [])
   const { weeks, monthLabels, todayStr } = useMemo(() => {
     const now = new Date()
@@ -78,6 +89,23 @@ export function YearSheet({
     return { weeks: grid, monthLabels: labels, todayStr: today }
   }, [])
 
+  // Cells shrink to fit the card; only below MIN_CELL does the strip scroll.
+  const months = monthLabels.filter((l, i) => l !== null && i > 0).length
+  const CELL = width
+    ? Math.max(
+        MIN_CELL,
+        Math.min(
+          MAX_CELL,
+          (width -
+            PAD_X -
+            DAY_LABEL_W -
+            weeks.length * GAP -
+            months * MONTH_GAP) /
+            weeks.length,
+        ),
+      )
+    : MAX_CELL
+
   // Both rows map the same array, so the same offset keeps them in register.
   const offsetFor = (i: number) =>
     monthLabels[i] !== null && i > 0 ? MONTH_GAP : 0
@@ -87,7 +115,7 @@ export function YearSheet({
   return (
     <div
       ref={strip}
-      className="overflow-x-auto rounded-lg border border-hairline-strong bg-surface-sunken px-4 py-3.5"
+      className="overflow-x-auto rounded-lg border border-hairline-strong bg-surface-sunken px-4 py-3"
       style={{ boxShadow: 'var(--elev-inset)' }}
     >
       <div className="flex min-w-fit pb-1.5" style={{ gap: GAP }}>
@@ -173,21 +201,22 @@ export function YearSheet({
         ))}
       </div>
 
-      <div className="mt-3 flex items-center justify-end gap-1.5">
-        <span className="label-meta text-muted-foreground/45">None</span>
-        {INK.map((ink) => (
-          <div
-            key={ink}
-            style={{
-              width: 9,
-              height: 9,
-              borderRadius: 1.5,
-              background: ink,
-            }}
-          />
-        ))}
-        <span className="label-meta text-muted-foreground/45">All</span>
-      </div>
     </div>
+  )
+}
+
+/** The ink scale, from no check-ins to every habit done. */
+export function InkLegend() {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="label-meta text-muted-foreground/45">None</span>
+      {INK.map((ink) => (
+        <span
+          key={ink}
+          style={{ width: 9, height: 9, borderRadius: 1.5, background: ink }}
+        />
+      ))}
+      <span className="label-meta text-muted-foreground/45">All</span>
+    </span>
   )
 }

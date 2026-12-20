@@ -1,10 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import { z } from 'zod'
-import { Search } from 'lucide-react'
-import { formatForDisplay } from '@tanstack/react-hotkeys'
-import { useDebouncer } from '@tanstack/react-pacer'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Id } from '@todo/backend/convex/_generated/dataModel'
 import { QuickCapture } from '@/components/app/day/quick-capture'
 import { ListSection } from '@/components/app/todos/list-section'
@@ -18,12 +15,10 @@ import { KanbanBoard } from '@/components/app/kanban-board'
 import { ViewModeTrigger } from '@/components/app/todos/view-mode'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useStoredChoice } from '@/hooks/use-stored-choice'
-import { SearchInput } from '@/components/app/search-box'
-import { Button } from '@/components/ui/button'
+import { TodoFilters } from '@/components/app/todo-filters'
 
 const viewModeSchema = z.object({
   view: z.enum(['list', 'kanban']).optional(),
-  searchTerm: z.string().optional(),
   priority: z.enum(['all', 'high', 'medium', 'low', 'none']).optional(),
   status: z.enum(['all', 'pending', 'overdue', 'completed']).optional(),
 })
@@ -39,7 +34,7 @@ export const Route = createFileRoute(
 function RouteComponent() {
   const { listId, workspaceId } = Route.useParams()
   const notes = useNoteListTasks(listId)
-  const { view: searchView, searchTerm, priority, status } = Route.useSearch()
+  const { view: searchView, priority, status } = Route.useSearch()
   const navigate = Route.useNavigate()
   const isMobile = useIsMobile()
   // The view picked last opens every list, unless the link names one.
@@ -53,39 +48,6 @@ function RouteComponent() {
   })
 
   const [capture, setCapture] = useState(0)
-  const [localSearch, setLocalSearch] = useState(searchTerm ?? '')
-  const [localPriority, setLocalPriority] = useState(priority ?? 'all')
-  const [localStatus, setLocalStatus] = useState(status ?? 'all')
-  const [searchOpen, setSearchOpen] = useState(false)
-  const pendingSearchRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    const urlValue = searchTerm ?? ''
-    if (
-      pendingSearchRef.current !== null &&
-      urlValue !== pendingSearchRef.current
-    ) {
-      return
-    }
-    pendingSearchRef.current = null
-    setLocalSearch(urlValue)
-  }, [searchTerm])
-
-  const handleSearch = (q: string) => {
-    pendingSearchRef.current = q
-    navigate({
-      search: (prev: any) => ({ ...prev, searchTerm: q }),
-      replace: true,
-    })
-  }
-  const debouncer = useDebouncer(handleSearch, {
-    wait: 200,
-  })
-
-  const onSearchChange = (q: string) => {
-    setLocalSearch(q)
-    debouncer.maybeExecute(q)
-  }
 
   if (!data)
     return (
@@ -99,31 +61,6 @@ function RouteComponent() {
 
   return (
     <div className="journal flex flex-col min-w-0">
-      <SearchInput
-        searchTerm={localSearch}
-        onSearch={onSearchChange}
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        alwaysVisible={isMobile}
-        showTodoFilters={true}
-        priority={localPriority}
-        onPriorityChange={(val) => {
-          setLocalPriority(val as any)
-          navigate({
-            search: (prev: any) => ({ ...prev, priority: val as any }),
-            replace: true,
-          })
-        }}
-        status={localStatus}
-        onStatusChange={(val) => {
-          setLocalStatus(val as any)
-          navigate({
-            search: (prev: any) => ({ ...prev, status: val as any }),
-            replace: true,
-          })
-        }}
-      />
-
       <header className="journal-heading flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <BackButton />
@@ -137,18 +74,16 @@ function RouteComponent() {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            className="hidden sm:inline-flex gap-2 h-8 px-3 rounded-md text-xs"
-            onClick={() => setSearchOpen(true)}
-            aria-label="Open search"
-          >
-            <Search className="h-3.5 w-3.5" />
-            <span className="font-mono text-[10px] text-muted-foreground">
-              {formatForDisplay('Mod+K')}
-            </span>
-          </Button>
+          <TodoFilters
+            priority={priority}
+            status={status}
+            onChange={(next) =>
+              navigate({
+                search: (prev) => ({ ...prev, ...next }),
+                replace: true,
+              })
+            }
+          />
           <ViewModeTrigger
             mode={view}
             listId={listId}
@@ -166,12 +101,7 @@ function RouteComponent() {
         listId={listId}
         onSave={() => {
           setCapture((n) => n + 1)
-          if (searchTerm || priority || status) {
-            debouncer.cancel()
-            pendingSearchRef.current = null
-            setLocalPriority('all')
-            setLocalStatus('all')
-            setLocalSearch('')
+          if (priority || status) {
             void navigate({ search: { view: searchView }, replace: true })
           }
         }}
@@ -180,7 +110,6 @@ function RouteComponent() {
         {view === 'kanban' && (
           <KanbanBoard
             listId={listId as Id<'lists'>}
-            searchTerm={searchTerm}
             priority={priority}
           />
         )}
@@ -190,16 +119,14 @@ function RouteComponent() {
             <NoteTasksSection
               listId={listId}
               notes={notes}
-              searchTerm={searchTerm}
-              priority={priority}
+                priority={priority}
               status={status}
             />
             {(!status || status === 'all' || status === 'pending') && (
               <ListSection
                 tone="pending"
                 listId={listId as Id<'lists'>}
-                searchTerm={searchTerm}
-                priority={priority}
+                    priority={priority}
               />
             )}
             {(!status || status === 'all' || status === 'overdue') && (
@@ -207,8 +134,7 @@ function RouteComponent() {
                 tone="overdue"
                 hideEmpty={!status || status === 'all'}
                 listId={listId as Id<'lists'>}
-                searchTerm={searchTerm}
-                priority={priority}
+                    priority={priority}
               />
             )}
             {(!status || status === 'all' || status === 'completed') && (
@@ -216,8 +142,7 @@ function RouteComponent() {
                 tone="completed"
                 hideEmpty={!status || status === 'all'}
                 listId={listId as Id<'lists'>}
-                searchTerm={searchTerm}
-                priority={priority}
+                    priority={priority}
               />
             )}
           </div>

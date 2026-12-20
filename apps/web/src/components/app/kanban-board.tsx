@@ -6,18 +6,15 @@ import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 
 interface KanbanBoardProps {
   listId: Id<'lists'>
-  searchTerm?: string
   priority?: string
 }
 
 export function KanbanBoard({
   listId,
-  searchTerm,
   priority,
 }: KanbanBoardProps) {
   const queryArgs = {
     listId,
-    searchTerm: searchTerm || undefined,
     priority: priority === 'all' ? undefined : priority,
   }
 

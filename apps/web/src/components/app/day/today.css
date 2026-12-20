@@ -78,6 +78,23 @@
   align-items: start;
   margin-top: 24px;
 }
+/* Habits: a row of figures above the Today-style columns. */
+.habit-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.habit-columns {
+  margin-top: 16px;
+}
+.panorama progress.day-progress {
+  width: min(18vw, 210px);
+}
+@media (max-width: 1050px) {
+  .habit-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .daily-tool {
   padding: 20px;
   background: var(--card);
@@ -111,49 +128,27 @@
   padding: 20px;
   min-width: 0;
 }
+/* The day's heading and quick add stay in reach as the tasks scroll by.
+   The negative top cancels the content pane's padding (p-6, p-3 on phones),
+   so the heading pins flush under the app bar with nothing showing above it. */
+.daily-list-head {
+  position: sticky;
+  top: -24px;
+  z-index: 2;
+  margin-top: -20px;
+  padding-block: 20px 16px;
+  background: var(--card);
+}
 .daily-list .edge-lit {
   border: none;
   border-radius: 0;
   box-shadow: none;
 }
-.daily-list .spine {
-  padding-block: 17px;
-  & .task-details {
-    flex-flow: row wrap;
-    align-items: center;
-    column-gap: 10px;
-    overflow-wrap: anywhere;
-  }
-  & .task-details h3 {
-    flex: 1 1 180px;
-  }
-  & .task-tags {
-    margin-top: 0;
-    max-width: 100%;
-  }
-  & .task-tags > * {
-    background: var(--accent);
-    color: var(--accent-foreground);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 550;
-    border: 0;
-    border-radius: 7px;
-    padding: 2px 9px;
-  }
-}
-.daily-list .spine h3 {
-  font-size: 15px;
-}
-.daily-list .spine button[aria-pressed] {
-  border-radius: 50%;
-  &[aria-pressed='false'] {
-    background: var(--card);
-    border: 1.5px solid var(--input);
-    box-shadow: none;
-    &:hover {
-      border-color: var(--primary);
-    }
+/* The routine column stays in view while the day's list scrolls past. */
+@media (min-width: 1051px) {
+  .daily-tools {
+    position: sticky;
+    top: 0;
   }
 }
 @media (max-width: 1050px) {
@@ -190,8 +185,9 @@
   .daily-list {
     padding: 14px;
   }
-  .daily-list .spine {
-    gap: 8px;
-    padding-inline: 8px;
+  .daily-list-head {
+    top: -12px;
+    margin-top: -14px;
+    padding-top: 14px;
   }
 }

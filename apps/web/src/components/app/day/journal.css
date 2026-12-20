@@ -105,31 +105,8 @@
   display: flex;
   gap: 12px;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   margin: 22px 0;
-  & label {
-    height: 40px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: var(--card);
-    color: var(--muted-foreground);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    width: min(100%, 380px);
-    padding-inline: 14px;
-    min-width: 0;
-  }
-  & label:focus-within {
-    outline: 2px solid var(--ring);
-  }
-  & input {
-    outline: none;
-    font-size: 14px;
-    min-width: 0;
-    color: var(--foreground);
-    flex: 1;
-  }
 }
 .journal-empty {
   padding: 48px 20px;
@@ -201,12 +178,23 @@
   }
 }
 .inbox-content {
+  margin-top: 22px;
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
   & .quick-entry {
     margin: 0 0 16px;
+  }
+}
+.inbox-side {
+  display: grid;
+  gap: 10px;
+}
+@media (min-width: 1001px) {
+  .inbox-side {
+    position: sticky;
+    top: 0;
   }
 }
 .inbox-filters {
@@ -255,19 +243,6 @@
     overflow-wrap: anywhere;
   }
 }
-.journal .edge-lit > div:has(> h2.label-meta) {
-  background: var(--card);
-  padding: 15px 18px;
-  & h2 {
-    font-size: 16px;
-    color: var(--foreground);
-  }
-  & span {
-    font:
-      600 13px 'DM Sans',
-      sans-serif;
-  }
-}
 .journal-panel {
   border-radius: 18px;
   border: 1px solid var(--hairline);
@@ -279,6 +254,7 @@
   .inbox-content {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
+    margin-top: 14px;
   }
   .inbox-filters {
     flex-direction: row;
@@ -395,7 +371,7 @@
   z-index: -1;
 }
 .story-shelf .story-cover {
-  min-height: 260px;
+  min-height: 220px;
 }
 .story-shelf .story-cover:first-child {
   background:
@@ -431,44 +407,7 @@
     center,
     80% center;
 }
-.journal .spine .task-details {
-  flex-flow: row wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
-.journal .task-details h3 {
-  flex: 1 1 180px;
-}
-.journal .task-tags {
-  max-width: 100%;
-}
-.journal .task-tags > * {
-  font:
-    550 12px 'DM Sans',
-    sans-serif;
-  background: var(--accent);
-  color: var(--accent-foreground);
-  padding: 4px 9px;
-  border: 0;
-  border-radius: 7px;
-}
-@media (min-width: 1024px) {
-  .journal .spine .task-details {
-    min-width: 120px;
-  }
-}
 @media (max-width: 640px) {
-  .journal .spine {
-    padding-inline: 10px;
-    gap: 8px;
-  }
-  .journal .spine > span {
-    width: auto;
-    max-width: 64px;
-  }
-  .journal .spine .task-details {
-    gap: 4px;
-  }
   .panorama::after {
     background: linear-gradient(
       90deg,

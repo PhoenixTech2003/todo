@@ -26,6 +26,7 @@ import { SyncIndicator } from '@/components/app/sync-indicator'
 import { getLocalUserId, setLocalUserId } from '@/state/session'
 import { FocusBridge, HeaderTimer } from '@/components/app/focus/focus-bridge'
 import { StartFocusProvider } from '@/components/app/focus/start-focus'
+import { GlobalSearch } from '@/components/app/global-search'
 
 export const Route = createFileRoute('/(app)')({
   beforeLoad: async ({ context, location }) => {
@@ -90,15 +91,16 @@ export function DashboardLayout() {
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="h-dvh overflow-hidden">
       <FocusBridge />
       <AppSidebar />
       <main className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
         <header className="flex shrink-0 items-center gap-2 sm:gap-4 px-4 sm:px-7 h-16 border-b border-hairline bg-card">
           <SidebarTrigger />
-          <div className="flex-1 min-w-0">
+          <div className="flex flex-1 min-w-0 items-center gap-4">
+            <GlobalSearch />
             {!isPending && !isRefetching && data?.user.name && (
-              <span className="hidden sm:block text-sm font-medium truncate text-muted-foreground">
+              <span className="hidden lg:block text-sm font-medium truncate text-muted-foreground">
                 {data.user.name}
               </span>
             )}
@@ -125,7 +127,7 @@ export function DashboardLayout() {
         </header>
         <div
           data-scroll-restoration-id="app-content"
-          className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-3 sm:p-6 pb-20 sm:pb-8"
+          className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-3 sm:p-6 pb-20 sm:pb-6"
         >
           <StartFocusProvider>
             <Outlet />

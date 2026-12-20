@@ -15,8 +15,7 @@ export function RunWall({
   return (
     <section className="journal-panel" aria-label="Weekly check-ins">
       <h2 className="flex items-center gap-2 font-semibold">
-        <Flame size={19} className="text-orange-500" /> {run.length}{' '}
-        {run.length === 1 ? 'day' : 'days'} in a row
+        <Flame size={19} className="text-orange-500" /> This week
       </h2>
       <ol className="grid grid-cols-7 gap-1 my-5">
         {Array.from({ length: 7 }, (_, i) => {

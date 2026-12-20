@@ -49,7 +49,7 @@ export function BreakRow({
           delay: index * 0.035,
           ease: [0.22, 1, 0.36, 1],
         }}
-        className="group/row relative flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hairline py-2.5 pr-1 transition-colors duration-200 last:border-b-0 hover:bg-accent/45 sm:flex-nowrap sm:gap-4"
+        className="group/row relative flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hairline py-3.5 pr-1 transition-colors duration-200 last:border-b-0 hover:bg-accent/45 sm:flex-nowrap sm:gap-4"
       >
         {slipped ? (
           <button
@@ -81,21 +81,15 @@ export function BreakRow({
         <Link
           to="/habits/$habitId"
           params={{ habitId: habit._id }}
-          className="flex min-w-0 flex-1 items-baseline gap-2.5 rounded-sm text-left sm:gap-3"
+          className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm text-left"
           aria-label={`Open ${habit.title}`}
         >
-          <span className="shrink-0 truncate text-[15px] leading-snug font-medium text-foreground">
+          <span className="min-w-0 truncate text-[15px] leading-snug font-semibold text-foreground">
             {habit.title}
           </span>
-          <span
-            aria-hidden="true"
-            className="hidden min-w-4 flex-1 translate-y-[-3px] border-b border-dotted border-hairline-strong/60 sm:block"
-          />
-          <span className="hidden shrink-0 items-center gap-1.5 md:flex">
-            <Icon className={cn('size-3 opacity-70', meta.accent)} />
-            <span className="label-meta text-muted-foreground/70">
-              {meta.label}
-            </span>
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Icon className={cn('size-3.5', meta.accent)} />
+            {meta.label}
           </span>
         </Link>
 

@@ -31,7 +31,7 @@ export function WrappedPage() {
   const [open, setOpen] = useState<{ wrap: WrapLike; live: boolean } | null>(null)
   const showing = open ?? (linked ? { wrap: linked, live: false } : null)
 
-  const archive = usePages(wraps ?? [], undefined, 8)
+  const archive = usePages(wraps ?? [], undefined, 4)
   return (
     <div className="journal">
       <header className="journal-heading">
@@ -40,7 +40,7 @@ export function WrappedPage() {
       <p className="mt-2 text-muted-foreground">
         Your week, month and year in stories. Open a cover to see your progress.
       </p>
-      <h4 className="mt-10 mb-3 text-[15px] font-semibold">In progress</h4>
+      <h4 className="mt-7 mb-3 text-[15px] font-semibold">In progress</h4>
       <div className="story-shelf">
         {[
           { wrap: week, tone: 'ember' as const },
@@ -61,7 +61,7 @@ export function WrappedPage() {
         )}
       </div>
 
-      <h4 className="mt-10 mb-3 text-[15px] font-semibold">Finished</h4>
+      <h4 className="mt-7 mb-3 text-[15px] font-semibold">Finished</h4>
       {wraps === undefined ? (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Skeleton className="min-h-48 rounded-2xl" />

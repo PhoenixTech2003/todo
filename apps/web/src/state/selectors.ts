@@ -96,6 +96,8 @@ export const selectors = {
       })),
   getTodo: (r: Replica, a: { todoId: string }) =>
     todos(r).find((t) => t._id === a.todoId) ?? null,
+  /** Every task, for the app-wide search. */
+  GetAllTodos: (r: Replica, a: Search) => todos(r, a),
   /** Every task not yet done, for the timer's task picker. */
   GetOpenTodos: (r: Replica, a: Search) =>
     todos(r, a).filter((t) => t.status !== 'completed'),

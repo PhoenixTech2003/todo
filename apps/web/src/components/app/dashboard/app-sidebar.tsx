@@ -31,7 +31,7 @@ import {
 import { useReplica, useSyncStatus } from '@/state/provider'
 import { Wordmark } from '@/components/app/wordmark'
 
-const groups = [
+export const groups = [
   [
     { title: 'Today', url: '/today', icon: Sun },
     { title: 'Inbox', url: '/inbox', icon: Inbox },

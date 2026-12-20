@@ -7,16 +7,15 @@ import {
 import { usePages } from '@todo/backend/paging'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { Docket, DocketHeader, DocketRow, GUTTER } from '../docket'
+import { Docket, DocketHeader, DocketRow } from '../docket'
 import { PaginationController } from '../pagination-controller'
-import { PRIORITY_SPINE } from './entry-fields'
+import { DuePill, Meta, MetaLine, PRIORITY_RING, PriorityMeta } from './task-row'
 import type {
   NoteListTask,
   useNoteListTasks,
 } from '@/hooks/use-note-list-tasks'
 import { cn } from '@/lib/utils'
 import { useLocalQuery } from '@/state/hooks'
-import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -25,7 +24,6 @@ import {
 } from '@/components/ui/tooltip'
 
 interface NoteTaskFilters {
-  searchTerm?: string
   priority?: string
   /** Only tasks due that day, for the Today page. */
   dueDate?: string
@@ -41,14 +39,12 @@ interface NoteTasksSectionProps extends NoteTaskFilters {
 /** The tasks the section shows under the page's filters, open ones first. */
 export function shownNoteTasks(
   tasks: Array<NoteListTask>,
-  { searchTerm, priority, status, dueDate }: NoteTaskFilters,
+  { priority, status, dueDate }: NoteTaskFilters,
 ) {
-  const term = searchTerm?.trim().toLowerCase()
   return (
     tasks
       .filter(
         (task) =>
-          (!term || task.title.toLowerCase().includes(term)) &&
           (!priority || priority === 'all' || task.priority === priority) &&
           (!dueDate || task.dueDate === dueDate) &&
           (status === 'pending'
@@ -132,7 +128,6 @@ function NoteTaskRow({
   onToggle: (task: NoteListTask) => void
   onTransfer: (task: NoteListTask) => void
 }) {
-  const due = gutterTime(task.dueDate, task.dueTime)
   const navigate = useNavigate()
   return (
     <DocketRow
@@ -142,13 +137,7 @@ function NoteTaskRow({
           params: { noteId: task.noteId, entryId: task.entryId },
         })
       }
-      style={
-        { '--spine': PRIORITY_SPINE[task.priority] } as React.CSSProperties
-      }
-      className={cn(
-        'spine cursor-pointer bg-card hover:bg-accent/45',
-        task.completed && 'spine-drained',
-      )}
+      className="cursor-pointer bg-card px-4 transition-colors hover:bg-muted/50"
     >
       <button
         type="button"
@@ -157,91 +146,66 @@ function NoteTaskRow({
           onToggle(task)
         }}
         className={cn(
-          'mt-px relative flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border',
-          'transition-[background-color,border-color] duration-[var(--dur-2)] ease-[var(--ease-out)] active:scale-95',
+          'relative mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px]',
+          'transition-[background-color,border-color] duration-[var(--dur-2)] active:scale-95',
           task.completed
             ? 'border-primary bg-primary'
-            : 'border-hairline-strong bg-surface-sunken shadow-inset-well hover:border-primary/70 hover:bg-primary/5',
+            : PRIORITY_RING[task.priority],
         )}
         aria-pressed={task.completed}
         aria-label={`Mark ${task.title} ${task.completed ? 'not done' : 'done'} in Notes`}
       >
         {task.completed && (
-          <CheckIcon className="h-3 w-3 text-primary-foreground stroke-[3.5px]" />
+          <CheckIcon className="size-2.5 stroke-[4px] text-primary-foreground" />
         )}
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h3
-          className={cn(
-            'text-sm leading-snug font-medium',
-            task.completed &&
-              'text-muted-foreground line-through decoration-muted-foreground/50',
-          )}
-        >
-          {task.title}
-        </h3>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[10px] text-muted-foreground">
-          <span className="flex items-center gap-1.5 rounded-sm border border-hairline bg-surface-sunken px-1.5 py-0.5">
-            <NotebookPen className="size-3 shrink-0" aria-hidden />
-            Not transferred
-          </span>
-          {task.priority !== 'none' && (
-            <span className="flex items-center gap-1.5 uppercase tracking-[0.15em]">
-              <span
-                className="size-1.5 rounded-full"
-                style={{ background: PRIORITY_SPINE[task.priority] }}
-              />
-              {task.priority} priority
-            </span>
-          )}
-          <span
-            className="min-w-0 truncate"
-            title={`Notes / ${task.noteTitle || 'Untitled'}`}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex items-start gap-3">
+          <h3
+            className={cn(
+              'min-w-0 flex-1 text-[14.5px] leading-snug font-medium [overflow-wrap:anywhere]',
+              task.completed &&
+                'text-muted-foreground line-through decoration-muted-foreground/50',
+            )}
           >
-            Notes / {task.noteTitle || 'Untitled'}
-          </span>
-          {task.subtasks > 0 && (
-            <span className="flex items-center gap-1">
-              <ListChecks className="size-3" aria-hidden />
-              {task.subtasks}
-            </span>
+            {task.title}
+          </h3>
+          {!task.completed && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onTransfer(task)
+                  }}
+                  className="-my-1 text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
+                  aria-label={`Transfer ${task.title} to ${place}`}
+                >
+                  <SendHorizontal className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left">Transfer to {place}</TooltipContent>
+            </Tooltip>
           )}
+          <DuePill
+            dueDate={task.dueDate}
+            dueTime={task.dueTime}
+            status={task.completed ? 'completed' : undefined}
+            className="-my-0.5"
+          />
         </div>
+        <MetaLine>
+          <PriorityMeta priority={task.priority} />
+          <Meta icon={NotebookPen}>
+            {task.noteTitle || 'Untitled'} · not transferred
+          </Meta>
+          {task.subtasks > 0 && <Meta icon={ListChecks}>{task.subtasks}</Meta>}
+        </MetaLine>
       </div>
-
-      {!task.completed && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={(e) => {
-                e.stopPropagation()
-                onTransfer(task)
-              }}
-              className="-my-1 text-muted-foreground opacity-70 hover:text-foreground group-hover:opacity-100"
-              aria-label={`Transfer ${task.title} to ${place}`}
-            >
-              <SendHorizontal className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="left">Transfer to {place}</TooltipContent>
-        </Tooltip>
-      )}
-
-      <span
-        data-numeric
-        title={due.long}
-        className={cn(
-          'mt-0.5 font-mono text-[11px] leading-5 font-semibold',
-          GUTTER,
-          task.completed ? 'text-muted-foreground/40' : gutterInk[due.tone],
-        )}
-      >
-        {due.short}
-      </span>
     </DocketRow>
   )
 }

@@ -1,5 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
+  ChevronRight,
   ExternalLink,
   FastForward,
   FolderInput,
@@ -17,12 +18,11 @@ import { forwardRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { toast } from 'sonner'
 import { DeleteDialog } from '../delete-dialog'
-import { SubtaskMeter } from './subtask-meter'
 import { TodoCheckInput } from './todo-check-input'
 import { UpdateTodoForm } from './update-todo-form'
 import { PRIORITY_SPINE } from './entry-fields'
 import { EntrySlip } from './entry-slip'
-import { DueMark } from './due-mark'
+import { DuePill, Meta, MetaLine, PriorityMeta } from './task-row'
 import { MoveTodoDialog, useMoveTodo } from './move-todo-dialog'
 import type { Todo, TodoLocation } from '@/types/global'
 import { useLocalMutation } from '@/state/hooks'
@@ -51,21 +51,13 @@ interface TodoCardProps {
    */
   variant?: 'entry' | 'card'
   showDate?: boolean
+  /** Off on a list's own page, where every task shares the same home. */
+  showLocation?: boolean
 }
 
-const chipClasses =
-  'flex items-center gap-1.5 min-w-0 max-w-full rounded-sm border border-hairline bg-surface-sunken px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground'
-
-function TodoLocationChip({ location }: { location: TodoLocation }) {
-  if (!location.listId || !location.workspaceId) {
-    return (
-      <span className={chipClasses}>
-        <Inbox className="size-3 shrink-0" />
-        <span className="truncate">Inbox</span>
-      </span>
-    )
-  }
-
+function TodoLocationMeta({ location }: { location: TodoLocation }) {
+  if (!location.listId || !location.workspaceId)
+    return <Meta icon={Inbox}>Inbox</Meta>
   return (
     <Link
       to="/dashboard/workspace/$workspaceId/lists/$listId/todos"
@@ -73,21 +65,27 @@ function TodoLocationChip({ location }: { location: TodoLocation }) {
       search={{}}
       onClick={(e) => e.stopPropagation()}
       title={`${location.workspaceTitle} / ${location.listTitle}`}
-      className={cn(
-        chipClasses,
-        'transition-colors hover:bg-muted hover:text-foreground',
-      )}
+      className="min-w-0 transition-colors hover:text-foreground"
     >
-      <FolderOpen className="size-3 shrink-0" />
-      <span className="truncate">{location.workspaceTitle}</span>
-      <span className="text-muted-foreground/40">/</span>
-      <span className="truncate text-foreground/70">{location.listTitle}</span>
+      <Meta icon={FolderOpen}>
+        {location.workspaceTitle}
+        <ChevronRight className="mx-0.5 inline size-3 align-[-2px] opacity-50" />
+        {location.listTitle}
+      </Meta>
     </Link>
   )
 }
 
 export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
-  ({ todo, variant = 'entry', showDate = true }: TodoCardProps, ref) => {
+  (
+    {
+      todo,
+      variant = 'entry',
+      showDate = true,
+      showLocation = true,
+    }: TodoCardProps,
+    ref,
+  ) => {
     const navigate = useNavigate()
     const openTodo = () =>
       void navigate({ to: '/todos/$todoId', params: { todoId: todo._id } })
@@ -104,14 +102,17 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
 
     const title = isMobile ? truncateText(todo.title) : todo.title
 
-    // The spine colour encodes priority. `none` falls back to a plain rule so
-    // an unprioritised task still reads as part of the same system. Shared with
-    // the create form, where you pick the stroke this row will print.
-    const spineColor = PRIORITY_SPINE
-
     // The gutter: the day it is due, or only the time when that is today. The
     // full date rides along in the row's title so nothing is actually lost.
     const due = gutterTime(todo.dueDate, todo.dueTime, status)
+    // Narrow board cards carry the due date under the title, not beside it.
+    const showDue = showDate || !!todo.dueTime
+    const hasMeta =
+      todo.priority !== 'none' ||
+      (showLocation && !!todo.location) ||
+      !!todo.recurrence ||
+      todo.subTasks.total > 0 ||
+      fromNotes
     const repeats = todo.recurrence
       ? `, ${describeRecurrence(todo.recurrence).toLowerCase()}`
       : ''
@@ -204,76 +205,72 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               onClick={openTodo}
               title={rowTitle}
-              style={
-                {
-                  '--spine': spineColor[todo.priority],
-                } as React.CSSProperties
-              }
               className={cn(
-                'spine group relative flex cursor-pointer items-start gap-3 py-3 pr-3 pl-4',
+                'group relative flex cursor-pointer items-start gap-3 px-4 py-3',
                 variant === 'entry'
-                  ? // A line printed on the sheet. It does not lift; the
-                    // paper under it warms and the margin rule thickens.
-                    'bg-card transition-colors duration-[var(--dur-2)] ease-[var(--ease-standard)] hover:bg-accent/45'
-                  : // A discrete object, for lanes you drag between.
-                    'rounded-md border border-hairline bg-card shadow-[inset_0_1px_0_0_var(--edge-highlight),var(--elev-1)] transition-[box-shadow,border-color] duration-[var(--dur-2)] ease-[var(--ease-out)] hover:border-hairline-strong hover:shadow-[inset_0_1px_0_0_var(--edge-highlight),var(--elev-3)]',
-                status === 'completed' && 'spine-drained',
+                  ? 'bg-card transition-colors duration-[var(--dur-2)] hover:bg-muted/50'
+                  : 'rounded-lg border border-hairline bg-card shadow-elev-1 transition-[box-shadow,border-color] duration-[var(--dur-2)] hover:border-hairline-strong hover:shadow-elev-2',
               )}
             >
-              <div onClick={(e) => e.stopPropagation()} className="mt-px">
+              <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
                 <TodoCheckInput todo={todo} />
               </div>
 
-              <div className="task-details flex min-w-0 flex-1 flex-col gap-1">
-                <h3
-                  className={cn(
-                    'text-sm leading-snug font-medium',
-                    status === 'completed' &&
-                      'text-muted-foreground line-through decoration-muted-foreground/50',
-                  )}
-                >
-                  {title}
-                  {/* A series mark, not a badge: the row says it comes back. */}
-                  {todo.recurrence && (
-                    <Repeat
-                      aria-hidden
-                      className="ml-1.5 inline size-3 shrink-0 align-[-1px] text-muted-foreground/60"
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex items-start gap-3">
+                  <h3
+                    className={cn(
+                      'min-w-0 flex-1 text-[14.5px] leading-snug font-medium text-foreground [overflow-wrap:anywhere]',
+                      status === 'completed' &&
+                        'text-muted-foreground line-through decoration-muted-foreground/50',
+                    )}
+                  >
+                    {title}
+                  </h3>
+                  {variant === 'entry' && showDue && (
+                    <DuePill
+                      dueDate={todo.dueDate}
+                      dueTime={todo.dueTime}
+                      status={status}
+                      className="-my-0.5"
                     />
                   )}
-                </h3>
-                {/* What is left of this entry, without opening it. */}
-                {todo.subTasks.total > 0 && (
-                  <SubtaskMeter
-                    className="mt-0.5"
-                    total={todo.subTasks.total}
-                    done={todo.subTasks.done}
-                  />
-                )}
-                {(todo.location || fromNotes) && (
-                  <div className="task-tags mt-0.5 flex flex-wrap items-center gap-2">
-                    {todo.location && (
-                      <TodoLocationChip location={todo.location} />
+                </div>
+                {(hasMeta || (variant === 'card' && showDue)) && (
+                  <MetaLine>
+                    {variant === 'card' && showDue && (
+                      <DuePill
+                        dueDate={todo.dueDate}
+                        dueTime={todo.dueTime}
+                        status={status}
+                        className="-mx-0.5"
+                      />
                     )}
-                    {fromNotes && (
-                      <span className={chipClasses}>
-                        <NotebookPen className="size-3 shrink-0" />
-                        <span className="truncate">
-                          From Notes · Transferred
-                        </span>
-                      </span>
+                    <PriorityMeta priority={todo.priority} />
+                    {showLocation && todo.location && (
+                      <TodoLocationMeta location={todo.location} />
                     )}
-                  </div>
+                    {todo.recurrence && (
+                      <Meta icon={Repeat}>
+                        {describeRecurrence(todo.recurrence)}
+                      </Meta>
+                    )}
+                    {todo.subTasks.total > 0 && (
+                      <Meta
+                        icon={ListChecks}
+                        className={
+                          todo.subTasks.done === todo.subTasks.total
+                            ? 'text-chart-3'
+                            : undefined
+                        }
+                      >
+                        {todo.subTasks.done}/{todo.subTasks.total}
+                      </Meta>
+                    )}
+                    {fromNotes && <Meta icon={NotebookPen}>From Notes</Meta>}
+                  </MetaLine>
                 )}
               </div>
-
-              {(showDate || todo.dueTime) && (
-                <DueMark
-                  dueDate={todo.dueDate}
-                  dueTime={todo.dueTime}
-                  status={status}
-                  muted={status === 'completed'}
-                />
-              )}
             </motion.div>
           </ContextMenuTrigger>
           <ContextMenuContent
@@ -283,7 +280,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                 '--spine':
                   todo.priority === 'none'
                     ? 'var(--primary)'
-                    : spineColor[todo.priority],
+                    : PRIORITY_SPINE[todo.priority],
               } as React.CSSProperties
             }
             className="spine w-64 p-0 pl-[3px]"

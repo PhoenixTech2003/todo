@@ -60,8 +60,8 @@ export function DocketHeader({
   children?: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3 bg-surface-sunken py-2 pr-3 pl-4">
-      <h2 className="label-meta min-w-0 flex-1 truncate text-muted-foreground">
+    <div className="flex items-center gap-3 bg-card px-4 py-3">
+      <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">
         {label}
       </h2>
       {children}
@@ -69,9 +69,10 @@ export function DocketHeader({
         <span
           data-numeric
           className={cn(
-            'font-mono text-[11px] font-semibold',
-            GUTTER,
-            urgent && count > 0 ? 'text-destructive' : 'text-muted-foreground',
+            'rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
+            urgent && count > 0
+              ? 'bg-destructive/12 text-destructive'
+              : 'bg-muted text-muted-foreground',
           )}
         >
           {count}
