@@ -17,6 +17,7 @@ import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { Compass, Maximize2, Minimize2, X } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
+import { DockedContext } from './docked'
 import { appNavItems } from './destinations'
 import type { ReactNode } from 'react'
 import { useFocus } from '@/components/app/focus/use-focus'
@@ -236,7 +237,9 @@ export function IslandWorkspace({
                   data-page={path}
                   data-scroll-restoration-id="app-content"
                 >
-                  {children}
+                  <DockedContext.Provider value={!expanded}>
+                    {children}
+                  </DockedContext.Provider>
                 </div>
               </div>
             </div>

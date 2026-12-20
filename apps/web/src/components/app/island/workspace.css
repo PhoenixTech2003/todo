@@ -266,18 +266,6 @@
   & .place-content > div {
     padding: 18px;
   }
-  & .place-content[data-page='/focus'] > div:has(> div > header) {
-    flex-direction: column;
-    min-height: max-content;
-    & aside {
-      width: 100%;
-      padding-left: 0;
-      border: 0;
-    }
-    & > div {
-      min-height: 620px;
-    }
-  }
   & .place-content[data-page='/habits'] .lg\:grid-cols-12 {
     display: flex;
     flex-direction: column;

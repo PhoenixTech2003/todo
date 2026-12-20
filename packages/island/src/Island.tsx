@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { format } from 'date-fns'
 import {
@@ -133,7 +133,7 @@ export function Island({
     audio.current = islandSound(sound)
     return () => audio.current?.dispose()
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!canvas.current!.getContext('webgl2', { alpha: true, antialias: true })) {
       setSupported(false)
       return
@@ -152,19 +152,20 @@ export function Island({
       scene.current = null
     }
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     scene.current?.select(character)
   }, [character])
-  useEffect(() => {
+  useLayoutEffect(() => {
     scene.current?.setProgress(quests.length ? done / quests.length : 0, stages)
   }, [done, quests.length, stages])
-  useEffect(() => {
+  useLayoutEffect(() => {
     scene.current?.setTime(time)
   }, [time])
   useEffect(() => {
     audio.current?.visit(destination?.path === '/focus' && time.daylight ? 'meditate' : destination?.path)
   }, [time.daylight, destination])
-  useEffect(() => {
+  // Scene effects run before paint, so the page and the scene change together.
+  useLayoutEffect(() => {
     scene.current?.setDestination(destination)
   }, [destination])
   useEffect(() => {

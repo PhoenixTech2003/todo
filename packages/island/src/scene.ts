@@ -678,6 +678,10 @@ export function mountIsland(
       destination = place
       if (place?.path === '/dashboard' && !entering) enterCabin()
       else showLocation()
+      // Draw the new place now, so the old one never shows for a frame.
+      renderer.shadowMap.needsUpdate = true
+      dirty = true
+      animate(performance.now())
     },
     setProgress(fraction: number, next: Stage[]) {
       if (lastFraction === fraction && stages.length === next.length && next.every((s, i) => s === stages[i]))
