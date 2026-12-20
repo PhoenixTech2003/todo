@@ -43,7 +43,6 @@ export const getRouter = () => {
       'window',
       '[data-scroll-restoration-id="app-content"]',
     ],
-    defaultViewTransition: true,
     defaultPreloadStaleTime: 0,
   })
   setupRouterSsrQueryIntegration({
