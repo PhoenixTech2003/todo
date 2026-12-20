@@ -1,10 +1,12 @@
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import '@/components/app/island/landing.css'
 import { ArrowLeft } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { motion } from 'motion/react'
 import { z } from 'zod'
 import { zodValidator } from '@tanstack/zod-adapter'
+import { signInUrl } from '@/lib/sign-in-url'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth-client'
 import { GoogleLogo } from '@/components/app/auth/google-logo'
@@ -15,38 +17,13 @@ const signUpPageSearchParams = z.object({
   redirectUrl: z.string().optional(),
 })
 
-function getSafeCallbackUrl(redirectUrl: string | undefined): string {
-  const defaultUrl = '/today#island'
-  if (!redirectUrl || redirectUrl.trim() === '') {
-    return defaultUrl
-  }
-  const trimmed = redirectUrl.trim()
-
-  // Relative path: must start with "/" but not "//"
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return trimmed
-  }
-
-  // Absolute URL: must be same-origin
-  try {
-    const baseOrigin =
-      typeof window !== 'undefined' ? window.location.origin : ''
-    const url = new URL(trimmed, baseOrigin)
-    if (url.origin === baseOrigin) {
-      return trimmed
-    }
-  } catch {
-    // Invalid URL
-  }
-
-  return defaultUrl
-}
-
 export const Route = createFileRoute('/(auth)/signup')({
   beforeLoad: ({ context, search }) => {
     if (context.isAuthenticated) {
       // Signed in already: carry on to where sign-in was asked for.
-      throw redirect({ href: getSafeCallbackUrl(search.redirectUrl) })
+      throw redirect({
+        href: signInUrl(window.location.origin, search.redirectUrl),
+      })
     }
   },
   validateSearch: zodValidator(signUpPageSearchParams),
@@ -56,15 +33,21 @@ export const Route = createFileRoute('/(auth)/signup')({
 
 function SignUpPage() {
   const { redirectUrl } = Route.useSearch()
-  function handleGoogleSignUp() {
-    const googleSignInHandler = authClient.signIn.social({
-      provider: 'google',
-      callbackURL: getSafeCallbackUrl(redirectUrl),
-    })
-    toast.promise(googleSignInHandler, {
-      loading: 'Signing in',
-      error: 'Could not sign in with Google',
-    })
+  const [pending, setPending] = useState(false)
+
+  async function handleGoogleSignUp() {
+    setPending(true)
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL: signInUrl(window.location.origin, redirectUrl),
+      })
+      if (error) toast.error(error.message || 'Could not sign in with Google')
+    } catch {
+      toast.error('Could not reach Google sign-in. Please try again.')
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -125,11 +108,12 @@ function SignUpPage() {
 
           <Button
             onClick={handleGoogleSignUp}
+            disabled={pending}
             variant="outline"
             className="w-full h-11 text-sm rounded-md border-border justify-center gap-2.5 hover:bg-accent transition-colors"
           >
             <GoogleLogo className="h-4 w-4" />
-            Continue with Google
+            {pending ? 'Opening Google…' : 'Continue with Google'}
           </Button>
         </motion.div>
       </div>
