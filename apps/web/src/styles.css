@@ -1,75 +1,82 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Marcellus&display=swap');
-@import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap');
+
 @import "tailwindcss";
 
 @import "tw-animate-css";
 
 @plugin "@tailwindcss/typography";
 
+@font-face {
+  font-family: 'DM Sans';
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2') format('woff2');
+}
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.875rem;
-  --background: #FFF8EB;
-  --foreground: #251D43;
-  --card: #FFFDF7;
-  --card-foreground: #251D43;
-  --popover: #FFFDF7;
-  --popover-foreground: #251D43;
-  --primary: #096B68;
+  --radius: 0.75rem;
+  --background: #F7F9FC;
+  --foreground: #172945;
+  --card: #FFFFFF;
+  --card-foreground: #172945;
+  --popover: #FFFFFF;
+  --popover-foreground: #172945;
+  --primary: #285AD1;
   --primary-foreground: #FFFFFF;
-  --secondary: #F5EAD7;
-  --secondary-foreground: #251D43;
-  --muted: #F5EAD7;
-  --muted-foreground: #695C77;
-  --accent: #FFE7AA;
-  --accent-foreground: #382548;
-  --destructive: #AD3449;
+  --secondary: #EDF2F8;
+  --secondary-foreground: #172945;
+  --muted: #EDF2F8;
+  --muted-foreground: #556881;
+  --accent: #E4EDFF;
+  --accent-foreground: #214EB8;
+  --destructive: #BF344E;
   --destructive-foreground: #FFFFFF;
-  --border: #E0D2BC;
-  --input: #B5A5B8;
-  --ring: #096B68;
-  --chart-1: #096B68;
-  --chart-2: #4063A3;
-  --chart-3: #097568;
+  --border: #DCE4EF;
+  --input: #AAB8CA;
+  --ring: #285AD1;
+  --chart-1: #285AD1;
+  --chart-2: #315EAE;
+  --chart-3: #10745F;
   --chart-4: #E6922A;
   --chart-5: #7A2ECC;
-  --sidebar: #FFFDF7;
-  --sidebar-foreground: #251D43;
-  --sidebar-primary: #096B68;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #172945;
+  --sidebar-primary: #285AD1;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: var(--accent);
   --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: #E0D2BC;
-  --sidebar-ring: #096B68;
+  --sidebar-border: #DCE4EF;
+  --sidebar-ring: #285AD1;
 
   /* ── Surface tiers ──
      Paper has depth. Sunken tracks recede, raised surfaces catch light.
      Derived from the palette above so hues never drift. */
-  --surface-sunken: #F0E3CE;
+  --surface-sunken: #F0F4FA;
   --surface-raised: var(--card);
-  --hairline: #EADDC9;
-  --hairline-strong: #E0D2BC;
+  --hairline: #E1E8F2;
+  --hairline-strong: #DCE4EF;
   /* Top-edge highlight: the lit edge of a raised sheet. */
   --edge-highlight: rgba(255, 255, 255, 0.9);
 
   /* ── Elevation ──
      Indigo shadows on parchment. Two layers each: contact + ambient. */
   --elev-1:
-    0 1px 1px -0.5px rgba(37, 29, 67, 0.05),
-    0 1px 2px -1px rgba(37, 29, 67, 0.06);
+    0 1px 1px -0.5px rgba(35, 65, 105, 0.05),
+    0 1px 2px -1px rgba(35, 65, 105, 0.06);
   --elev-2:
-    0 1px 2px -1px rgba(37, 29, 67, 0.06),
-    0 4px 10px -3px rgba(37, 29, 67, 0.08);
+    0 1px 2px -1px rgba(35, 65, 105, 0.06),
+    0 4px 10px -3px rgba(35, 65, 105, 0.08);
   --elev-3:
-    0 2px 4px -2px rgba(37, 29, 67, 0.07),
-    0 10px 24px -6px rgba(37, 29, 67, 0.11);
+    0 2px 4px -2px rgba(35, 65, 105, 0.07),
+    0 10px 24px -6px rgba(35, 65, 105, 0.11);
   --elev-4:
-    0 4px 8px -4px rgba(37, 29, 67, 0.09),
-    0 24px 48px -12px rgba(37, 29, 67, 0.16);
+    0 4px 8px -4px rgba(35, 65, 105, 0.09),
+    0 24px 48px -12px rgba(35, 65, 105, 0.16);
   /* Pressed / inset: the sunken well of a text field or track. */
-  --elev-inset: inset 0 1px 2px rgba(37, 29, 67, 0.06);
+  --elev-inset: inset 0 1px 2px rgba(35, 65, 105, 0.06);
 
   /* ── Motion ──
      One family of curves. Weighted deceleration, no bounce. */
@@ -83,45 +90,45 @@
 }
 
 .dark {
-  --background: #1B1737;
-  --foreground: #FFF6DF;
-  --card: #292347;
-  --card-foreground: #FFF6DF;
-  --popover: #292347;
-  --popover-foreground: #FFF6DF;
-  --primary: #FFCE70;
-  --primary-foreground: #261C42;
-  --secondary: #383059;
-  --secondary-foreground: #FFF6DF;
-  --muted: #383059;
-  --muted-foreground: #C7BDDF;
-  --accent: #493B69;
-  --accent-foreground: #FFDB8A;
-  --destructive: #FF9095;
-  --destructive-foreground: #211936;
-  --border: #50456E;
-  --input: #635789;
-  --ring: #FFCE70;
-  --chart-1: #FFCE70;
-  --chart-2: #95C2FF;
-  --chart-3: #74E0C4;
+  --background: #101A2C;
+  --foreground: #F0F5FF;
+  --card: #19263C;
+  --card-foreground: #F0F5FF;
+  --popover: #19263C;
+  --popover-foreground: #F0F5FF;
+  --primary: #95BBFF;
+  --primary-foreground: #0A1B39;
+  --secondary: #23334C;
+  --secondary-foreground: #F0F5FF;
+  --muted: #23334C;
+  --muted-foreground: #AEC0D6;
+  --accent: #233D68;
+  --accent-foreground: #CBDEFF;
+  --destructive: #FF9BA8;
+  --destructive-foreground: #0C1A30;
+  --border: #344662;
+  --input: #516680;
+  --ring: #95BBFF;
+  --chart-1: #95BBFF;
+  --chart-2: #A7C7FF;
+  --chart-3: #79E0C0;
   --chart-4: #FF9968;
   --chart-5: #AA5AF0;
-  --sidebar: #292347;
-  --sidebar-foreground: #FFF6DF;
-  --sidebar-primary: #FFCE70;
-  --sidebar-primary-foreground: #261C42;
+  --sidebar: #19263C;
+  --sidebar-foreground: #F0F5FF;
+  --sidebar-primary: #95BBFF;
+  --sidebar-primary-foreground: #0A1B39;
   --sidebar-accent: var(--accent);
   --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: #50456E;
-  --sidebar-ring: #FFCE70;
+  --sidebar-border: #344662;
+  --sidebar-ring: #95BBFF;
 
   /* In the dark, elevation reads as emitted light, not cast shadow.
      Every raised surface gets a lit top edge; shadows only deepen contact. */
-  --surface-sunken: #14102C;
+  --surface-sunken: #0B1321;
   --surface-raised: var(--card);
-  --hairline: #453B63;
-  --hairline-strong: #50456E;
+  --hairline: #2D4059;
+  --hairline-strong: #344662;
   --edge-highlight: rgba(255, 255, 255, 0.055);
 
   --elev-1:
@@ -209,18 +216,9 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Satoshi', system-ui, sans-serif;
+    font-family: 'DM Sans', system-ui, sans-serif;
     font-synthesis-weight: none;
     text-rendering: optimizeLegibility;
-    /* Paper grain. Barely perceptible; it stops large flat fields
-       from reading as plastic. */
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.022'/%3E%3C/svg%3E");
-    background-size: 180px 180px;
-    background-attachment: fixed;
-  }
-
-  .dark body {
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
   }
 
   /* Optical tracking. Large type needs to be pulled tight; small type
@@ -338,16 +336,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The app's structural voice: small, wide-tracked, uppercase mono.
-     Used for eyebrows, group labels, and metadata — never for prose. */
   .label-meta {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    line-height: 1.4;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-    font-variant-numeric: tabular-nums;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-weight: 650;
+    letter-spacing: -0.015em;
   }
 
   .tabular {
@@ -368,7 +361,7 @@
 
 /* Sonner toast overrides – match Todo aesthetic */
 [data-sonner-toaster] {
-  font-family: 'Satoshi', system-ui, sans-serif !important;
+  font-family: 'DM Sans', system-ui, sans-serif !important;
   --border-radius: var(--radius) !important;
 }
 
@@ -482,30 +475,38 @@
   font-weight: 400;
 }
 
-@font-face {
-  font-family: Nunito;
-  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2');
-  font-weight: 200 1000;
-  font-display: swap;
-}
-
-/* Leave the web feedback launcher its own corner on the island home. */
-body:has(.island[data-visiting='true']) #feedlab-widget-container {
-  display: none;
-}
-@media (min-width: 671px) {
-  body:has(#feedlab-widget-container) .island[data-visiting='false'] .camera-controls {
-    right: 98px;
+.day-progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  overflow: hidden;
+  background-color: var(--muted);
+  border: 0;
+  border-radius: 20px;
+  &::-webkit-progress-bar {
+    background: var(--muted);
+  }
+  &::-webkit-progress-value {
+    background: var(--primary);
+    border-radius: 20px;
+    transition: width 0.25s;
+  }
+  &::-moz-progress-bar {
+    background: var(--primary);
   }
 }
-@media (max-width: 480px) {
-  body:has(#feedlab-widget-container) .island .isle-timer {
-    left: 12px;
-    transform: none;
-  }
+.task-dot {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 21px;
+  height: 21px;
+  border: 1.5px solid #a4b3ca;
 }
-@media (max-width: 370px) {
-  body:has(.island) #feedlab-widget-container {
-    display: none;
-  }
+[aria-checked='true'] .task-dot,
+.task-dot[aria-checked='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
 }

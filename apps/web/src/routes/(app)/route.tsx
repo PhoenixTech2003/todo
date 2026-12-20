@@ -11,7 +11,8 @@ import { toast } from 'sonner'
 import { LoaderCircle, LogOut } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ReplicaProvider } from '@/state/provider'
-import { IslandWorkspace } from '@/components/app/island/IslandWorkspace'
+import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { AppSidebar } from '@/components/app/dashboard/app-sidebar'
 import { authClient } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import {
@@ -88,49 +89,48 @@ export function DashboardLayout() {
   }
 
   return (
-    <>
+    <SidebarProvider>
       <FocusBridge />
-      <StartFocusProvider>
-        <IslandWorkspace
-          welcome={
-            isPending || isRefetching ? (
-              <span className="text-muted-foreground text-sm">Loading…</span>
-            ) : (
-              <p className="text-sm truncate text-muted-foreground">
-                Welcome back,{' '}
-                <span className="text-foreground font-medium">
-                  {data?.user.name}
-                </span>
-              </p>
-            )
-          }
-          tools={
-            <>
-              <HeaderTimer />
-              <SyncIndicator />
-              <ThemeSwitcher />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={handleSignOut}
-                    className="text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
-                    aria-label="Sign out"
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" sideOffset={6}>
-                  Sign out
-                </TooltipContent>
-              </Tooltip>
-            </>
-          }
+      <AppSidebar />
+      <main className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex shrink-0 items-center gap-2 sm:gap-4 px-4 sm:px-7 h-16 border-b border-hairline bg-card">
+          <SidebarTrigger />
+          <div className="flex-1 min-w-0">
+            {!isPending && !isRefetching && data?.user.name && (
+              <span className="hidden sm:block text-sm font-medium truncate text-muted-foreground">
+                {data.user.name}
+              </span>
+            )}
+          </div>
+          <HeaderTimer />
+          <SyncIndicator />
+          <ThemeSwitcher />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleSignOut}
+                className="text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
+                aria-label="Sign out"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              Sign out
+            </TooltipContent>
+          </Tooltip>
+        </header>
+        <div
+          data-scroll-restoration-id="app-content"
+          className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-3 sm:p-6 pb-20 sm:pb-8"
         >
-          <Outlet />
-        </IslandWorkspace>
-      </StartFocusProvider>
-    </>
+          <StartFocusProvider>
+            <Outlet />
+          </StartFocusProvider>
+        </div>
+      </main>
+    </SidebarProvider>
   )
 }

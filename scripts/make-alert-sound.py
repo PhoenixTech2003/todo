@@ -34,7 +34,7 @@ def mix(track, sound, at):
 
 
 track = [0.0] * int(RATE * 2.15)
-# Echo the island's reward bells, with a longer final note for reminders.
+# A three-note chime for reminders and focus sessions.
 mix(track, note(523.25, 1.95, 0.7), 0.0)   # C5
 mix(track, note(659.25, 1.85, 0.57), 0.18) # E5
 mix(track, note(987.77, 1.72, 0.64), 0.43) # B5

@@ -2,13 +2,13 @@
 
 The Expo port of the [web app](../web): workspaces, lists,
 todos with subtasks and recurrence, the inbox, today, a calendar and habits.
-The native companion uses five tabs. Today shows the same level and task XP as the web and desktop island. The 3D scene stays on web and desktop.
+The native companion uses five tabs and shares task progress and levels with the web and desktop apps.
 It is local-first like the web app and syncs through the same Convex backend.
 
 - **Expo SDK 57**, Expo Router (typed routes, React Compiler), development builds
 - **Legend State 3** for all app state, persisted with its React Native MMKV
   plugin, synced to Convex with `syncedCrud`
-- **NativeWind 5** (Tailwind CSS 4) with the Ember Isle palette, light and dark
+- **NativeWind 5** (Tailwind CSS 4) with the Daybreak palette, light and dark
 - **Better Auth** (Google) through `@convex-dev/better-auth` and `@better-auth/expo`
 - **Push notifications** with a custom chime and an in-app pop-up
 - **Today widget** on the iOS and Android home screens
@@ -88,7 +88,7 @@ are shared by the server and both apps.
 
 Every push:
 
-- Sound: `assets/sounds/todo_alert.wav` — a three-note lantern chime from
+- Sound: `assets/sounds/todo_alert.wav` — a three-note chime from
   `scripts/make-alert-sound.py`, bundled by the `expo-notifications` plugin, so a
   new one needs a new build, not an OTA. Android plays it through the `alerts`
   channel, which refers to the sound by file name: replacing the file keeps

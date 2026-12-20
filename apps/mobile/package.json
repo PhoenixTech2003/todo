@@ -12,7 +12,6 @@
     "@react-native-community/datetimepicker": "9.1.0",
     "@todo/backend": "workspace:*",
     "@todo/description": "workspace:*",
-    "@todo/island": "workspace:*",
     "better-auth": "~1.6.15",
     "chrono-node": "^2.10.1",
     "clsx": "^2.1.1",

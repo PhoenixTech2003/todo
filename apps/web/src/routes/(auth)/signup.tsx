@@ -1,11 +1,12 @@
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
-import '@/components/app/island/landing.css'
 import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { motion } from 'motion/react'
 import { z } from 'zod'
 import { zodValidator } from '@tanstack/zod-adapter'
+import { Wordmark } from '@/components/app/wordmark'
+import '@/components/app/day/welcome.css'
 import { signInUrl } from '@/lib/sign-in-url'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth-client'
@@ -51,72 +52,45 @@ function SignUpPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex">
-      <div className="hidden lg:flex lg:w-1/2 bg-linear-to-b from-[#211c43] to-[#504477] text-[#fff7de] flex-col justify-between p-12">
-        <Link to="/" className="tod-wordmark">
-          <img src="/favicon.png" alt="" width={54} height={54} />
-          Todo
+    <main className="welcome auth-page">
+      <header>
+        <Link to="/">
+          <Wordmark />
         </Link>
-        <div className="max-w-sm">
-          <h2 className="text-5xl font-extrabold tracking-tight leading-tight mb-4">
-            Welcome to
-            <br />
-            Ember Isle
-          </h2>
-          <p className="text-lg leading-relaxed">
-            Your quests, focus sessions and habit garden travel with you across
+        <ThemeSwitcher />
+      </header>
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="auth-form"
+      >
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8"
+        >
+          <ArrowLeft size={16} /> Back
+        </Link>
+        <div className="mb-7">
+          <h1 className="text-3xl font-bold tracking-tight mb-2">
+            Welcome to Todo
+          </h1>
+          <p className="text-[15px] text-muted-foreground">
+            Sign in or create an account to keep your day in sync across
             devices.
           </p>
         </div>
-        <p className="text-sm">© {new Date().getFullYear()} Todo</p>
-      </div>
 
-      {/* Right panel — form */}
-      <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-12 relative">
-        <div className="absolute top-4 right-4 flex items-center gap-2">
-          <ThemeSwitcher />
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="w-full max-w-sm"
+        <Button
+          onClick={handleGoogleSignUp}
+          disabled={pending}
+          variant="outline"
+          className="w-full h-11 text-sm rounded-md border-border justify-center gap-2.5 hover:bg-accent transition-colors"
         >
-          <Link to="/">
-            <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-10">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back</span>
-            </button>
-          </Link>
-
-          <div className="mb-8">
-            <img
-              className="mb-5 lg:hidden"
-              src="/favicon.png"
-              width={68}
-              height={68}
-              alt="Todo"
-            />
-            <h1 className="text-2xl font-bold tracking-tight mb-2">
-              Enter your island
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Sign in or create an account to save your progress.
-            </p>
-          </div>
-
-          <Button
-            onClick={handleGoogleSignUp}
-            disabled={pending}
-            variant="outline"
-            className="w-full h-11 text-sm rounded-md border-border justify-center gap-2.5 hover:bg-accent transition-colors"
-          >
-            <GoogleLogo className="h-4 w-4" />
-            {pending ? 'Opening Google…' : 'Continue with Google'}
-          </Button>
-        </motion.div>
-      </div>
-    </div>
+          <GoogleLogo className="h-4 w-4" />
+          {pending ? 'Opening Google…' : 'Continue with Google'}
+        </Button>
+      </motion.div>
+    </main>
   )
 }

@@ -12,5 +12,5 @@ export function signInUrl(origin: string, redirectUrl?: string): string {
       // A malformed destination should still allow sign-in.
     }
   }
-  return new URL('/today#island', origin).href
+  return new URL('/today', origin).href
 }

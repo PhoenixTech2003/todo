@@ -1,30 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="sky" x2="0" y2="1">
-      <stop stop-color="#171638"/><stop offset=".58" stop-color="#493477"/><stop offset="1" stop-color="#272049"/>
-    </linearGradient>
-    <radialGradient id="glass" cx=".46" cy=".42" r=".74">
-      <stop stop-color="#fffbd1"/><stop offset=".41" stop-color="#ffe56b"/><stop offset=".83" stop-color="#fe9228"/><stop offset="1" stop-color="#e95529"/>
-    </radialGradient>
-    <linearGradient id="brass" x1="0" y1="0" x2=".4" y2="1">
-      <stop stop-color="#fff4a7"/><stop offset=".45" stop-color="#ffc448"/><stop offset="1" stop-color="#ee752d"/>
-    </linearGradient>
-  </defs>
-  <rect id="background" width="512" height="512" fill="url(#sky)"/>
-  <g stroke="#251938" stroke-width="12" stroke-linejoin="round">
-    <path d="M212 122V87a44 44 0 1 1 88 0v35" fill="none" stroke-width="43"/>
-    <path d="M212 122V87a44 44 0 1 1 88 0v35" fill="none" stroke-width="21" stroke="url(#brass)"/>
-    <path d="M107 191L256 155 405 191 377 394 256 433 135 394Z" fill="#b14b31"/>
-    <path d="M132 200L256 176 380 200 354 378 256 408 158 378Z" fill="url(#glass)"/>
-    <path d="M85 183L214 103H298L427 183 432 206 256 186 80 206Z" fill="url(#brass)"/>
-    <path d="M208 103L165 186 256 174 347 186 304 103Z" fill="#197978" stroke="none"/>
-    <path d="M256 174L256 103 304 103 347 186Z" fill="#1e465d" stroke="none"/>
-    <path d="M203 105H309" stroke="#ffd66e" stroke-width="25" stroke-linecap="round"/>
-    <path d="M142 375L256 399 370 375 401 420 256 465 111 420Z" fill="url(#brass)"/>
-    <path d="M123 406L256 436 389 406 401 424 256 472 111 424Z" fill="#2b827c"/>
-    <path d="M194 289L236 330 324 234" fill="none" stroke="#fcffff" stroke-width="45" stroke-linecap="round" opacity=".53"/>
-    <path d="M194 284L236 325 324 229" fill="none" stroke="#35224b" stroke-width="35" stroke-linecap="round"/>
-  </g>
-  <path fill="#fff4ae" d="M97 62Q101 97 129 100Q101 103 97 138Q93 103 65 100Q93 97 97 62 M420 264Q425 310 459 314Q425 318 420 364Q415 318 381 314Q415 310 420 264"/>
-  <path fill="#7bf9da" d="M393 66L401 87 421 94 401 101 393 122 385 101 365 94 385 87Z M82 282L89 298 105 305 89 312 82 328 75 312 59 305 75 298Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <path id="background" fill="#265ae3" d="M0 0h128v128H0z"/>
+  <path fill="#a6d9ff" d="M22 46h28l17 23-14 20z"/>
+  <path fill="#fff" d="M38 67l14 17 36-52h23L65 97a15 15 0 0 1-24 0L16 67z"/>
 </svg>

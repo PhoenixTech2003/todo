@@ -1,6 +1,6 @@
 import { View } from 'react-native'
 import { Star } from 'lucide-react-native'
-import { perLevel, taskProgress } from '@todo/island/progress'
+import { perLevel, taskProgress } from '@todo/backend/progress'
 import { Text } from '@/components/typography'
 import { palette } from '@/lib/palette'
 

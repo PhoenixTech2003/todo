@@ -7,57 +7,16 @@ swaps out the few parts that need TanStack Start or a web server:
 | Web module | Desktop replacement |
 | --- | --- |
 | `routes/__root` | `src/renderer/routes/root.tsx` (no server functions) |
-| `routes/index` | `src/renderer/routes/index.tsx` (Ember Isle) |
+| `routes/index` | `src/renderer/routes/index.tsx` (Today) |
 | `routes/(auth)/signup` | `src/renderer/routes/sign-in.tsx` |
 | `routes/api/auth/$` | `src/renderer/routes/no-auth-api.ts` |
 | `@/lib/auth-client` | `src/renderer/auth-client.ts` (over IPC) |
 
 Production serves the renderer from `app://todo`, so real paths work.
 
-## Ember Isle
+## Daily workspace
 
-Desktop and web share the Three.js island in `packages/island`. The native mobile companion shares task progress and XP. Move your character with WASD or the arrow
-keys, drag to orbit, and scroll to zoom. The sign-in screen lets you try it
-with temporary sample quests and a local timer.
-
-After signing in, select a landmark or walk up and press **E**. The Places
-menu also opens Plan, Wrapped and AI agents and has the sync, theme and
-sign-out controls.
-
-| Landmark | What you can do |
-| --- | --- |
-| Quest board | Check off tasks on the board or open the journal to search and filter |
-| Cabin | Sit down to write while managing workspaces and lists |
-| Mailbox | Open the Inbox and manage tasks and reminders |
-| Campfire | Meditate from 05:00 to 18:00 local time or focus by the fire at night |
-| Garden | Water the plants and watch them grow with habit check-ins |
-| Clock tower | Ring the bell, read local time, view the calendar and open Plan |
-| Agora | Explore reflection prompts, the Stoic challenge and evening review |
-
-A visit keeps the scene interactive beside a scrollable journal. Use the
-expand button for the full page. Click your character to make it jump, tap the
-stream for ripples, or tap the current landmark or its caption. With the
-canvas focused, Enter pets your character at home and activates a landmark on a visit.
-The speaker toggles island sounds independently of timer and reminder alerts.
-Sound starts on interaction and pauses when the window loses focus or the
-journal is expanded.
-
-Garden plants bloom for a daily check-in or a weekly check-in since Monday.
-Break habits turn green after a clean day and bloom after three. Missed
-days or weeks and logged slips cause wilting, then decay beyond the habit
-grace period. Checking in again or completing a clean day restores growth.
-The bed shares 15 plants across habits. When multiple habits share a plant,
-it shows the one most in need of care.
-
-The daily quest list shows tasks due today. Quick add files a task in the
-Inbox. Click its title for full details, including subtasks and reminders.
-Close the panel or press Escape to return to the same spot on the island.
-
-Choose a fox, rabbit, panda or black cat from the portrait beside your XP
-bar. Only your selected character appears on the island. Your device remembers
-your selection and sound setting. Each completed task contributes 10 XP and every
-100 XP adds a level. Reopening or deleting a task removes its XP. Habit XP
-and its existing decay rules remain separate.
+Today opens your tasks, habits and focus timer. Use the navigation sidebar to access all pages. Every completed task adds 10 XP and every 100 XP advances a level. Reopening or deleting a task removes its XP.
 
 ## Signing in
 

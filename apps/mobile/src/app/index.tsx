@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics'
 import { ArrowRight, Check } from 'lucide-react-native'
 import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { taskXP } from '@todo/island/progress'
+import { taskXP } from '@todo/backend/progress'
 import { Logo } from '@/components/logo'
 import { TaskLevel } from '@/components/task-level'
 import { Text } from '@/components/typography'
@@ -50,9 +50,9 @@ function Welcome() {
             className="text-[44px] font-sans-bold leading-[49px] tracking-[-1.6px]"
             style={{ color: colors.foreground }}
           >
-            Ember Isle{'\n'}
+            Your day,{'\n'}
             <Text className="font-sans-bold" style={{ color: colors.primary }}>
-              in your pocket
+              in focus.
             </Text>
           </Text>
           <Text

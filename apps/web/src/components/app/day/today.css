@@ -1,0 +1,223 @@
+.daily {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding-bottom: 40px;
+}
+.day-sky {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: clamp(24px, 3vw, 44px);
+  min-height: 188px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: #132e55;
+  background: #d8eafa;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  &::before {
+    background: url('../../../lake.webp') center 65% / cover;
+  }
+  &::after {
+    background: linear-gradient(
+      95deg,
+      #eaf5fff7 2%,
+      #eaf5ffdd 25%,
+      transparent 72%
+    );
+  }
+  &[data-time='evening']::before {
+    filter: sepia(0.22) hue-rotate(17deg);
+  }
+  &[data-time='evening']::after {
+    background: linear-gradient(95deg, #ffe7dbfa, #ffe8dfbd 26%, #ffc8b51a 72%);
+  }
+  & h1 {
+    font-size: clamp(32px, 3vw, 48px);
+    font-weight: 720;
+    line-height: 1.2;
+    letter-spacing: -0.05em;
+    margin: 7px 0 20px;
+  }
+  & time {
+    font-weight: 570;
+    font-size: 15px;
+  }
+  & progress {
+    width: min(18vw, 210px);
+    --muted: #bed2e7;
+    --primary: #285ad1;
+  }
+}
+.dark .day-sky,
+.day-sky[data-time='night'] {
+  background: #152643;
+  color: #f2f7ff;
+  &::before {
+    filter: brightness(0.75) saturate(0.9);
+  }
+  &::after {
+    background: linear-gradient(100deg, #162c50, #182d55db 28%, #18285242 90%);
+  }
+  & progress {
+    --muted: #50678a;
+    --primary: #a1cbff;
+  }
+}
+.daily-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(265px, 23vw, 320px);
+  gap: clamp(20px, 2vw, 34px);
+  align-items: start;
+  margin-top: 24px;
+}
+.daily-tool {
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  & > a:first-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 660;
+    letter-spacing: -0.02em;
+    font-size: 17px;
+  }
+  & > a:hover {
+    color: var(--primary);
+  }
+  & > a svg {
+    color: var(--primary);
+    width: 19px;
+  }
+  & > a svg:last-child {
+    margin-left: auto;
+    color: var(--muted-foreground);
+    width: 16px;
+  }
+}
+.daily-list {
+  background: var(--card);
+  border-radius: 16px;
+  border: 1px solid var(--hairline);
+  padding: 20px;
+  min-width: 0;
+}
+.quick-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  margin: 18px 0;
+  &:focus-within {
+    border-color: var(--primary);
+  }
+  & input {
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    outline: none;
+    color: var(--foreground);
+  }
+  & button {
+    color: var(--primary);
+  }
+  & input:placeholder-shown + button {
+    visibility: hidden;
+  }
+}
+.daily-list .edge-lit {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.daily-list .spine {
+  padding-block: 17px;
+  & .task-details {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  & .task-details h3 {
+    flex: 1 1 180px;
+  }
+  & .task-tags {
+    margin-top: 0;
+    max-width: 100%;
+  }
+  & .task-tags > * {
+    background: var(--accent);
+    color: var(--accent-foreground);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    border: 0;
+    border-radius: 7px;
+    padding: 2px 9px;
+  }
+}
+.daily-list .spine h3 {
+  font-size: 15px;
+}
+.daily-list .spine button[aria-pressed] {
+  border-radius: 50%;
+  &[aria-pressed='false'] {
+    background: var(--card);
+    border: 1.5px solid var(--input);
+    box-shadow: none;
+    &:hover {
+      border-color: var(--primary);
+    }
+  }
+}
+@media (max-width: 1050px) {
+  .daily-columns {
+    grid-template-columns: 1fr;
+  }
+  .daily-tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 640px) {
+  .day-sky {
+    min-height: 155px;
+    padding: 19px;
+    border-radius: 15px;
+  }
+  .day-sky::before {
+    background-position: 67% 65%;
+  }
+  .day-sky h1 {
+    font-size: 29px;
+    max-width: 84%;
+    margin: 5px 0 15px;
+  }
+  .day-sky progress {
+    width: 70px;
+  }
+  .daily-columns {
+    margin-top: 14px;
+    gap: 14px;
+  }
+  .daily-list {
+    padding: 14px;
+  }
+  .daily-list .spine {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+}

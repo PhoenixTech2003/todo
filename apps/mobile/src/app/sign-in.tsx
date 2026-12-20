@@ -57,7 +57,7 @@ export default function SignIn() {
           <Logo size={80} />
           <View className="gap-3">
             <Caption className="font-sans-semibold uppercase tracking-[3px] text-primary">
-              Ember Isle
+              Todo
             </Caption>
             <Text className="text-[42px] font-sans-medium leading-[46px] tracking-[-1.5px] text-foreground">
               Welcome{'\n'}back.
@@ -77,7 +77,7 @@ export default function SignIn() {
             accessibilityLabel="Continue with Google"
             className="h-14 flex-row items-center justify-center gap-3 rounded-[20px] border border-hairline bg-card active:opacity-70"
             style={{
-              shadowColor: '#251D43',
+              shadowColor: '#172945',
               shadowOpacity: 0.08,
               shadowRadius: 10,
               shadowOffset: { width: 0, height: 4 },

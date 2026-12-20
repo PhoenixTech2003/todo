@@ -43,7 +43,7 @@ function createWindow() {
     show: false,
     title: 'Todo',
     icon: icon(),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#111111' : '#F5F3EE',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#101A2C' : '#F7F9FC',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

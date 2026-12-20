@@ -1,17 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ScrollArea } from '@radix-ui/react-scroll-area'
 import { AnimatePresence } from 'motion/react'
 import { format } from 'date-fns'
 import { formatForDisplay } from '@tanstack/react-hotkeys'
 import { useDebouncer } from '@tanstack/react-pacer'
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { ArrowRight, Plus, Search } from 'lucide-react'
 import { zodValidator } from '@tanstack/zod-adapter'
 import { z } from 'zod'
-import { useLocalQuery, useNow } from '@/state/hooks'
-import { BackButton } from '@/components/app/back-button'
+import { useLocalMutation, useLocalQuery, useNow } from '@/state/hooks'
+import { DailyHabits, FocusShortcut } from '@/components/app/day/daily-tools'
+import '@/components/app/day/today.css'
 import { TodoCard } from '@/components/app/todos/todo-card'
-import { TodosPageSkeleton } from '@/components/app/todos/todos-page-skeleton'
 import { StateHandler } from '@/components/app/state-handler'
 import {
   Docket,
@@ -35,40 +34,28 @@ const todaySearchSchema = z.object({
 })
 export const Route = createFileRoute('/(app)/today/')({
   validateSearch: zodValidator(todaySearchSchema),
-  loaderDeps: ({ search: { searchTerm, priority, status } }) => ({
-    searchTerm,
-    priority,
-    status,
-  }),
-  loader: async () => {
-    // Keep today's server query live as changes synchronize from local state.
-  },
-  pendingComponent: TodosPageSkeleton,
   component: TodayPage,
 })
 
 function TodayPage() {
-  const deps = Route.useLoaderDeps()
   const now = useNow()
   const today = format(now, 'yyyy-LL-dd')
   const { searchTerm, priority, status } = Route.useSearch()
   const navigate = Route.useNavigate()
   const data = useLocalQuery('getTodosByDate', {
     date: today,
-    searchTerm: deps.searchTerm,
-    priority: deps.priority === 'all' ? undefined : deps.priority,
+    searchTerm,
+    priority: priority === 'all' ? undefined : priority,
   })
   const overdueTodos = useLocalQuery('GetAllOverdueTodos', {
-    searchTerm: deps.searchTerm,
-    priority: deps.priority === 'all' ? undefined : deps.priority,
+    searchTerm,
+    priority: priority === 'all' ? undefined : priority,
   })
 
   // Notes tasks due today and not yet transferred show here too.
   const notes = useNoteListTasks()
 
   const [localSearch, setLocalSearch] = useState(searchTerm ?? '')
-  const [localPriority, setLocalPriority] = useState(priority ?? 'all')
-  const [localStatus, setLocalStatus] = useState(status ?? 'all')
   const [searchOpen, setSearchOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const pendingSearchRef = useRef<string | null>(null)
@@ -88,7 +75,7 @@ function TodayPage() {
   const handleSearch = (q: string) => {
     pendingSearchRef.current = q
     navigate({
-      search: (prev: any) => ({ ...prev, searchTerm: q }),
+      search: (prev) => ({ ...prev, searchTerm: q }),
       replace: true,
     })
   }
@@ -101,12 +88,24 @@ function TodayPage() {
     debouncer.maybeExecute(q)
   }
 
+  const create = useLocalMutation('createTodo')
+  const all = useLocalQuery('getTodosByDate', { date: today }).todos
+  const done = all.filter((t) => t.status === 'completed').length
+  const hour = now.getHours()
+  const period =
+    hour < 5 || hour >= 20
+      ? 'night'
+      : hour >= 17
+        ? 'evening'
+        : hour >= 12
+          ? 'afternoon'
+          : 'morning'
   const todos = data.todos
-  const pendingTodos = todos.filter((t: any) => t.status === 'pending')
-  const completedTodos = todos.filter((t: any) => t.status === 'completed')
+  const pendingTodos = todos.filter((t) => t.status === 'pending')
+  const completedTodos = todos.filter((t) => t.status === 'completed')
 
   return (
-    <div className="p-4 sm:p-6 flex flex-col h-full">
+    <div className="daily">
       <SearchInput
         searchTerm={localSearch}
         onSearch={onSearchChange}
@@ -115,179 +114,204 @@ function TodayPage() {
         alwaysVisible={false}
         showTodoFilters={true}
         allowedStatuses={['pending', 'completed', 'overdue']}
-        priority={localPriority}
+        priority={priority ?? 'all'}
         onPriorityChange={(val) => {
-          setLocalPriority(val as any)
           navigate({
-            search: (prev: any) => ({ ...prev, priority: val as any }),
+            search: (prev) => ({ ...prev, priority: val as typeof priority }),
             replace: true,
           })
         }}
-        status={localStatus}
+        status={status ?? 'all'}
         onStatusChange={(val) => {
-          setLocalStatus(val as any)
           navigate({
-            search: (prev: any) => ({ ...prev, status: val as any }),
+            search: (prev) => ({ ...prev, status: val as typeof status }),
             replace: true,
           })
         }}
       />
 
-      <header className="mb-6 flex items-start justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-4">
-          <BackButton />
-          <div className="min-w-0">
-            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
-              Today
-            </h2>
-            {/* The day's standing, in one line. Terracotta only if something
-                is already late — the same rule the whole app runs on. */}
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
-              <time dateTime={today}>
-                {format(now, 'EEEE d MMMM')}
-              </time>
-              {todos.length > 0 && (
-                <>
-                  <span className="text-muted-foreground/30">/</span>
-                  <span data-numeric>
-                    {completedTodos.length} of {todos.length} struck
-                  </span>
-                </>
-              )}
-              {overdueTodos.length > 0 && (
-                <>
-                  <span className="text-muted-foreground/30">/</span>
-                  <span data-numeric className="text-destructive">
-                    {overdueTodos.length} late
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="hidden h-8 gap-2 rounded-md px-3 text-xs sm:inline-flex"
-            onClick={() => setSearchOpen(true)}
-            aria-label="Open search"
-          >
-            <Search className="h-3.5 w-3.5" />
-            <span className="font-mono text-[10px] text-muted-foreground">
-              {formatForDisplay('Mod+K')}
-            </span>
-          </Button>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-4" />
-            Add task
-          </Button>
+      <header className="day-sky" data-time={period}>
+        <time dateTime={today}>{format(now, 'EEEE, MMMM d')}</time>
+        <h1>{period === 'night' ? 'Good evening' : `Good ${period}`}</h1>
+        <div className="flex items-center gap-3 text-sm font-medium">
+          <progress
+            className="day-progress"
+            aria-label="Today's tasks completed"
+            value={done}
+            max={all.length || 1}
+          />
+          <span aria-live="polite">
+            {all.length
+              ? `${done} of ${all.length} tasks done`
+              : 'No tasks scheduled yet'}
+          </span>
         </div>
       </header>
+      <div className="daily-columns">
+        <div className="daily-list">
+          <header className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-bold">Today</h2>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-2 rounded-md px-3 text-xs"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Open search"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline text-xs text-muted-foreground">
+                  {formatForDisplay('Mod+K')}
+                </span>
+              </Button>
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" />
+                Add task
+              </Button>
+            </div>
+          </header>
 
-      <CreateCalendarTaskDialog
-        key={today}
-        date={new Date(`${today}T00:00`)}
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-      />
-
-      <ScrollArea className="w-full flex-1">
-        <div className="space-y-4 pb-8">
-          <StoicToday />
-          <MoneyToday today={today} />
-          <NoteTasksSection
-            notes={notes}
-            dueDate={today}
-            searchTerm={searchTerm}
-            priority={priority}
-            status={status}
+          <CreateCalendarTaskDialog
+            key={today}
+            date={new Date(`${today}T00:00`)}
+            open={createOpen}
+            onOpenChange={setCreateOpen}
           />
-          {(status === 'overdue' ||
-            ((!status || status === 'all') && overdueTodos.length > 0)) && (
-            <Docket>
-              <TodoSectionHeading
-                tone="overdue"
-                title="Overdue"
-                count={overdueTodos.length}
-              />
-              <StateHandler
-                isLoading={false}
-                isError={false}
-                error={null}
-                isEmpty={overdueTodos.length === 0}
-                emptyState={
-                  <DocketEmpty>
-                    Nothing overdue. You&apos;re on top of it.
-                  </DocketEmpty>
-                }
-                errorTitle="Failed to load overdue tasks"
-                errorDescription="An error occurred. Please try again."
-              >
-                <AnimatePresence mode="popLayout">
-                  {overdueTodos.map((todo) => (
-                    <TodoCard key={todo._id} todo={todo} />
-                  ))}
-                </AnimatePresence>
-              </StateHandler>
-            </Docket>
-          )}
 
-          {(!status || status === 'all' || status === 'pending') && (
-            <Docket>
-              <TodoSectionHeading
-                tone="pending"
-                title="Pending"
-                count={pendingTodos.length}
-              />
-              <StateHandler
-                isLoading={false}
-                isError={false}
-                error={null}
-                isEmpty={pendingTodos.length === 0}
-                loadingSkeleton={<DocketRowsSkeleton />}
-                emptyState={<DocketEmpty>Nothing left for today.</DocketEmpty>}
-                errorTitle="Failed to load pending tasks"
-                errorDescription="An error occurred. Please try again."
-              >
-                <AnimatePresence mode="popLayout">
-                  {pendingTodos.map((todo: any) => (
-                    <TodoCard key={todo._id} todo={todo} />
-                  ))}
-                </AnimatePresence>
-              </StateHandler>
-            </Docket>
-          )}
+          <form
+            className="quick-entry"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const input = e.currentTarget.elements.namedItem(
+                'task',
+              ) as HTMLInputElement
+              const title = input.value.trim()
+              if (!title) return
+              void create({ title, dueDate: today, priority: 'none' })
+              input.value = ''
+            }}
+          >
+            <Plus size={18} />
+            <input
+              name="task"
+              aria-label="Quick add task"
+              placeholder="What needs doing?"
+              required
+              maxLength={256}
+            />
+            <button aria-label="Save task">
+              <ArrowRight size={18} />
+            </button>
+          </form>
+          <div className="space-y-4 pb-8">
+            <MoneyToday today={today} />
+            <NoteTasksSection
+              notes={notes}
+              dueDate={today}
+              searchTerm={searchTerm}
+              priority={priority}
+              status={status}
+            />
+            {(status === 'overdue' ||
+              ((!status || status === 'all') && overdueTodos.length > 0)) && (
+              <Docket>
+                <TodoSectionHeading
+                  tone="overdue"
+                  title="Overdue"
+                  count={overdueTodos.length}
+                />
+                <StateHandler
+                  isLoading={false}
+                  isError={false}
+                  error={null}
+                  isEmpty={overdueTodos.length === 0}
+                  emptyState={
+                    <DocketEmpty>
+                      Nothing overdue. You&apos;re on top of it.
+                    </DocketEmpty>
+                  }
+                  errorTitle="Failed to load overdue tasks"
+                  errorDescription="An error occurred. Please try again."
+                >
+                  <AnimatePresence mode="popLayout">
+                    {overdueTodos.map((todo) => (
+                      <TodoCard key={todo._id} todo={todo} />
+                    ))}
+                  </AnimatePresence>
+                </StateHandler>
+              </Docket>
+            )}
 
-          {(!status || status === 'all' || status === 'completed') && (
-            <Docket>
-              <TodoSectionHeading
-                tone="completed"
-                title="Completed"
-                count={completedTodos.length}
-              />
-              <StateHandler
-                isLoading={false}
-                isError={false}
-                error={null}
-                isEmpty={completedTodos.length === 0}
-                loadingSkeleton={<DocketRowsSkeleton rows={2} />}
-                emptyState={
-                  <DocketEmpty>Nothing struck off yet today.</DocketEmpty>
-                }
-                errorTitle="Failed to load completed tasks"
-                errorDescription="An error occurred. Please try again."
-              >
-                <AnimatePresence mode="popLayout">
-                  {completedTodos.map((todo: any) => (
-                    <TodoCard key={todo._id} todo={todo} />
-                  ))}
-                </AnimatePresence>
-              </StateHandler>
-            </Docket>
-          )}
+            {(!status || status === 'all' || status === 'pending') && (
+              <Docket>
+                <TodoSectionHeading
+                  tone="pending"
+                  title="To do"
+                  count={pendingTodos.length}
+                />
+                <StateHandler
+                  isLoading={false}
+                  isError={false}
+                  error={null}
+                  isEmpty={pendingTodos.length === 0}
+                  loadingSkeleton={<DocketRowsSkeleton />}
+                  emptyState={
+                    <DocketEmpty>
+                      {searchTerm || (priority && priority !== 'all')
+                        ? 'No matching tasks.'
+                        : all.length
+                          ? 'All caught up.'
+                          : 'Add your first task above.'}
+                    </DocketEmpty>
+                  }
+                  errorTitle="Failed to load pending tasks"
+                  errorDescription="An error occurred. Please try again."
+                >
+                  <AnimatePresence mode="popLayout">
+                    {pendingTodos.map((todo) => (
+                      <TodoCard key={todo._id} todo={todo} showDate={false} />
+                    ))}
+                  </AnimatePresence>
+                </StateHandler>
+              </Docket>
+            )}
+
+            {(status === 'completed' ||
+              ((!status || status === 'all') && completedTodos.length > 0)) && (
+              <Docket>
+                <TodoSectionHeading
+                  tone="completed"
+                  title="Completed"
+                  count={completedTodos.length}
+                />
+                <StateHandler
+                  isLoading={false}
+                  isError={false}
+                  error={null}
+                  isEmpty={completedTodos.length === 0}
+                  loadingSkeleton={<DocketRowsSkeleton rows={2} />}
+                  emptyState={
+                    <DocketEmpty>No completed tasks yet.</DocketEmpty>
+                  }
+                  errorTitle="Failed to load completed tasks"
+                  errorDescription="An error occurred. Please try again."
+                >
+                  <AnimatePresence mode="popLayout">
+                    {completedTodos.map((todo) => (
+                      <TodoCard key={todo._id} todo={todo} showDate={false} />
+                    ))}
+                  </AnimatePresence>
+                </StateHandler>
+              </Docket>
+            )}
+          </div>
         </div>
-      </ScrollArea>
+        <aside className="daily-tools grid gap-4" aria-label="Daily routine">
+          <FocusShortcut />
+          <DailyHabits today={today} />
+          <StoicToday />
+        </aside>
+      </div>
     </div>
   )
 }

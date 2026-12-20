@@ -69,7 +69,7 @@ describe('Android overview headless rendering', () => {
       const json = JSON.stringify(tree)
       expect(json).toContain('DAILY OVERVIEW')
       expect(json).toContain(props.signedIn ? 'Plan your day' : 'Sign in')
-      expect(json).toContain('#1B1737')
+      expect(json).toContain('#101A2C')
     },
   )
 })

@@ -4,7 +4,6 @@ import {
   BarChart3,
   Check,
   ChevronRight,
-  ChevronUp,
   Crosshair,
   PanelRightClose,
   PanelRightOpen,
@@ -44,7 +43,6 @@ import { EntrySlip } from '@/components/app/todos/entry-slip'
 import { CreateTodoForm } from '@/components/app/todos/create-todo-form'
 import { useLocalMutation } from '@/state/hooks'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { useDocked } from '@/components/app/island/docked'
 import {
   Sheet,
   SheetContent,
@@ -76,8 +74,6 @@ export function FocusPage() {
     () => localStorage.getItem(SIDEBAR_KEY) === 'true',
   )
   const [sheetOpen, setSheetOpen] = useState(false)
-  const docked = useDocked()
-  const [recordOpen, setRecordOpen] = useState(false)
   const toggleSidebar = () => {
     if (isMobile) return setSheetOpen(true)
     localStorage.setItem(SIDEBAR_KEY, String(!minimized))
@@ -109,12 +105,8 @@ export function FocusPage() {
       .then(() => focus.endTask(id))
       .catch((error: Error) => toast.error(error.message))
   return (
-    <div
-      className={`flex min-h-0 flex-1 gap-6 ${docked ? 'relative overflow-hidden' : ''}`}
-    >
-      <div
-        className={`mx-auto flex min-h-0 w-full max-w-xl min-w-0 flex-1 flex-col ${docked ? 'pb-12' : ''}`}
-      >
+    <div className="flex min-h-0 flex-1 gap-6">
+      <div className="mx-auto flex min-h-0 w-full max-w-xl min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 items-center justify-end gap-1">
           <Button variant="ghost" size="sm" className="gap-1.5" asChild>
             <Link to="/focus/stats">
@@ -140,29 +132,27 @@ export function FocusPage() {
           >
             <Settings2 className="size-4" />
           </Button>
-          {!docked && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={
-                !isMobile && !minimized
-                  ? 'Minimize the sidebar'
-                  : 'Show the sidebar'
-              }
-              title={
-                !isMobile && !minimized
-                  ? 'Minimize the sidebar'
-                  : 'Show the sidebar'
-              }
-              onClick={toggleSidebar}
-            >
-              {!isMobile && !minimized ? (
-                <PanelRightClose className="size-4" />
-              ) : (
-                <PanelRightOpen className="size-4" />
-              )}
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={
+              !isMobile && !minimized
+                ? 'Minimize the sidebar'
+                : 'Show the sidebar'
+            }
+            title={
+              !isMobile && !minimized
+                ? 'Minimize the sidebar'
+                : 'Show the sidebar'
+            }
+            onClick={toggleSidebar}
+          >
+            {!isMobile && !minimized ? (
+              <PanelRightClose className="size-4" />
+            ) : (
+              <PanelRightOpen className="size-4" />
+            )}
+          </Button>
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col justify-center gap-6">
@@ -328,33 +318,7 @@ export function FocusPage() {
           settings={settings}
         />
       </div>
-      {docked && (
-        // The timer keeps the panel; the record waits in a tab beneath it.
-        <section
-          aria-label="Focus record"
-          className={`absolute inset-x-0 bottom-0 z-10 flex h-[70%] flex-col rounded-t-2xl border border-b-0 border-hairline bg-card shadow-elev-2 transition-transform duration-300 ${recordOpen ? '' : 'translate-y-[calc(100%-3rem)]'}`}
-        >
-          <button
-            type="button"
-            aria-expanded={recordOpen}
-            onClick={() => setRecordOpen(!recordOpen)}
-            className="flex h-12 shrink-0 items-center justify-center gap-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Focus record
-            <ChevronUp
-              className={`size-4 transition-transform ${recordOpen ? 'rotate-180' : ''}`}
-            />
-          </button>
-          <div
-            inert={!recordOpen}
-            className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
-          >
-            <TodayCards today={focus.today} />
-            <FocusTimeline today={focus.today} />
-          </div>
-        </section>
-      )}
-      {!docked && !isMobile && !minimized && (
+      {!isMobile && !minimized && (
         <aside
           aria-label="Focus record"
           className="flex min-h-0 w-80 shrink-0 flex-col gap-5 border-l border-hairline pl-6"
@@ -366,7 +330,7 @@ export function FocusPage() {
           </div>
         </aside>
       )}
-      {!docked && isMobile && (
+      {isMobile && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetContent className="overflow-y-auto">
             <SheetHeader>

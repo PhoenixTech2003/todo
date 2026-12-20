@@ -50,6 +50,7 @@ interface TodoCardProps {
    *   things are dragged between lanes, earns this.
    */
   variant?: 'entry' | 'card'
+  showDate?: boolean
 }
 
 const chipClasses =
@@ -86,7 +87,7 @@ function TodoLocationChip({ location }: { location: TodoLocation }) {
 }
 
 export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
-  ({ todo, variant = 'entry' }: TodoCardProps, ref) => {
+  ({ todo, variant = 'entry', showDate = true }: TodoCardProps, ref) => {
     const navigate = useNavigate()
     const openTodo = () =>
       void navigate({ to: '/todos/$todoId', params: { todoId: todo._id } })
@@ -223,7 +224,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                 <TodoCheckInput todo={todo} />
               </div>
 
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="task-details flex min-w-0 flex-1 flex-col gap-1">
                 <h3
                   className={cn(
                     'text-sm leading-snug font-medium',
@@ -249,7 +250,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                   />
                 )}
                 {(todo.location || fromNotes) && (
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <div className="task-tags mt-0.5 flex flex-wrap items-center gap-2">
                     {todo.location && (
                       <TodoLocationChip location={todo.location} />
                     )}
@@ -265,14 +266,14 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                 )}
               </div>
 
-              {/* The gutter. Same column on every row of every sheet, so a
-                    stack of entries reads as one stripe of urgency. */}
-              <DueMark
-                dueDate={todo.dueDate}
-                dueTime={todo.dueTime}
-                status={status}
-                muted={status === 'completed'}
-              />
+              {(showDate || todo.dueTime) && (
+                <DueMark
+                  dueDate={todo.dueDate}
+                  dueTime={todo.dueTime}
+                  status={status}
+                  muted={status === 'completed'}
+                />
+              )}
             </motion.div>
           </ContextMenuTrigger>
           <ContextMenuContent

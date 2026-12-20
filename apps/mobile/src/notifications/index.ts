@@ -38,7 +38,7 @@ export async function configureNotifications() {
       importance: Notifications.AndroidImportance.HIGH,
       sound: SOUND,
       vibrationPattern: [0, 250, 120, 250, 120, 250],
-      lightColor: '#F4A133',
+      lightColor: '#285AD1',
     })
   }
   for (const category of [CATEGORY_ID, SUBTASK_CATEGORY_ID, HABIT_CATEGORY_ID])

@@ -1,4 +1,4 @@
-import { countCompletedTasks } from '@todo/island/progress'
+import { countCompletedTasks } from '@todo/backend/progress'
 import { TaskLevel } from '@/components/task-level'
 import { Text } from '@/components/typography'
 import { format } from 'date-fns'

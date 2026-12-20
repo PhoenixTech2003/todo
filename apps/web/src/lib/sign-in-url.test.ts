@@ -3,9 +3,9 @@ import { signInUrl } from './sign-in-url'
 
 const origin = 'https://todo.example'
 
-it('returns an absolute callback including the island fragment', () => {
-  expect(signInUrl(origin)).toBe(origin + '/today#island')
-  expect(signInUrl(origin, '/today#island')).toBe(origin + '/today#island')
+it('returns an absolute callback to Today', () => {
+  expect(signInUrl(origin)).toBe(origin + '/today')
+  expect(signInUrl(origin, '/today')).toBe(origin + '/today')
 })
 
 it('keeps the requested page, parameters and fragment', () => {
@@ -21,5 +21,5 @@ it.each([
   'https://[',
   'javascript:void(0)',
 ])('ignores invalid or external targets like %s', (target) => {
-  expect(signInUrl(origin, target)).toBe(origin + '/today#island')
+  expect(signInUrl(origin, target)).toBe(origin + '/today')
 })
