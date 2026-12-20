@@ -13,12 +13,21 @@ const sample: Quest[] = [
   { _id: '5', title: 'Read for 20 minutes', status: 'completed' },
 ]
 
-export function Preview({ actions, preferences }: { actions?: ReactNode; preferences?: Preferences }) {
+export function Preview({
+  actions,
+  intro,
+  preferences,
+}: {
+  actions?: ReactNode
+  intro?: ReactNode
+  preferences?: Preferences
+}) {
   const [quests, setQuests] = useState(sample)
   return (
     <IslandProvider preferences={preferences}>
       <Island
         day={new Date()}
+        intro={intro}
         quests={quests}
         completed={24 + quests.filter((q) => q.status === 'completed').length}
         add={async (title) =>

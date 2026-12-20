@@ -1,3 +1,4 @@
+import { islandTime } from '../src/time'
 import { Texture, Raycaster, Vector3 } from 'three'
 import { makePlayer, characters } from '../src/characters'
 import { gardenSummary, plots } from '../src/garden'
@@ -107,5 +108,42 @@ test('swapping characters preserves position and facing with a single playable c
     expect(player.position.toArray()).toEqual([0.54, 0, 1.9])
     expect(player.rotation.y).toBe(-0.6)
     expect(player.children.filter((child) => child.type === 'Group')).toHaveLength(1)
+  }
+})
+
+test('local time switches the sky and focus activity at the period boundaries', () => {
+  for (const [hour, minute, period, daylight] of [
+    [4, 59, 'night', false],
+    [5, 0, 'morning', true],
+    [11, 59, 'morning', true],
+    [12, 0, 'afternoon', true],
+    [17, 59, 'afternoon', true],
+    [18, 0, 'evening', false],
+    [19, 59, 'evening', false],
+    [20, 0, 'night', false],
+    [23, 59, 'night', false],
+  ] as const) {
+    expect(islandTime(new Date(2026, 11, 20, hour, minute))).toMatchObject({ period, daylight })
+  }
+})
+
+test('the clock tower moves its hour hand continuously between hours', () => {
+  const time = islandTime(new Date(2026, 11, 20, 15, 30))
+  expect(time.minuteAngle).toBeCloseTo(Math.PI)
+  expect(time.hourAngle).toBeCloseTo((3.5 * Math.PI) / 6)
+})
+
+test('every character tips the spout down in front of them when watering', () => {
+  const avatar = makePlayer(new Texture(), 'Fox')
+  avatar.player.position.set(0, 0, 0)
+  avatar.player.rotation.y = 0
+  for (const kind of characters) {
+    avatar.select(kind)
+    avatar.update(1, false, 0, 0, 'water')
+    const start = avatar.spout(new Vector3())
+    avatar.update(1, false, 0, 0, 'water', 1)
+    const end = avatar.spout(new Vector3())
+    expect(end.z).toBeGreaterThan(0)
+    expect(end.y).toBeLessThan(start.y)
   }
 })

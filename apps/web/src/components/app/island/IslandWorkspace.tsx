@@ -247,6 +247,7 @@ export function IslandWorkspace({
   )
 }
 function IslandTimer() {
+  const navigate = useNavigate()
   const { timer, remainingMs, start, pause, resume, stop } = useFocus()
   const report = () => toast.error('Could not update the focus timer')
   return (
@@ -258,7 +259,7 @@ function IslandTimer() {
           timer?.status === 'running'
             ? pause()
             : timer?.status === 'idle'
-              ? start()
+              ? start().then(() => navigate({ to: '/focus' }))
               : resume()
         void action.catch(report)
       }}

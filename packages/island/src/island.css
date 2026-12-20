@@ -559,18 +559,10 @@
     display: inline;
   }
 }
-.isle-tour {
-  position: absolute;
-  top: 105px;
-  left: 50%;
-  translate: -50% 0;
-  padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border-radius: 25px;
-  font-size: 14px;
-  z-index: 2;
+.island[data-preview='true'] {
+  --scene-width: 100%;
+  --scene-height: 100dvh;
+  --edge: var(--gap);
 }
 .quest-board-link {
   display: flex;
@@ -693,4 +685,122 @@
   .island .journal {
     max-height: calc(100% - 254px);
   }
+}
+
+.island[data-board='true'] .camera-controls {
+  display: none;
+}
+.board-sheet {
+  pointer-events: auto;
+  position: absolute;
+  top: var(--board-y, 53%);
+  left: var(--board-x, 50%);
+  width: var(--board-w, 90%);
+  height: var(--board-h, 52%);
+  transform: translate(-50%, -50%);
+  background: linear-gradient(115deg, #f8ce85, #fff2cd 32%, #ffe8b2 81%, #efc583);
+  color: #492937;
+  border: 1px solid #834327;
+  border-radius: 3px;
+  box-shadow:
+    0 4px 6px #491e3477,
+    inset 0 0 12px #cc663b44;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  overflow: hidden;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    top: 9px;
+    left: 10px;
+    background: radial-gradient(circle at 35% 20%, #ff987c, #e1492c 44%, #822324);
+    box-shadow: 1px 3px 2px #6c322768;
+  }
+  &::after {
+    right: 10px;
+    left: auto;
+  }
+  & header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 6%;
+    padding: 2.3% 5% 1.5%;
+    border-bottom: 2px solid #99533466;
+    font:
+      bold clamp(16px, 5.2cqw, 34px)/1.2 Georgia,
+      serif;
+  }
+  & header span + span {
+    font:
+      900 clamp(12px, 3.6cqw, 22px) Nunito,
+      sans-serif;
+  }
+}
+.pinned-quests {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 6% 3%;
+  scrollbar-color: #a7623f transparent;
+  scrollbar-width: thin;
+  & > div {
+    display: flex;
+    border-bottom: 1px solid #99533445;
+    align-items: center;
+    min-height: clamp(40px, 11cqw, 64px);
+  }
+  & p {
+    text-align: center;
+    padding: 12px;
+  }
+  & button[role='checkbox'] {
+    display: grid;
+    place-items: center;
+    width: clamp(40px, 11cqw, 62px);
+    height: 40px;
+    flex: none;
+  }
+  & button span {
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border: 2px solid #855539;
+    border-radius: 6px;
+  }
+  & button + button {
+    font-size: clamp(14px, 4cqw, 22px);
+    padding: 6px 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+    flex: 1;
+  }
+  & [data-done='true'] button span {
+    background: #277266;
+    border-color: #277266;
+    color: #fff5d2;
+  }
+  & [data-done='true'] button + button {
+    text-decoration: line-through;
+    color: #806347;
+  }
+  & button:focus-visible {
+    outline: 2px solid #995334;
+    outline-offset: -2px;
+  }
+  & button:hover {
+    color: #ad4423;
+  }
+}
+.island[data-visiting='true'] .visit-caption {
+  max-width: calc(100% - 2 * var(--edge));
+}
+.island[data-period='morning'] .isle-title,
+.island[data-period='afternoon'] .isle-title {
+  text-shadow: 0 1px 5px #142f6b;
 }

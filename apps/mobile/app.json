@@ -15,7 +15,7 @@
       "package": "com.chiyembekezo.todo",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#191919",
+        "backgroundColor": "#211c43",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -30,11 +30,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#191919",
+          "backgroundColor": "#211c43",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 88,
           "dark": {
-            "backgroundColor": "#191919"
+            "backgroundColor": "#211c43"
           }
         }
       ],
@@ -44,7 +44,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#C44927",
+          "color": "#F4A133",
           "sounds": [
             "./assets/sounds/todo_alert.wav"
           ]

@@ -15,6 +15,9 @@ export function offlineShell(): Plugin {
       const urls = [
         '/favicon.png',
         '/manifest.json',
+        '/logo192.png',
+        '/logo512.png',
+        '/sounds/alert.wav',
         ...Object.keys(bundle)
           .filter((name) => !name.endsWith('.map'))
           .map((name) => `/${name}`),

@@ -57,21 +57,21 @@ export const Route = createRootRouteWithContext<{
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'Todo',
+        title: 'Todo · Ember Isle',
       },
-      { name: 'description', content: 'Your tasks, lists and calendar.' },
+      { name: 'description', content: 'Turn tasks into quests, grow a habit garden and focus on your own 3D island.' },
       { property: 'og:type', content: 'website' },
-      { property: 'og:site_name', content: 'Todo' },
-      { property: 'og:title', content: 'Todo' },
+      { property: 'og:site_name', content: 'Todo · Ember Isle' },
+      { property: 'og:title', content: 'Todo · Ember Isle' },
       {
         property: 'og:description',
-        content: 'Your tasks, lists and calendar.',
+        content: 'Turn tasks into quests, grow a habit garden and focus on your own 3D island.',
       },
       { property: 'og:url', content: __SITE_URL__ },
       { property: 'og:image', content: `${__SITE_URL__}/og-image.png` },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },
-      { property: 'og:image:alt', content: 'Todo' },
+      { property: 'og:image:alt', content: 'Todo · Ember Isle' },
       { name: 'twitter:card', content: 'summary_large_image' },
     ],
     links: [
@@ -154,9 +154,7 @@ function Splash() {
       role="status"
       aria-label="Loading"
     >
-      <span className="text-2xl font-bold tracking-tight text-foreground">
-        To<span className="text-primary">do</span>
-      </span>
+      <img src="/favicon.png" alt="Todo" width={80} height={80} />
       <span className="h-0.5 w-12 animate-pulse rounded-full bg-primary/60" />
     </div>
   )

@@ -23,17 +23,28 @@ import { taskProgress, taskXP, type Stage } from './progression'
 import { landmarks, type Place } from './landmarks'
 import { islandSound } from './sound'
 import { gardenSummary } from './garden'
+import { islandTime } from './time'
+import { reflections } from './agora'
 import { mountIsland } from './scene'
 import './island.css'
 
-const interactions: Record<Place['path'], string> = {
-  '/dashboard': 'Knock on the cabin',
-  '/inbox': 'Tap the mailbox',
-  '/today': 'Tap the board for sparks',
-  '/calendar': 'Ring the clock tower',
-  '/focus': 'Stoke the fire',
-  '/stoic': 'Sound the temple bell',
-  '/habits': '',
+function useIslandClock() {
+  const [time, setTime] = useState(() => islandTime(new Date()))
+  useEffect(() => {
+    let pending: number
+    function refresh() {
+      window.clearTimeout(pending)
+      setTime(islandTime(new Date()))
+      pending = window.setTimeout(refresh, 60000 - (Date.now() % 60000))
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearTimeout(pending)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  return time
 }
 
 export type Quest = {
@@ -55,6 +66,7 @@ type IslandProps = {
   expanded?: boolean
   destination?: Place
   visit?: (path: Place['path']) => void
+  intro?: ReactNode
   actions: ReactNode
   timer: ReactNode
 }
@@ -67,19 +79,33 @@ export function Island({
   toggle,
   open,
   actions,
+  intro,
   timer,
   stages = [],
   returnHome,
   expanded,
-  destination,
+  destination: currentPlace,
   visit,
 }: IslandProps) {
   const { character, muted, update } = useIslandSettings()
+  const time = useIslandClock()
+  const [reflection, setReflection] = useState(0)
+  const interactions: Record<Place['path'], string> = {
+    '/dashboard': 'Tap to dip the quill',
+    '/inbox': 'Tap the mailbox',
+    '/today': '',
+    '/calendar': time.label + ' · Ring the bell',
+    '/focus': time.daylight ? 'Ring the singing bowl' : 'Stoke the fire',
+    '/stoic': reflections[reflection],
+    '/habits': 'Water the garden',
+  }
+  const [tour, setTour] = useState<Place>()
+  const destination = currentPlace ?? tour
+  const board = destination?.path === '/today'
   const active = !destination
   const canvas = useRef<HTMLCanvasElement>(null)
   const sky = useRef<HTMLCanvasElement>(null)
   const pins = useRef<HTMLDivElement>(null)
-  const [tour, setTour] = useState<Place>()
   const onVisit = useRef(visit)
   onVisit.current = visit
   function enter(place: Place) {
@@ -89,6 +115,12 @@ export function Island({
   const scene = useRef<ReturnType<typeof mountIsland> | null>(null)
   const [supported, setSupported] = useState(true)
   const [collapsed, setCollapsed] = useState(() => innerWidth <= 840)
+  useEffect(() => {
+    const compact = matchMedia('(max-width:840px)')
+    const resize = () => setCollapsed(compact.matches)
+    compact.addEventListener('change', resize)
+    return () => compact.removeEventListener('change', resize)
+  }, [])
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const sound = !muted
@@ -113,6 +145,7 @@ export function Island({
       enter,
       (sound) => audio.current?.play(sound),
       character,
+      () => setReflection((i) => (i + 1) % reflections.length),
     )
     return () => {
       scene.current?.dispose()
@@ -126,7 +159,12 @@ export function Island({
     scene.current?.setProgress(quests.length ? done / quests.length : 0, stages)
   }, [done, quests.length, stages])
   useEffect(() => {
-    audio.current?.visit(destination?.path)
+    scene.current?.setTime(time)
+  }, [time])
+  useEffect(() => {
+    audio.current?.visit(destination?.path === '/focus' && time.daylight ? 'meditate' : destination?.path)
+  }, [time.daylight, destination])
+  useEffect(() => {
     scene.current?.setDestination(destination)
   }, [destination])
   useEffect(() => {
@@ -159,15 +197,25 @@ export function Island({
   }
 
   return (
-    <main className="island" data-visiting={!active} inert={expanded}>
+    <main
+      className="island"
+      data-period={time.period}
+      data-intro={!!intro && active}
+      data-preview={!visit}
+      data-visiting={!active}
+      data-board={board}
+      inert={expanded}
+    >
       <canvas ref={sky} aria-hidden="true" />
       <canvas
         ref={canvas}
         tabIndex={0}
         aria-label={
-          destination
-            ? destination.name + '. Press Enter to interact. Drag to rotate and scroll to zoom.'
-            : 'Ember Isle. Move with WASD or the arrow keys. Press E near a landmark to visit. Press Enter to pet your character. Drag to rotate and scroll to zoom.'
+          board
+            ? 'Quest board'
+            : destination
+              ? destination.name + '. Press Enter to interact. Drag to rotate and scroll to zoom.'
+              : 'Ember Isle. Move with WASD or the arrow keys. Press E near a landmark to visit. Press Enter to pet your character. Drag to rotate and scroll to zoom.'
         }
       />
       <div className="isle-markers" ref={pins} hidden={!supported} inert={!active}>
@@ -183,32 +231,60 @@ export function Island({
       </div>
       {destination && (
         <div className="visit-controls">
-          <button onClick={returnHome} className="glass switch-view">
+          <button onClick={returnHome ?? (() => setTour(undefined))} className="glass switch-view">
             <ArrowLeft size={17} />
             Ember Isle
           </button>
-          <button className="visit-caption glass" onClick={() => scene.current?.interact()}>
-            <destination.icon size={23} className="gold" />
-            <span>
-              <strong>{destination.name}</strong>
-              <span aria-live="polite">
-                {destination.path === '/habits' ? gardenSummary(stages) : interactions[destination.path]}
+          {board ? (
+            <section className="board-sheet" aria-label="Today’s quest board">
+              <header>
+                <span>{visit ? 'Today’s quests' : 'Sample quests'}</span>
+                <span>
+                  {done} / {quests.length}
+                </span>
+              </header>
+              <div className="pinned-quests">
+                {quests.map((q) => (
+                  <div key={q._id} data-done={q.status === 'completed'}>
+                    <button
+                      role="checkbox"
+                      aria-label={q.title}
+                      aria-checked={q.status === 'completed'}
+                      onClick={() => void check(q)}
+                    >
+                      <span>{q.status === 'completed' && <Check size={17} strokeWidth={3} />}</span>
+                    </button>
+                    <button title={q.title} onClick={() => (open ? open(q._id) : void check(q))}>
+                      {q.title}
+                    </button>
+                  </div>
+                ))}
+                {!quests.length && <p>No quests for today yet.</p>}
+                {error && <p role="alert">{error}</p>}
+              </div>
+            </section>
+          ) : (
+            <button className="visit-caption glass" onClick={() => scene.current?.interact()}>
+              <destination.icon size={23} className="gold" />
+              <span>
+                <strong>
+                  {destination.path === '/focus' && time.daylight
+                    ? 'Meditation'
+                    : destination.path === '/habits'
+                      ? 'Water the garden'
+                      : destination.path === '/dashboard'
+                        ? 'Writing room'
+                        : destination.name}
+                </strong>
+                <span aria-live="polite">
+                  {destination.path === '/habits' ? gardenSummary(stages) : interactions[destination.path]}
+                </span>
               </span>
-            </span>
-          </button>
+            </button>
+          )}
         </div>
       )}
-      {tour && (
-        <div role="status" className="isle-tour glass">
-          <tour.icon size={20} />
-          <span>
-            {tour.name} · Sign in to open {tour.title}
-          </span>
-          <button aria-label="Dismiss" onClick={() => setTour(undefined)}>
-            <X size={17} />
-          </button>
-        </div>
-      )}
+      {active && intro}
       <div className="isle-title">
         <h1>Ember Isle</h1>
         <time dateTime={format(day, 'yyyy-MM-dd')}>{format(day, 'EEEE, MMMM d')}</time>

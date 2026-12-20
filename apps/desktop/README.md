@@ -26,13 +26,13 @@ sign-out controls.
 
 | Landmark | What you can do |
 | --- | --- |
-| Quest board | Manage today's tasks and overdue work, search and filter |
-| Cabin | Manage workspaces and lists |
+| Quest board | Check off tasks on the board or open the journal to search and filter |
+| Cabin | Sit down to write while managing workspaces and lists |
 | Mailbox | Open the Inbox and manage tasks and reminders |
-| Campfire | Run focus sessions, choose tasks, review statistics and adjust settings |
-| Garden | See habit progress in the garden and open a single habit to inspect its plants |
-| Clock tower | View the calendar and open Plan |
-| Temple | Open the Stoic challenge and evening review |
+| Campfire | Meditate from 05:00 to 18:00 local time or focus by the fire at night |
+| Garden | Water the plants and watch them grow with habit check-ins |
+| Clock tower | Ring the bell, read local time, view the calendar and open Plan |
+| Agora | Explore reflection prompts, the Stoic challenge and evening review |
 
 A visit keeps the scene interactive beside a scrollable journal. Use the
 expand button for the full page. Click your character to make it jump, tap the

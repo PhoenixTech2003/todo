@@ -307,9 +307,9 @@ export function terrain(halo: T.Texture) {
   fire.position.set(fireX, 0.28, fireZ)
   const light = new T.PointLight('#ff6d14', 6, 3)
   light.position.set(fireX, 1.09, fireZ)
-  glow(world, halo, [fireX, 0.7, fireZ + 0.28], 3.6, '#ff7823', 0.68)
+  const fireGlow = glow(world, halo, [fireX, 0.7, fireZ + 0.28], 3.6, '#ff7823', 0.68)
   const { house, progress } = cabin(halo)
-  const { plants, grow, flutter } = buildLandmarks(land, bright)
-  world.add(fire, light, land.mesh(), bright.mesh(true), house, plants)
-  return { world, fire, light, progress, grow, flutter }
+  const { plants, grow, flutter, notices, clock } = buildLandmarks(land, bright)
+  world.add(notices, clock.tower, fire, light, land.mesh(), bright.mesh(true), house, plants)
+  return { world, fire, fireGlow, light, progress, grow, flutter, notices, clock }
 }

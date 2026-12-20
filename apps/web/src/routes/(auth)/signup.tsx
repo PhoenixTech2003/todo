@@ -1,4 +1,5 @@
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
+import '@/components/app/island/landing.css'
 import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { motion } from 'motion/react'
@@ -61,36 +62,30 @@ function SignUpPage() {
       callbackURL: getSafeCallbackUrl(redirectUrl),
     })
     toast.promise(googleSignInHandler, {
-      loading: 'Signing up',
-      error: 'An error occured while signing up with Google',
+      loading: 'Signing in',
+      error: 'Could not sign in with Google',
     })
   }
 
   return (
     <div className="min-h-screen bg-background flex">
-      {/* Left panel — branding */}
-      <div className="hidden lg:flex lg:w-1/2 bg-foreground text-background flex-col justify-between p-12">
-        <div>
-          <Link to="/" className="text-base font-bold tracking-tight">
-            To<span className="text-primary">do</span>
-          </Link>
-        </div>
-
+      <div className="hidden lg:flex lg:w-1/2 bg-linear-to-b from-[#211c43] to-[#504477] text-[#fff7de] flex-col justify-between p-12">
+        <Link to="/" className="tod-wordmark">
+          <img src="/favicon.png" alt="" width={54} height={54} />
+          Todo
+        </Link>
         <div className="max-w-sm">
-          <h2 className="text-4xl font-bold tracking-tight leading-tight mb-4">
-            Organize your work,
+          <h2 className="text-5xl font-extrabold tracking-tight leading-tight mb-4">
+            Welcome to
             <br />
-            simplify your life.
+            Ember Isle
           </h2>
-          <p className="text-background/60 text-sm leading-relaxed">
-            Join thousands of people who've traded chaos for clarity with a
-            minimal, focused task manager.
+          <p className="text-lg leading-relaxed">
+            Your quests, focus sessions and habit garden travel with you across
+            devices.
           </p>
         </div>
-
-        <p className="font-mono text-[10px] uppercase tracking-wider text-background/40">
-          © {new Date().getFullYear()} Todo
-        </p>
+        <p className="text-sm">© {new Date().getFullYear()} Todo</p>
       </div>
 
       {/* Right panel — form */}
@@ -113,14 +108,18 @@ function SignUpPage() {
           </Link>
 
           <div className="mb-8">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-primary mb-3">
-              Get started
-            </p>
+            <img
+              className="mb-5 lg:hidden"
+              src="/favicon.png"
+              width={68}
+              height={68}
+              alt="Todo"
+            />
             <h1 className="text-2xl font-bold tracking-tight mb-2">
-              Create your account
+              Enter your island
             </h1>
             <p className="text-sm text-muted-foreground">
-              Sign up to start organizing your tasks
+              Sign in or create an account to save your progress.
             </p>
           </div>
 
@@ -132,18 +131,6 @@ function SignUpPage() {
             <GoogleLogo className="h-4 w-4" />
             Continue with Google
           </Button>
-
-          <div className="mt-8 pt-6 border-t border-border">
-            <p className="text-xs text-muted-foreground">
-              Already have an account?{' '}
-              <a
-                href="/signin"
-                className="text-primary font-semibold hover:underline"
-              >
-                Sign in
-              </a>
-            </p>
-          </div>
         </motion.div>
       </div>
     </div>

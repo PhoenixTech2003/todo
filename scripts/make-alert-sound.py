@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the notification chime: two soft marimba-like notes, a rising fourth.
+"""Writes the notification chime: three overlapping bronze bell tones.
 
 Run from the repo root. The same file plays on mobile, web and desktop. Mobile
 bundles it into the APK, so a new chime reaches the phone with a new build,
@@ -13,8 +13,8 @@ RATE = 44100
 
 
 def note(freq, length, gain):
-    """A struck bar: a fundamental, its woody overtones and a soft attack."""
-    partials = [(1, 1.0, 3.2), (2, 0.28, 6.0), (3.93, 0.16, 11.0), (9.2, 0.04, 26.0)]
+    """A soft mallet, a long bell tone and a shimmer that fades first."""
+    partials = [(1, 1, 3.1), (2.01, 0.26, 5.1), (2.71, 0.08, 8), (3.98, 0.11, 12)]
     out = []
     for i in range(int(RATE * length)):
         t = i / RATE
@@ -33,9 +33,12 @@ def mix(track, sound, at):
         track[start + i] += sample
 
 
-track = [0.0] * int(RATE * 1.5)
-mix(track, note(659.25, 1.1, 0.8), 0.0)  # E5
-mix(track, note(880.0, 1.3, 1.0), 0.17)  # A5
+track = [0.0] * int(RATE * 2.15)
+# Echo the island's reward bells, with a longer final note for reminders.
+mix(track, note(523.25, 1.95, 0.7), 0.0)   # C5
+mix(track, note(659.25, 1.85, 0.57), 0.18) # E5
+mix(track, note(987.77, 1.72, 0.64), 0.43) # B5
+mix(track, note(493.88, 1.72, 0.26), 0.43) # B4
 
 fade = int(RATE * 0.05)
 for i in range(fade):

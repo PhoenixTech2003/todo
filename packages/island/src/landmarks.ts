@@ -1,5 +1,6 @@
 import { CalendarDays, Flame, Home, Inbox, Landmark, ScrollText, Sprout } from 'lucide-react'
 import { cabinX, cabinZ } from './cabin'
+import { towerClock } from './clock'
 import { garden } from './garden'
 import { Model } from './forms'
 
@@ -16,7 +17,7 @@ export const landmarks = [
     radius: 1.72,
   },
   {
-    name: 'Temple',
+    name: 'Agora',
     title: 'Stoic',
     path: '/stoic',
     icon: Landmark,
@@ -96,6 +97,9 @@ export function buildLandmarks(m: Model, bright: Model) {
     pine = '#ad5f36',
     gold = '#ffae39',
     cream = '#ffe6b1'
+  const notices = new Model()
+  const dial = landmarks.find((p) => p.path === '/calendar')!
+  const clock = towerClock(dial.x, dial.z)
   const bed = landmarks.find((place) => place.path === '/habits')!
   for (const { path, x, z } of landmarks) {
     switch (path) {
@@ -118,9 +122,10 @@ export function buildLandmarks(m: Model, bright: Model) {
           [0.03, 0.89, -0.09],
           [0.35, 0.99, -0.17],
         ]) {
-          m.box([x + dx, dy, z + 0.12], [0.271, 0.39, 0.025], cream, [0, 0, r])
-          m.rock([x + dx, dy + 0.145, z + 0.15], [0.036, 0.036, 0.036], '#b93930')
-          for (const h of [0, -0.08]) m.box([x + dx, dy + h, z + 0.14], [0.17, 0.024, 0.01], pine, [0, 0, r])
+          notices.box([x + dx, dy, z + 0.12], [0.271, 0.39, 0.025], cream, [0, 0, r])
+          notices.rock([x + dx, dy + 0.145, z + 0.15], [0.036, 0.036, 0.036], '#b93930')
+          for (const h of [0, -0.08])
+            notices.box([x + dx, dy + h, z + 0.14], [0.17, 0.024, 0.01], pine, [0, 0, r])
         }
         m.box([x, 1.38, z], [1.47, 0.14, 0.43], '#436671', [0.2, 0, 0])
         break
@@ -147,29 +152,31 @@ export function buildLandmarks(m: Model, bright: Model) {
               [0, 0, -a],
             )
           }
-          m.box([x - 0.067, 2.063, z + 0.742 * side], [0.047, 0.235, 0.023], timber, [0, 0, 0.78])
-          m.box([x + 0.111, 2.071, z + 0.742 * side], [0.046, 0.307, 0.023], timber, [0, 0, -1.02])
         }
         break
       case '/stoic':
         for (let i = 0; i < 3; i++)
-          m.box([x, 0.075 + i * 0.14, z], [1.94 - i * 0.17, 0.15, 1.61 - i * 0.16], '#bcabc6')
-        for (const dx of [-0.61, 0, 0.61])
-          for (const dz of [-0.47, 0.47]) {
-            m.pole([x + dx, 0.92, z + dz], 0.112, 1.12, '#ffe1bc')
-            m.box([x + dx, 1.43, z + dz], [0.29, 0.14, 0.3], cream)
-          }
-        m.box([x, 1.53, z], [1.89, 0.14, 1.58], '#dcc0ab')
-        for (const s of [-1, 1]) {
-          m.triangle(
-            [x - 0.98, 1.58, z + 0.77 * s],
-            [x, 2.05, z + 0.77 * s],
-            [x + 0.98, 1.58, z + 0.77 * s],
-            '#d79055',
-          )
-          m.box([x + s * 0.49, 1.85, z], [1.23, 0.119, 1.71], '#597382', [0, 0, -s * 0.45])
+          m.pole([x, 0.035 + i * 0.09, z], 1.005 - i * 0.08, 0.094, i === 1 ? '#b89c94' : '#ffdfbd')
+        for (const dx of [-0.76, -0.26, 0.26, 0.76]) {
+          m.pole([x + dx, 0.86, z - 0.31], 0.09, 1.31, '#fff2cd')
+          for (const y of [0.34, 1.443]) m.box([x + dx, y, z - 0.31], [0.24, 0.129, 0.25], cream)
         }
-        bright.gem([x, 1.78, z + 0.8], [0.11, 0.14, 0.06], '#ffe588')
+        m.box([x, 1.56, z - 0.31], [1.99, 0.178, 0.56], '#30658a')
+        for (let i = -4; i <= 4; i++)
+          m.box([x + 0.201 * i, 1.56, z - 0.021], [0.075, 0.075, 0.041], gold, [0, 0, 0.785])
+        m.triangle([x - 1, 1.65, z - 0.25], [x, 2.06, z - 0.25], [x + 1, 1.65, z - 0.25], '#f7d5ac')
+        for (const s of [-1, 1]) {
+          m.box([x + s * 0.51, 1.862, z - 0.32], [1.16, 0.103, 0.794], '#cb6032', [0, 0, -s * 0.392])
+          for (let i = 0; i < 4; i++) {
+            const a = s * (0.55 + i * 0.39)
+            m.box([x + 0.8 * Math.sin(a), 0.338, z + 0.8 * Math.cos(a)], [0.29, 0.213, 0.23], cream, [
+              0,
+              a,
+              0,
+            ])
+          }
+        }
+        bright.gem([x, 1.78, z - 0.18], [0.115, 0.138, 0.061], gold)
         break
       case '/habits':
         for (let i = 0; i < 3; i++) {
@@ -179,5 +186,5 @@ export function buildLandmarks(m: Model, bright: Model) {
         }
     }
   }
-  return garden(bed.x, bed.z)
+  return { ...garden(bed.x, bed.z), notices: notices.mesh(), clock }
 }

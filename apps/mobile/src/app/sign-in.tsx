@@ -54,9 +54,7 @@ export default function SignIn() {
 
       <View className="flex-1 justify-center gap-10 py-12">
         <Animated.View entering={FadeInDown.duration(450)} className="gap-8">
-          <View className="size-20 items-center justify-center rounded-[26px] bg-foreground">
-            <Logo size={40} top={theme.background} bottom={theme.primary} />
-          </View>
+          <Logo size={80} />
           <View className="gap-3">
             <Caption className="font-sans-semibold uppercase tracking-[3px] text-primary">
               Welcome

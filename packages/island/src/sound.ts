@@ -1,7 +1,7 @@
 import type { Place } from './landmarks'
 
-type Location = Place['path']
-export type Sound = Location | 'step' | 'pet' | 'water' | 'reward' | 'level' | 'wilt' | 'home'
+type Location = Place['path'] | 'meditate'
+export type Sound = Location | 'step' | 'pet' | 'water' | 'reward' | 'level' | 'wilt' | 'home' | 'write'
 
 // Keep all island audio on one bus, separate from task alarms and the focus timer.
 export function islandSound(enabled: boolean) {
@@ -137,6 +137,11 @@ function createSoundscape() {
       case 'water':
         note(380, 0.2, 0.067, 0, 870)
         return note(670, 0.19, 0.046, 0.1, 1320)
+      case 'meditate':
+        return bell(440, 0, 3.2)
+      case 'write':
+        rustle(3900, 0.43, 0.12)
+        return note(740, 0.18, 0.03)
       case '/dashboard':
         note(190, 0.15, 0.14)
         return note(222, 0.19, 0.135, 0.14)
@@ -144,6 +149,7 @@ function createSoundscape() {
         bell(988, 0, 0.52)
         return bell(740, 0.13, 0.65)
       case '/habits':
+        rustle(3100, 0.85, 0.04)
         return bird()
       case '/calendar':
         bell(392)
