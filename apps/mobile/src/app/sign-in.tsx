@@ -27,7 +27,7 @@ export default function SignIn() {
     // in SecureStore; the root layout notices and opens the app.
     const { error } = await authClient.signIn.social({
       provider: 'google',
-      callbackURL: '/island',
+      callbackURL: '/today',
     })
     pending$.set(false)
     if (error) showToast(error.message ?? 'Sign-in failed', 'error')
@@ -57,7 +57,7 @@ export default function SignIn() {
           <Logo size={80} />
           <View className="gap-3">
             <Caption className="font-sans-semibold uppercase tracking-[3px] text-primary">
-              Welcome
+              Ember Isle
             </Caption>
             <Text className="text-[42px] font-sans-medium leading-[46px] tracking-[-1.5px] text-foreground">
               Welcome{'\n'}back.
@@ -77,7 +77,7 @@ export default function SignIn() {
             accessibilityLabel="Continue with Google"
             className="h-14 flex-row items-center justify-center gap-3 rounded-[20px] border border-hairline bg-card active:opacity-70"
             style={{
-              shadowColor: '#2B211A',
+              shadowColor: '#251D43',
               shadowOpacity: 0.08,
               shadowRadius: 10,
               shadowOffset: { width: 0, height: 4 },

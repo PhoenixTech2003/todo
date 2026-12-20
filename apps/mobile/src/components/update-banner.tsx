@@ -6,7 +6,7 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { Text } from '@/components/typography'
-import { Button, BOTTOM_SPACING } from '@/components/ui'
+import { Button, PILL_CLEARANCE } from '@/components/ui'
 import { useTheme } from '@/lib/theme'
 import { ui$ } from '@/state/ui'
 import { fetchLatestUpdate, updatesActive } from '@/updates'
@@ -42,7 +42,7 @@ export function UpdateBanner() {
       entering={FadeInDown.duration(220)}
       exiting={FadeOutDown.duration(160)}
       className="absolute left-4 right-4"
-      style={{ bottom: insets.bottom + BOTTOM_SPACING }}
+      style={{ bottom: insets.bottom + PILL_CLEARANCE }}
     >
       <View
         className="flex-row items-center gap-3 rounded-3xl border border-hairline bg-card p-3 pl-4"

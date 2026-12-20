@@ -1,3 +1,5 @@
+import { countCompletedTasks } from '@todo/island/progress'
+import { TaskLevel } from '@/components/task-level'
 import { Text } from '@/components/typography'
 import { format } from 'date-fns'
 import { router } from 'expo-router'
@@ -34,6 +36,7 @@ import { FRESH_MS } from '@/components/wrapped/use-wraps'
 
 export default function Today() {
   const store = useReplica()
+  const completedTasks = useValue(() => countCompletedTasks(store.records$.get()))
   // The replica's clock ticks every 30s, so the page rolls over at midnight.
   const now = new Date(useValue(store.clock$))
   const today = format(now, 'yyyy-MM-dd')
@@ -90,7 +93,7 @@ export default function Today() {
           <ProgressRing completed={overview.completed} total={daily.length} />
         </View>
         <View
-          className="mt-6 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-4"
+          className="my-3 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-4"
           style={{ borderColor: overviewColors.border }}
         >
           <Text className="text-[12px]" style={{ color: overviewColors.muted }}>
@@ -120,6 +123,7 @@ export default function Today() {
             <ArrowUpRight size={16} color={overviewColors.primary} />
           </Pressable>
         </View>
+        <TaskLevel completed={completedTasks} />
       </View>
       <PlanLink />
       <StoicCard />

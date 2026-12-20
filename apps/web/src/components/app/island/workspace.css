@@ -208,12 +208,6 @@
   border-radius: 16px 0 0 0;
   padding: 16px;
   font-family: Nunito, sans-serif;
-  --background: #fcf7ed;
-  --foreground: #30233f;
-  --card: #fffcf7;
-  --muted-foreground: #73647d;
-  --primary: #ae4528;
-  --surface-sunken: #f0e7db;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -238,15 +232,6 @@
   .task-level .xp-track div {
     transition: none;
   }
-}
-.dark .place-content {
-  --background: #201e34;
-  --card: #2a263f;
-  --foreground: #fff7e6;
-  --muted-foreground: #c1b8d5;
-  --surface-sunken: #18152b;
-  --primary: #ff9979;
-  --primary-foreground: #291531;
 }
 .place-window[data-expanded='false'] {
   & .place-bar {

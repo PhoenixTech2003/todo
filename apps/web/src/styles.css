@@ -10,67 +10,66 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
-  --background: #F5F3EE;
-  --foreground: #1A1A1A;
-  --card: #FDFCFA;
-  --card-foreground: #1A1A1A;
-  --popover: #FDFCFA;
-  --popover-foreground: #1A1A1A;
-  --primary: #E8553A;
+  --radius: 0.875rem;
+  --background: #FFF8EB;
+  --foreground: #251D43;
+  --card: #FFFDF7;
+  --card-foreground: #251D43;
+  --popover: #FFFDF7;
+  --popover-foreground: #251D43;
+  --primary: #096B68;
   --primary-foreground: #FFFFFF;
-  --secondary: #EBE7E0;
-  --secondary-foreground: #1A1A1A;
-  --muted: #EBE7E0;
-  --muted-foreground: #6B6B6B;
-  --accent: #EBE7E0;
-  --accent-foreground: #1A1A1A;
-  --destructive: #D44332;
+  --secondary: #F5EAD7;
+  --secondary-foreground: #251D43;
+  --muted: #F5EAD7;
+  --muted-foreground: #695C77;
+  --accent: #FFE7AA;
+  --accent-foreground: #382548;
+  --destructive: #AD3449;
   --destructive-foreground: #FFFFFF;
-  --border: #DBD7D0;
-  --input: #DBD7D0;
-  --ring: #E8553A;
-  --chart-1: #E8553A;
-  --chart-2: #2E6ACC;
-  --chart-3: #228B63;
-  --chart-4: #CC8F2E;
+  --border: #E0D2BC;
+  --input: #B5A5B8;
+  --ring: #096B68;
+  --chart-1: #096B68;
+  --chart-2: #4063A3;
+  --chart-3: #097568;
+  --chart-4: #E6922A;
   --chart-5: #7A2ECC;
-  --sidebar: #F8F6F2;
-  --sidebar-foreground: #1A1A1A;
-  --sidebar-primary: #E8553A;
+  --sidebar: #FFFDF7;
+  --sidebar-foreground: #251D43;
+  --sidebar-primary: #096B68;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EBE7E0;
-  --sidebar-accent-foreground: #1A1A1A;
-  --sidebar-border: #DBD7D0;
-  --sidebar-ring: #E8553A;
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: #E0D2BC;
+  --sidebar-ring: #096B68;
 
   /* ── Surface tiers ──
      Paper has depth. Sunken tracks recede, raised surfaces catch light.
      Derived from the palette above so hues never drift. */
-  --surface-sunken: color-mix(in srgb, var(--background) 92%, #1A1A1A 8%);
+  --surface-sunken: #F0E3CE;
   --surface-raised: var(--card);
-  --hairline: color-mix(in srgb, var(--border) 70%, transparent);
-  --hairline-strong: var(--border);
+  --hairline: #EADDC9;
+  --hairline-strong: #E0D2BC;
   /* Top-edge highlight: the lit edge of a raised sheet. */
   --edge-highlight: rgba(255, 255, 255, 0.9);
 
   /* ── Elevation ──
-     Warm brown-black, never neutral grey. A shadow cast on cream paper
-     carries the paper's hue. Two layers each: contact + ambient. */
+     Indigo shadows on parchment. Two layers each: contact + ambient. */
   --elev-1:
-    0 1px 1px -0.5px rgba(43, 33, 26, 0.05),
-    0 1px 2px -1px rgba(43, 33, 26, 0.06);
+    0 1px 1px -0.5px rgba(37, 29, 67, 0.05),
+    0 1px 2px -1px rgba(37, 29, 67, 0.06);
   --elev-2:
-    0 1px 2px -1px rgba(43, 33, 26, 0.06),
-    0 4px 10px -3px rgba(43, 33, 26, 0.08);
+    0 1px 2px -1px rgba(37, 29, 67, 0.06),
+    0 4px 10px -3px rgba(37, 29, 67, 0.08);
   --elev-3:
-    0 2px 4px -2px rgba(43, 33, 26, 0.07),
-    0 10px 24px -6px rgba(43, 33, 26, 0.11);
+    0 2px 4px -2px rgba(37, 29, 67, 0.07),
+    0 10px 24px -6px rgba(37, 29, 67, 0.11);
   --elev-4:
-    0 4px 8px -4px rgba(43, 33, 26, 0.09),
-    0 24px 48px -12px rgba(43, 33, 26, 0.16);
+    0 4px 8px -4px rgba(37, 29, 67, 0.09),
+    0 24px 48px -12px rgba(37, 29, 67, 0.16);
   /* Pressed / inset: the sunken well of a text field or track. */
-  --elev-inset: inset 0 1px 2px rgba(43, 33, 26, 0.06);
+  --elev-inset: inset 0 1px 2px rgba(37, 29, 67, 0.06);
 
   /* ── Motion ──
      One family of curves. Weighted deceleration, no bounce. */
@@ -84,45 +83,45 @@
 }
 
 .dark {
-  --background: #111111;
-  --foreground: #F0EDE8;
-  --card: #1A1A1A;
-  --card-foreground: #F0EDE8;
-  --popover: #1A1A1A;
-  --popover-foreground: #F0EDE8;
-  --primary: #E8553A;
-  --primary-foreground: #FFFFFF;
-  --secondary: #222222;
-  --secondary-foreground: #F0EDE8;
-  --muted: #222222;
-  --muted-foreground: #777777;
-  --accent: #222222;
-  --accent-foreground: #F0EDE8;
-  --destructive: #E8553A;
-  --destructive-foreground: #FFFFFF;
-  --border: #2A2A2A;
-  --input: #2A2A2A;
-  --ring: #E8553A;
-  --chart-1: #E8553A;
-  --chart-2: #5A9BF0;
-  --chart-3: #4DD89D;
-  --chart-4: #F0C85A;
+  --background: #1B1737;
+  --foreground: #FFF6DF;
+  --card: #292347;
+  --card-foreground: #FFF6DF;
+  --popover: #292347;
+  --popover-foreground: #FFF6DF;
+  --primary: #FFCE70;
+  --primary-foreground: #261C42;
+  --secondary: #383059;
+  --secondary-foreground: #FFF6DF;
+  --muted: #383059;
+  --muted-foreground: #C7BDDF;
+  --accent: #493B69;
+  --accent-foreground: #FFDB8A;
+  --destructive: #FF9095;
+  --destructive-foreground: #211936;
+  --border: #50456E;
+  --input: #635789;
+  --ring: #FFCE70;
+  --chart-1: #FFCE70;
+  --chart-2: #95C2FF;
+  --chart-3: #74E0C4;
+  --chart-4: #FF9968;
   --chart-5: #AA5AF0;
-  --sidebar: #161616;
-  --sidebar-foreground: #F0EDE8;
-  --sidebar-primary: #E8553A;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #222222;
-  --sidebar-accent-foreground: #F0EDE8;
-  --sidebar-border: #2A2A2A;
-  --sidebar-ring: #E8553A;
+  --sidebar: #292347;
+  --sidebar-foreground: #FFF6DF;
+  --sidebar-primary: #FFCE70;
+  --sidebar-primary-foreground: #261C42;
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: #50456E;
+  --sidebar-ring: #FFCE70;
 
   /* In the dark, elevation reads as emitted light, not cast shadow.
      Every raised surface gets a lit top edge; shadows only deepen contact. */
-  --surface-sunken: #0C0C0C;
+  --surface-sunken: #14102C;
   --surface-raised: var(--card);
-  --hairline: color-mix(in srgb, var(--border) 80%, transparent);
-  --hairline-strong: #333333;
+  --hairline: #453B63;
+  --hairline-strong: #50456E;
   --edge-highlight: rgba(255, 255, 255, 0.055);
 
   --elev-1:

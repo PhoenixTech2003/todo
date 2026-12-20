@@ -16,7 +16,7 @@ Production serves the renderer from `app://todo`, so real paths work.
 
 ## Ember Isle
 
-Desktop, web and mobile share the Three.js island in `packages/island`. Move your character with WASD or the arrow
+Desktop and web share the Three.js island in `packages/island`. The native mobile companion shares task progress and XP. Move your character with WASD or the arrow
 keys, drag to orbit, and scroll to zoom. The sign-in screen lets you try it
 with temporary sample quests and a local timer.
 

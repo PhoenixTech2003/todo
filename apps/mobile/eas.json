@@ -8,7 +8,7 @@
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://fiery-hare-958.convex.cloud",
         "EXPO_PUBLIC_CONVEX_SITE_URL": "https://fiery-hare-958.convex.site",
-        "EXPO_PUBLIC_AUTH_URL": "https://todo.skilldiggers.dev"
+        "EXPO_PUBLIC_AUTH_URL": "https://fiery-hare-958.convex.site"
       }
     },
     "development": {

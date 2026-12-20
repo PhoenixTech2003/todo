@@ -2,12 +2,13 @@
 
 The Expo port of the [web app](../web): workspaces, lists,
 todos with subtasks and recurrence, the inbox, today, a calendar and habits.
+The native companion uses five tabs. Today shows the same level and task XP as the web and desktop island. The 3D scene stays on web and desktop.
 It is local-first like the web app and syncs through the same Convex backend.
 
 - **Expo SDK 57**, Expo Router (typed routes, React Compiler), development builds
 - **Legend State 3** for all app state, persisted with its React Native MMKV
   plugin, synced to Convex with `syncedCrud`
-- **NativeWind 5** (Tailwind CSS 4) with the web app's paper palette, light and dark
+- **NativeWind 5** (Tailwind CSS 4) with the Ember Isle palette, light and dark
 - **Better Auth** (Google) through `@convex-dev/better-auth` and `@better-auth/expo`
 - **Push notifications** with a custom chime and an in-app pop-up
 - **Today widget** on the iOS and Android home screens

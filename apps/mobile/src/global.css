@@ -5,30 +5,30 @@
 @import 'nativewind/theme';
 
 /*
- * The web app's paper palette. Colours are declared in @theme so Tailwind
+ * The Ember Isle palette. Colours are declared in @theme so Tailwind
  * generates utilities for them, and again on :root so they can change with
  * the system colour scheme at runtime. Keep in sync with src/lib/palette.ts,
  * which feeds the same values to icons and native components.
  */
 @theme {
-  --color-background: #f5f3ee;
-  --color-foreground: #1a1a1a;
-  --color-task-background: #f0ede7;
-  --color-control-border: #beb7ab;
-  --color-card: #fdfcfa;
-  --color-muted: #ebe7e0;
-  --color-muted-foreground: #70695f;
-  --color-primary: #e8553a;
-  --color-primary-foreground: #111111;
-  --color-destructive: #b93c49;
+  --color-background: #fff8eb;
+  --color-foreground: #251d43;
+  --color-task-background: #f8eedb;
+  --color-control-border: #b5a5b8;
+  --color-card: #fffdf7;
+  --color-muted: #f5ead7;
+  --color-muted-foreground: #695c77;
+  --color-primary: #096b68;
+  --color-primary-foreground: #ffffff;
+  --color-destructive: #ad3449;
   --color-destructive-foreground: #ffffff;
   --color-checkbox-foreground: #ffffff;
-  --color-border: #d4cfc5;
-  --color-hairline: #ddd8ce;
-  --color-sunken: #e7e2d9;
-  --color-medium: #91651b;
-  --color-low: #3366ae;
-  --color-success: #287553;
+  --color-border: #e0d2bc;
+  --color-hairline: #eaddc9;
+  --color-sunken: #f0e3ce;
+  --color-medium: #885712;
+  --color-low: #4063a3;
+  --color-success: #097568;
 
   --font-sans: 'InterRegular';
   --font-sans-medium: 'InterMedium';
@@ -37,45 +37,45 @@
 }
 
 :root {
-  --color-background: #f5f3ee;
-  --color-foreground: #1a1a1a;
-  --color-task-background: #f0ede7;
-  --color-control-border: #beb7ab;
-  --color-card: #fdfcfa;
-  --color-muted: #ebe7e0;
-  --color-muted-foreground: #70695f;
-  --color-primary: #e8553a;
-  --color-primary-foreground: #111111;
-  --color-destructive: #b93c49;
+  --color-background: #fff8eb;
+  --color-foreground: #251d43;
+  --color-task-background: #f8eedb;
+  --color-control-border: #b5a5b8;
+  --color-card: #fffdf7;
+  --color-muted: #f5ead7;
+  --color-muted-foreground: #695c77;
+  --color-primary: #096b68;
+  --color-primary-foreground: #ffffff;
+  --color-destructive: #ad3449;
   --color-destructive-foreground: #ffffff;
   --color-checkbox-foreground: #ffffff;
-  --color-border: #d4cfc5;
-  --color-hairline: #ddd8ce;
-  --color-sunken: #e7e2d9;
-  --color-medium: #91651b;
-  --color-low: #3366ae;
-  --color-success: #287553;
+  --color-border: #e0d2bc;
+  --color-hairline: #eaddc9;
+  --color-sunken: #f0e3ce;
+  --color-medium: #885712;
+  --color-low: #4063a3;
+  --color-success: #097568;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-background: #111111;
-    --color-foreground: #f0ede8;
-    --color-card: #1a1a1a;
-    --color-task-background: #222222;
-    --color-control-border: #454545;
-    --color-muted: #222222;
-    --color-muted-foreground: #aaa59d;
-    --color-primary: #e8553a;
-    --color-primary-foreground: #111111;
-    --color-destructive: #f17a84;
-    --color-destructive-foreground: #111111;
-    --color-checkbox-foreground: #111111;
-    --color-border: #363636;
-    --color-hairline: #333333;
-    --color-sunken: #0c0c0c;
-    --color-medium: #ddba65;
-    --color-low: #85adec;
-    --color-success: #77c6a1;
+    --color-background: #1b1737;
+    --color-foreground: #fff6df;
+    --color-card: #292347;
+    --color-task-background: #332d54;
+    --color-control-border: #635789;
+    --color-muted: #383059;
+    --color-muted-foreground: #c7bddf;
+    --color-primary: #ffce70;
+    --color-primary-foreground: #261c42;
+    --color-destructive: #ff9095;
+    --color-destructive-foreground: #211936;
+    --color-checkbox-foreground: #211936;
+    --color-border: #50456e;
+    --color-hairline: #453b63;
+    --color-sunken: #14102c;
+    --color-medium: #ffcc78;
+    --color-low: #95c2ff;
+    --color-success: #74e0c4;
   }
 }
