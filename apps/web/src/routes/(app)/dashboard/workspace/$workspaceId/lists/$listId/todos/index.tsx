@@ -6,13 +6,12 @@ import { formatForDisplay } from '@tanstack/react-hotkeys'
 import { useDebouncer } from '@tanstack/react-pacer'
 import { useEffect, useRef, useState } from 'react'
 import type { Id } from '@todo/backend/convex/_generated/dataModel'
+import { QuickCapture } from '@/components/app/day/quick-capture'
+import { ListSection } from '@/components/app/todos/list-section'
 import { useLocalQuery } from '@/state/hooks'
 import { CreateTodoDialog } from '@/components/app/todos/create-todo-dialog'
 import { TodosPageSkeleton } from '@/components/app/todos/todos-page-skeleton'
 import { BackButton } from '@/components/app/back-button'
-import { PendingTodosSection } from '@/components/app/todos/pending-todos-section'
-import { OverdueTodosSection } from '@/components/app/todos/overdue-todos-section'
-import { CompletedTodosSection } from '@/components/app/todos/completed-todos-section'
 import { NoteTasksSection } from '@/components/app/todos/note-tasks-section'
 import { useNoteListTasks } from '@/hooks/use-note-list-tasks'
 import { KanbanBoard } from '@/components/app/kanban-board'
@@ -53,6 +52,7 @@ function RouteComponent() {
     listId,
   })
 
+  const [capture, setCapture] = useState(0)
   const [localSearch, setLocalSearch] = useState(searchTerm ?? '')
   const [localPriority, setLocalPriority] = useState(priority ?? 'all')
   const [localStatus, setLocalStatus] = useState(status ?? 'all')
@@ -98,7 +98,7 @@ function RouteComponent() {
     )
 
   return (
-    <div className="p-4 sm:p-6 flex flex-col min-w-0">
+    <div className="journal flex flex-col min-w-0">
       <SearchInput
         searchTerm={localSearch}
         onSearch={onSearchChange}
@@ -124,7 +124,7 @@ function RouteComponent() {
         }}
       />
 
-      <header className="mb-8 flex items-center justify-between gap-4">
+      <header className="journal-heading flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <BackButton />
           <div className="min-w-0">
@@ -132,7 +132,7 @@ function RouteComponent() {
               {data.title}
             </h2>
             <p className="text-xs font-mono text-muted-foreground mt-0.5">
-              {data.title} list
+              Task list
             </p>
           </div>
         </div>
@@ -162,7 +162,21 @@ function RouteComponent() {
         </div>
       </header>
 
-      <section className="min-w-0 overflow-hidden">
+      <QuickCapture
+        listId={listId}
+        onSave={() => {
+          setCapture((n) => n + 1)
+          if (searchTerm || priority || status) {
+            debouncer.cancel()
+            pendingSearchRef.current = null
+            setLocalPriority('all')
+            setLocalStatus('all')
+            setLocalSearch('')
+            void navigate({ search: { view: searchView }, replace: true })
+          }
+        }}
+      />
+      <section key={capture} className="min-w-0 overflow-hidden">
         {view === 'kanban' && (
           <KanbanBoard
             listId={listId as Id<'lists'>}
@@ -181,21 +195,26 @@ function RouteComponent() {
               status={status}
             />
             {(!status || status === 'all' || status === 'pending') && (
-              <PendingTodosSection
+              <ListSection
+                tone="pending"
                 listId={listId as Id<'lists'>}
                 searchTerm={searchTerm}
                 priority={priority}
               />
             )}
             {(!status || status === 'all' || status === 'overdue') && (
-              <OverdueTodosSection
+              <ListSection
+                tone="overdue"
+                hideEmpty={!status || status === 'all'}
                 listId={listId as Id<'lists'>}
                 searchTerm={searchTerm}
                 priority={priority}
               />
             )}
             {(!status || status === 'all' || status === 'completed') && (
-              <CompletedTodosSection
+              <ListSection
+                tone="completed"
+                hideEmpty={!status || status === 'all'}
                 listId={listId as Id<'lists'>}
                 searchTerm={searchTerm}
                 priority={priority}

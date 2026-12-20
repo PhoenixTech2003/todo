@@ -24,10 +24,10 @@ import {
 import { cn } from '@/lib/cn'
 import { useTheme } from '@/lib/theme'
 import {
-  LoadMore,
+  Pager,
   RowsSkeleton,
   useFirstSync,
-  usePaged,
+  usePages,
 } from '@/components/paging'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
@@ -44,7 +44,7 @@ export default function Habits() {
   const habits = allHabits.filter((h) => h.goal !== 'break')
   const breaking = allHabits.filter((h) => h.goal === 'break')
   const loading = useFirstSync()
-  const page = usePaged(habits)
+  const page = usePages(habits)
   const activity = useLocalQuery('getActivityData', {
     startDate: format(subDays(now, 364), 'yyyy-MM-dd'),
     endDate: today,
@@ -63,7 +63,7 @@ export default function Habits() {
   const create = () => router.push('/habit-new')
 
   return (
-    <Screen
+    <Screen scene="meadow"
       title="Habits"
       subtitle={
         habits.length === 0
@@ -144,7 +144,7 @@ export default function Habits() {
             {page.visible.map((habit) => (
               <HabitRow key={habit._id} habit={habit} today={today} now={now} />
             ))}
-            <LoadMore remaining={page.remaining} onPress={page.more} />
+            <Pager page={page.controls} />
           </Docket>
           {breaking.length > 0 && (
             <Breaking habits={breaking} today={today} now={now} />

@@ -64,7 +64,7 @@ export default function Inbox() {
         .join('  /  ')
 
   return (
-    <Screen
+    <Screen scene="air"
       toolbar={<SearchBar value$={search$} placeholder="Search inbox" />}
       title="Inbox"
       subtitle={standing}

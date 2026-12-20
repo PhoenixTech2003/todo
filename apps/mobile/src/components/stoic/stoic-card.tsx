@@ -1,137 +1,131 @@
 import { router } from 'expo-router'
-import { Landmark } from 'lucide-react-native'
-import { Pressable, View } from 'react-native'
-import { GROUPS, KINDS, TABLET } from '@todo/backend/convex/stoic/challenges'
-import type { ReactNode } from 'react'
+import { Landmark, ArrowUpRight } from 'lucide-react-native'
+import { Image, Pressable, View } from 'react-native'
+import { GROUPS, KINDS, LEVELS } from '@todo/backend/convex/stoic/challenges'
 import { Text } from '@/components/typography'
 import { useStoic, useStoicActions } from './use-stoic'
+import type { StoicDay } from './use-stoic'
 
-const INSCRIPTION = { fontFamily: 'Marcellus' } as const
-
-/**
- * The day's Stoic challenge on Today: not another card but a bronze tablet,
- * its challenge set in inscriptional letters inside a brass frame.
- */
 export function StoicCard() {
   const { today, overview } = useStoic()
-  const actions = useStoicActions(today)
-  const day = overview?.today
-  if (!overview || !day?.challenge) return null
-  const { challenge } = day
-  const pending = day.status === 'pending'
-  const streak = overview.stats.streak
+  return overview?.today ? (
+    <StoicChallenge
+      date={today}
+      day={overview.today}
+      streak={overview.stats.streak}
+      compact
+    />
+  ) : null
+}
+export function StoicChallenge({
+  date,
+  day,
+  streak,
+  compact = false,
+}: {
+  date: string
+  day: StoicDay
+  streak: number
+  compact?: boolean
+}) {
+  const actions = useStoicActions(date)
+  const c = day.challenge
+  if (!c) return null
+  const group = GROUPS[c.group]
   return (
-    <View className="rounded-[24px] p-1.5" style={{ backgroundColor: TABLET.patina }}>
-      {/* The cast frame: a brass rule set in from the tablet's edge. */}
-      <View
-        className="gap-4 rounded-[19px] px-5 py-5"
-        style={{ borderWidth: 1, borderColor: `${TABLET.brass}8C` }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open the Stoic challenge"
-          onPress={() => router.push('/stoic')}
-          className="min-h-8 flex-row items-center gap-2.5"
-        >
-          <Landmark size={16} color={TABLET.brass} />
-          <Text className="flex-1 text-[15px]" style={[INSCRIPTION, { color: TABLET.brass }]}>
-            Stoic challenge
-          </Text>
-          <Text className="text-[13px]" style={{ color: TABLET.faded }}>
-            {KINDS[challenge.kind]}
-          </Text>
-        </Pressable>
-
-        <View className="gap-2">
-          <Text
-            className="text-[22px] leading-[30px]"
-            style={[
-              INSCRIPTION,
-              pending
-                ? { color: TABLET.stone }
-                : {
-                    color: TABLET.faded,
-                    textDecorationLine: 'line-through',
-                    textDecorationColor: TABLET.brass,
-                  },
-            ]}
-          >
-            {challenge.text}
-          </Text>
-          <Text className="text-[13px] leading-5" style={{ color: TABLET.faded }}>
-            {GROUPS[challenge.group].lesson}
-          </Text>
-        </View>
-
-        {pending ? (
-          <View className="flex-row flex-wrap items-center gap-2">
-            <TabletButton tone="brass" label="Done" onPress={actions.done} />
-            <TabletButton tone="stone" label="Skip" onPress={actions.skip} />
-            {!day.rerolled && (
-              <TabletButton tone="plain" label="Swap" onPress={actions.reroll}>
-                Swap for another challenge, once a day
-              </TabletButton>
-            )}
-          </View>
-        ) : (
+    <View
+      className="overflow-hidden rounded-[24px]"
+      style={{ backgroundColor: '#10204a' }}
+    >
+      <View style={{ aspectRatio: 3 }}>
+        <Image
+          source={require('../../../../../assets/stoic.jpg')}
+          accessible={false}
+          style={{ width: '100%', height: '100%' }}
+        />
+        {compact && (
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/stoic')}
-            className="min-h-8 justify-center"
+            className="absolute left-4 top-3 min-h-11 flex-row items-center gap-2"
           >
-            <Text className="text-[14px]" style={{ color: TABLET.stone }}>
-              {day.status === 'done' ? 'Passed.' : 'Skipped.'}{' '}
-              <Text
-                className="text-[14px] font-sans-semibold"
-                style={{ color: day.reviewed ? TABLET.faded : TABLET.brass }}
-              >
-                {day.reviewed ? `Graded ${day.grade ?? ''}.` : 'Grade your day'}
-              </Text>
+            <Landmark size={17} color="#ffda9d" />
+            <Text className="font-sans-semibold text-white">
+              Stoic challenge
             </Text>
+            <ArrowUpRight size={16} color="#fff" />
           </Pressable>
         )}
-        {streak > 1 && (
-          <Text className="text-[12px]" style={{ color: TABLET.faded }}>
-            {streak} days running
-          </Text>
-        )}
+      </View>
+      <View className="gap-3 p-5">
+        <Text
+          className="font-sans-semibold text-[13px]"
+          style={{ color: '#ffda9d' }}
+        >
+          {compact ? '' : group.title + ' · '}
+          {KINDS[c.kind]} · {LEVELS[c.level]}
+          {streak > 1 ? ' · ' + streak + ' days running' : ''}
+        </Text>
+        <Text
+          style={{ fontFamily: 'Marcellus', color: '#fff7ea' }}
+          className="text-[23px] leading-[31px]"
+        >
+          {c.text}
+        </Text>
+        <Text style={{ color: '#dce8ff' }} className="text-[14px] leading-5">
+          {group.lesson}
+        </Text>
+        <View className="mt-1 flex-row flex-wrap items-center gap-2">
+          {day.status === 'pending' ? (
+            <>
+              <Action primary label="Done" onPress={actions.done} />
+              <Action label="Skip" onPress={actions.skip} />
+              {!day.rerolled && (
+                <Action label="Swap" onPress={actions.reroll} />
+              )}
+            </>
+          ) : (
+            <>
+              <Text className="text-white">
+                {day.status === 'done' ? 'Completed' : 'Skipped'}
+              </Text>
+              <Action label="Undo" onPress={actions.reopen} />
+              {compact && (
+                <Action
+                  onPress={() => router.push('/stoic')}
+                  label={
+                    day.reviewed
+                      ? 'Reviewed ' + (day.grade ?? '')
+                      : 'Grade your day'
+                  }
+                />
+              )}
+            </>
+          )}
+        </View>
       </View>
     </View>
   )
 }
-
-function TabletButton({
-  tone,
+function Action({
   label,
   onPress,
-  children,
+  primary = false,
 }: {
-  tone: 'brass' | 'stone' | 'plain'
   label: string
   onPress: () => void
-  /** A fuller description for screen readers. */
-  children?: ReactNode
+  primary?: boolean
 }) {
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={typeof children === 'string' ? children : label}
       onPress={onPress}
-      className="min-h-11 items-center justify-center rounded-xl px-5"
-      style={({ pressed }) => ({
-        backgroundColor:
-          tone === 'brass' ? TABLET.brass : pressed ? TABLET.patinaLight : 'transparent',
-        borderWidth: tone === 'stone' ? 1 : 0,
-        borderColor: `${TABLET.stone}59`,
-        opacity: pressed && tone === 'brass' ? 0.85 : 1,
-      })}
+      accessibilityRole="button"
+      className="min-h-11 items-center justify-center rounded-xl px-4 active:opacity-70"
+      style={{ backgroundColor: primary ? '#ffda9d' : '#ffffff1a' }}
     >
       <Text
-        className="text-[14px] font-sans-semibold"
-        style={{
-          color:
-            tone === 'brass' ? TABLET.patina : tone === 'stone' ? TABLET.stone : TABLET.faded,
-        }}
+        className="font-sans-semibold text-[14px]"
+        style={{ color: primary ? '#10204a' : '#fff' }}
       >
         {label}
       </Text>

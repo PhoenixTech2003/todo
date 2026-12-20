@@ -39,7 +39,7 @@ export default function PlanScreen() {
   }, [overview, view$])
 
   return (
-    <Screen
+    <Screen scene="air"
       back
       // Until the plan loads it is not yet known which day opens.
       title={!overview ? 'Plan' : view === 'today' ? 'Today' : 'Tomorrow'}

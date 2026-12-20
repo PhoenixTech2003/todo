@@ -2,10 +2,9 @@ import { Link } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { motion } from 'motion/react'
 import { format, subDays } from 'date-fns'
-import { Trash2 } from 'lucide-react'
+import { Check, Trash2 } from 'lucide-react'
 import { isDecaying } from '@todo/backend/convex/habits/xp'
 import { CATEGORY_FILL, CATEGORY_META } from './habit-helpers'
-import { MarkSlot } from './tally'
 import type { HabitWithStatus } from '@/types/global'
 import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 import { cn } from '@/lib/utils'
@@ -53,19 +52,26 @@ export function HabitRow({
           delay: index * 0.035,
           ease: [0.22, 1, 0.36, 1],
         }}
-        className="group/row relative flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hairline py-2.5 pr-1 transition-colors duration-200 last:border-b-0 hover:bg-accent/45 sm:flex-nowrap sm:gap-4"
+        className="group/row relative flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hairline py-4 pr-1 transition-colors duration-200 last:border-b-0 hover:bg-accent/45 sm:flex-nowrap sm:gap-4"
       >
         <button
           onClick={handleToggle}
           aria-pressed={completedToday}
           className="-my-1 flex shrink-0 items-center justify-center rounded-sm px-2 py-1 transition-transform duration-100 active:translate-y-px disabled:opacity-60"
           aria-label={
-            completedToday
-              ? `Unmark ${habit.title} for today`
-              : `Mark ${habit.title} done today`
+            completedToday ? `Unmark ${habit.title} for today` : `Mark ${habit.title} done today`
           }
         >
-          <MarkSlot marked={completedToday} />
+          <span
+            className={cn(
+              'size-6 rounded-full grid place-items-center border',
+              completedToday
+                ? 'bg-chart-3 border-chart-3 text-background'
+                : 'border-input hover:border-primary',
+            )}
+          >
+            {completedToday && <Check size={16} />}
+          </span>
         </button>
 
         <Link
@@ -76,7 +82,7 @@ export function HabitRow({
         >
           <span
             className={cn(
-              'shrink-0 truncate text-[15px] leading-snug font-medium transition-colors duration-200',
+              'min-w-0 truncate text-[15px] leading-snug font-medium transition-colors duration-200',
               completedToday
                 ? 'text-muted-foreground line-through decoration-primary/70 decoration-[1.5px]'
                 : 'text-foreground',
@@ -84,9 +90,7 @@ export function HabitRow({
           >
             {habit.title}
           </span>
-          {habit.focus && (
-            <span className="label-meta shrink-0 text-chart-3">In focus</span>
-          )}
+          {habit.focus && <span className="label-meta shrink-0 text-chart-3">In focus</span>}
 
           {/* Leader: carries the eye from the name to its standing. */}
           <span
@@ -94,11 +98,9 @@ export function HabitRow({
             className="hidden min-w-4 flex-1 translate-y-[-3px] border-b border-dotted border-hairline-strong/60 sm:block"
           />
 
-          <span className="hidden shrink-0 items-center gap-1.5 md:flex">
+          <span className="hidden shrink-0 items-center gap-1.5 xl:flex">
             <Icon className={cn('size-3 opacity-70', meta.accent)} />
-            <span className="label-meta text-muted-foreground/70">
-              {meta.label}
-            </span>
+            <span className="label-meta text-muted-foreground/70">{meta.label}</span>
           </span>
         </Link>
 
@@ -189,13 +191,7 @@ function Standing({
  * The last seven days, oldest first. Any of them can be marked or unmarked —
  * a day missed in the app is often a day done but not recorded.
  */
-function WeekStrip({
-  habit,
-  today,
-}: {
-  habit: HabitWithStatus
-  today: string
-}) {
+function WeekStrip({ habit, today }: { habit: HabitWithStatus; today: string }) {
   const toggle = useLocalMutation('toggleHabitCompletion')
   const anchor = new Date(`${today}T12:00:00`)
   const days = Array.from({ length: 7 }, (_, i) => subDays(anchor, 6 - i))
@@ -222,9 +218,7 @@ function WeekStrip({
             aria-pressed={done}
             aria-label={`${format(day, 'EEEE d MMMM')}: ${done ? 'marked' : 'not marked'}`}
             title={format(day, 'EEE d MMM')}
-            onClick={() =>
-              void toggle({ habitId: habit._id, date: key, completed: !done })
-            }
+            onClick={() => void toggle({ habitId: habit._id, date: key, completed: !done })}
             className="group/day flex w-6 flex-col items-center gap-1 rounded-sm py-0.5 focus-visible:outline-2 focus-visible:outline-ring"
           >
             <span
@@ -238,9 +232,7 @@ function WeekStrip({
             <span
               className={cn(
                 'font-mono text-[9px] leading-none',
-                isToday
-                  ? 'font-bold text-foreground'
-                  : 'text-muted-foreground/70',
+                isToday ? 'font-bold text-foreground' : 'text-muted-foreground/70',
               )}
             >
               {format(day, 'EEEEE')}

@@ -511,8 +511,10 @@ function DayHeading({
           style={{ backgroundColor: theme.border }}
         />
       </View>
-      <View className="min-w-0 flex-1 flex-row items-center gap-3 pb-3 pl-1 pr-3 pt-4">
-        <View className="min-w-0 flex-1">
+      <View className="min-w-0 flex-1 flex-row items-center gap-3 pb-3 pl-1 pr-3 pt-4"
+ ><View className="size-11 items-center justify-center rounded-xl" style={{backgroundColor:isToday?theme.primary:theme.muted}}>
+ <Text className="font-sans-bold text-[19px]" style={{color:isToday?theme.primaryForeground:theme.primary}}>{format(day,'dd')}</Text></View>
+ <View className="min-w-0 flex-1">
           <Text className="text-[17px] font-sans-semibold text-foreground">
             {relative ?? format(day, 'EEEE d MMMM')}
           </Text>

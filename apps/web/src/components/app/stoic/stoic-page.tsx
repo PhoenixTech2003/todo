@@ -2,16 +2,12 @@ import { useState } from 'react'
 import { useMutation } from 'convex/react'
 import { format, parseISO } from 'date-fns'
 import { toast } from 'sonner'
-import { Check, RotateCcw, Shuffle } from 'lucide-react'
+import { usePages } from '@todo/backend/paging'
 import { api } from '@todo/backend/convex/_generated/api'
-import {
-  CHALLENGES,
-  GRADES,
-  GROUPS,
-  KINDS,
-  LEVELS,
-} from '@todo/backend/convex/stoic/challenges'
-import { errorText, useStoic, useStoicActions } from './use-stoic'
+import { CHALLENGES, GRADES, GROUPS, KINDS, LEVELS } from '@todo/backend/convex/stoic/challenges'
+import { PaginationController } from '../pagination-controller'
+import { Challenge } from './stoic-today'
+import { errorText, useStoic } from './use-stoic'
 import type { ChallengeGroup, Grade } from '@todo/backend/convex/stoic/challenges'
 import type { StoicDay, StoicOverview } from './use-stoic'
 import { BackButton } from '@/components/app/back-button'
@@ -26,10 +22,13 @@ import { cn } from '@/lib/utils'
 export function StoicPage() {
   const { today, overview } = useStoic()
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-12 p-4 sm:p-6">
+    <div className="journal space-y-6">
       <div className="flex items-center gap-3">
         <BackButton />
-        <h2 className="text-sm font-semibold text-muted-foreground">Stoic challenge</h2>
+        <h1>Stoic practice</h1>
+        <time className="ml-auto text-sm text-muted-foreground">
+          {format(parseISO(today), 'EEEE d MMMM')}
+        </time>
       </div>
       {overview === undefined || (overview && !overview.today) ? (
         <div className="flex flex-col gap-6">
@@ -39,11 +38,17 @@ export function StoicPage() {
         </div>
       ) : overview === null ? null : (
         <>
-          <Today day={overview.today!} date={today} />
-          <Review key={today} day={overview.today!} date={today} />
-          <Stats stats={overview.stats} />
+          <Challenge day={overview.today!} date={today} streak={overview.stats.streak} />
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
+            <Review key={today} day={overview.today!} date={today} />
+            <div className="journal-panel space-y-5">
+              <h3 className="font-semibold">Your practice</h3>
+              <Stats stats={overview.stats} />
+              <Settings overview={overview} />
+            </div>
+          </div>
           <History days={overview.history} />
-          <Settings overview={overview} />
+
           <Library disabled={overview.settings?.disabled ?? []} />
         </>
       )}
@@ -51,58 +56,6 @@ export function StoicPage() {
   )
 }
 
-function Today({ day, date }: { day: StoicDay; date: string }) {
-  const actions = useStoicActions(date)
-  const challenge = day.challenge
-  if (!challenge) return null
-  const group = GROUPS[challenge.group]
-  return (
-    <section className="flex flex-col gap-5">
-      <p className="label-meta text-muted-foreground">
-        {format(parseISO(date), 'EEEE d MMMM')} · {group.title} · {KINDS[challenge.kind]} ·{' '}
-        {LEVELS[challenge.level]}
-      </p>
-      <h3
-        className={cn(
-          'font-inscription max-w-[30ch] text-3xl leading-[1.25] sm:text-4xl',
-          day.status !== 'pending' && 'text-muted-foreground',
-        )}
-      >
-        {challenge.text}
-      </h3>
-      <p className="text-sm text-muted-foreground italic">{group.lesson}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        {day.status === 'pending' ? (
-          <>
-            <Button onClick={actions.done}>
-              <Check />
-              Done
-            </Button>
-            <Button variant="outline" onClick={actions.skip}>
-              Skip
-            </Button>
-            <Button variant="ghost" disabled={day.rerolled} onClick={actions.reroll}>
-              <Shuffle />
-              {day.rerolled ? 'Swapped today' : 'Swap (1 left)'}
-            </Button>
-          </>
-        ) : (
-          <>
-            <span className="rounded-full bg-surface-sunken px-3 py-1 text-sm font-medium">
-              {day.status === 'done' ? 'Done' : 'Skipped'}
-            </span>
-            <Button variant="ghost" size="sm" onClick={actions.reopen}>
-              <RotateCcw />
-              Undo
-            </Button>
-          </>
-        )}
-      </div>
-    </section>
-  )
-}
-
-/** The book's setback journal: grade the day, and write down what set you back. */
 function Review({ day, date }: { day: StoicDay; date: string }) {
   const save = useMutation(api.stoic.mutations.review)
   const [grade, setGrade] = useState<Grade | null>(day.grade)
@@ -113,8 +66,7 @@ function Review({ day, date }: { day: StoicDay; date: string }) {
       <div>
         <h3 className="font-semibold">Evening review</h3>
         <p className="text-sm text-muted-foreground">
-          How calmly, and how cleverly, did you meet today’s setbacks? Staying calm earns a B; welcoming
-          them earns an A.
+          How did you meet today’s setbacks? Staying calm earns a B. Welcoming them earns an A.
         </p>
       </div>
       <div role="radiogroup" aria-label="Grade" className="flex gap-2">
@@ -152,9 +104,7 @@ function Review({ day, date }: { day: StoicDay; date: string }) {
         >
           Save review
         </Button>
-        {day.reviewed && !changed && (
-          <span className="text-sm text-muted-foreground">Saved</span>
-        )}
+        {day.reviewed && !changed && <span className="text-sm text-muted-foreground">Saved</span>}
       </div>
     </section>
   )
@@ -168,9 +118,9 @@ function Stats({ stats }: { stats: StoicOverview['stats'] }) {
     { label: 'Left this round', value: `${stats.left} of ${stats.enabled}` },
   ]
   return (
-    <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <section className="grid grid-cols-2 gap-4">
       {items.map((item) => (
-        <div key={item.label} className="rounded-xl border border-hairline bg-card p-4">
+        <div key={item.label} className="min-w-0">
           <p className="label-meta text-muted-foreground">{item.label}</p>
           <p data-numeric className="mt-1 text-2xl font-bold">
             {item.value}
@@ -182,14 +132,15 @@ function Stats({ stats }: { stats: StoicOverview['stats'] }) {
 }
 
 function History({ days }: { days: StoicOverview['history'] }) {
+  const page = usePages(days)
   if (!days.length) return null
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="font-semibold">Past tests</h3>
+      <h3 className="font-semibold">Past reflections</h3>
       <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-card">
-        {days.map((day) => (
-          <li key={day.date} className="flex items-start gap-4 px-4 py-3 text-sm">
-            <span className="w-20 shrink-0 font-mono text-xs text-muted-foreground">
+        {page.visible.map((day) => (
+          <li key={day.date} className="flex items-start gap-2 sm:gap-4 px-3 sm:px-4 py-4 text-sm">
+            <span className="w-12 sm:w-20 shrink-0 text-xs text-muted-foreground">
               {format(parseISO(day.date), 'EEE d MMM')}
             </span>
             <div className="min-w-0 flex-1">
@@ -197,7 +148,9 @@ function History({ days }: { days: StoicOverview['history'] }) {
                 {day.challenge?.text ?? 'A challenge that was removed'}
               </p>
               {day.journal && (
-                <p className="mt-1 text-xs whitespace-pre-wrap text-muted-foreground">{day.journal}</p>
+                <p className="mt-1 text-xs whitespace-pre-wrap break-words text-muted-foreground">
+                  {day.journal}
+                </p>
               )}
             </div>
             <span className="w-14 shrink-0 text-right text-xs text-muted-foreground">
@@ -207,6 +160,7 @@ function History({ days }: { days: StoicOverview['history'] }) {
           </li>
         ))}
       </ul>
+      <PaginationController page={page.controls} label="Past reflections" />
     </section>
   )
 }
@@ -251,8 +205,8 @@ function Library({ disabled }: { disabled: Array<string> }) {
       <div>
         <h3 className="font-semibold">Library</h3>
         <p className="text-sm text-muted-foreground">
-          {CHALLENGES.length - off.size} of {CHALLENGES.length} challenges are in the draw. None repeats until all
-          of them have come up.
+          {CHALLENGES.length - off.size} of {CHALLENGES.length} challenges are in the draw. None repeats
+          until all of them have come up.
         </p>
       </div>
       {groups.map((group) => (

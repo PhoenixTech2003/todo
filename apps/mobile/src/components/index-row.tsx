@@ -69,13 +69,13 @@ export function IndexRow({
       <Pressable
         onPress={() => router.push(href)}
         onLongPress={menu}
-        className="flex-row items-center gap-3 rounded-[24px] border border-hairline bg-card py-5 pl-5 pr-3 active:bg-muted/60"
+        className="flex-row items-center gap-3 rounded-[19px] border border-hairline bg-card py-5 pl-5 pr-3 active:bg-muted/60"
       >
-        <View className="size-12 items-center justify-center rounded-2xl bg-muted">
+        <View className="size-12 items-center justify-center rounded-2xl bg-primary/10">
           {kind === 'workspace' ? (
-            <Layers size={22} strokeWidth={1.5} color={theme.mutedForeground} />
+            <Layers size={22} strokeWidth={1.8} color={theme.primary} />
           ) : (
-            <Folder size={22} strokeWidth={1.5} color={theme.mutedForeground} />
+            <Folder size={22} strokeWidth={1.8} color={theme.primary} />
           )}
         </View>
         <View className="min-w-0 flex-1 gap-1.5">

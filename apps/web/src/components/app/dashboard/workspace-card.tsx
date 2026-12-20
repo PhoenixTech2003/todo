@@ -10,10 +10,11 @@ import { truncateText } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
 
 interface WorkspaceCardProps {
+  detail: string
   workspaceData: WorkspaceItem
 }
 
-export function WorkspaceCard({ workspaceData }: WorkspaceCardProps) {
+export function WorkspaceCard({ workspaceData, detail }: WorkspaceCardProps) {
   const [isOpenUpdateDialog, setIsOpenUpdateDialog] = useState(false)
   const [isOpenDeleteDialog, setIsOpenDeleteDialog] = useState(false)
   const isMobile = useIsMobile()
@@ -36,6 +37,7 @@ export function WorkspaceCard({ workspaceData }: WorkspaceCardProps) {
 
   return (
     <IndexRow
+      detail={detail}
       title={isMobile ? truncateText(workspaceData.title) : workspaceData.title}
       kind="Workspace"
       createdAt={workspaceData._creationTime}

@@ -1,5 +1,5 @@
-import { useObservable, useValue } from '@legendapp/state/react'
-import { ChevronDown } from 'lucide-react-native'
+import type { PageControls } from '@todo/backend/paging'
+import { ChevronLeft, ChevronRight } from 'lucide-react-native'
 import { useEffect } from 'react'
 import { Pressable, View } from 'react-native'
 import Animated, {
@@ -13,63 +13,44 @@ import { Text } from '@/components/typography'
 import { useTheme } from '@/lib/theme'
 import { useSyncStatus } from '@/state/provider'
 
-export const PAGE_SIZE = 20
+export { usePages } from '@todo/backend/paging'
 
-/**
- * Renders a long list a page at a time. The page grows with "Show more" and
- * starts over when `resetKey` changes (a new search, filter or screen).
- */
-export function usePaged<T>(
-  items: Array<T>,
-  resetKey: unknown = undefined,
-  pageSize = PAGE_SIZE,
-) {
-  const count$ = useObservable(pageSize)
-  const count = useValue(count$)
-  const key = JSON.stringify(resetKey ?? null)
-  useEffect(() => {
-    count$.set(pageSize)
-  }, [key, pageSize, count$])
-  return {
-    visible: items.length > count ? items.slice(0, count) : items,
-    remaining: Math.max(0, items.length - count),
-    more: () => count$.set((current) => current + pageSize),
-  }
-}
-
-/** The last row of a paged list. */
-export function LoadMore({
-  remaining,
-  onPress,
-  standalone,
-}: {
-  remaining: number
-  onPress: () => void
-  /** Below a stack of cards rather than inside a ruled sheet. */
-  standalone?: boolean
-}) {
+export function Pager({ page }: { page: PageControls }) {
   const theme = useTheme()
-  if (remaining <= 0) return null
-  const next = Math.min(remaining, PAGE_SIZE)
+  const { current, pages, total, start, end, go } = page
+  if (pages <= 1) return null
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`Show ${next} more, ${remaining} left`}
-      className={
-        standalone
-          ? 'min-h-12 flex-row items-center justify-center gap-1.5 rounded-2xl border border-hairline bg-card active:bg-muted/60'
-          : 'min-h-12 flex-row items-center justify-center gap-1.5 border-t border-hairline active:bg-muted/60'
-      }
-    >
-      <Text className="font-sans-semibold text-[13px] text-primary">
-        Show {next} more
+    <View className="flex-row flex-wrap items-center justify-center gap-2 rounded-2xl bg-card px-3 py-2">
+      <Text
+        accessibilityLiveRegion="polite"
+        className="mr-auto text-[13px] text-muted-foreground"
+      >
+        {start + 1}–{end} of {total}
       </Text>
-      <Text className="text-[13px] text-muted-foreground">
-        · {remaining} left
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Previous page"
+        disabled={current === 1}
+        onPress={() => go(current - 1)}
+        className="size-11 items-center justify-center rounded-xl bg-muted active:opacity-70"
+        style={{ opacity: current === 1 ? 0.35 : 1 }}
+      >
+        <ChevronLeft size={20} color={theme.primary} />
+      </Pressable>
+      <Text className="font-sans-semibold text-[14px] text-foreground">
+        {current} / {pages}
       </Text>
-      <ChevronDown size={15} color={theme.primary} />
-    </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Next page"
+        disabled={current === pages}
+        onPress={() => go(current + 1)}
+        className="size-11 items-center justify-center rounded-xl bg-muted active:opacity-70"
+        style={{ opacity: current === pages ? 0.35 : 1 }}
+      >
+        <ChevronRight size={20} color={theme.primary} />
+      </Pressable>
+    </View>
   )
 }
 

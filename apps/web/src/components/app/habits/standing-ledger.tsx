@@ -36,10 +36,10 @@ export function StandingLedger({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.42, delay: 0.09, ease: [0.22, 1, 0.36, 1] }}
-      className="edge-lit rounded-lg border border-hairline-strong bg-card px-4 py-3.5 shadow-elev-1"
+      className="journal-panel"
     >
       <h2 className="label-meta border-b border-hairline pb-2.5 text-muted-foreground">
-        Standing
+        Habit progress
       </h2>
 
       <dl>
@@ -47,7 +47,7 @@ export function StandingLedger({
         <Line
           label="This week"
           value={`${weeklyRate}%`}
-          note={`${weekCompletions} marks`}
+          note={weekCompletions===1?"1 check-in":`${weekCompletions} check-ins`}
         />
         <Line label="XP" value={totalXP.toLocaleString()} emphasis />
       </dl>

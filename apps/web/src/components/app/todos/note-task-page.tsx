@@ -48,7 +48,7 @@ export function NoteTaskPage({
 
   if (loaded.status === 'loading')
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 journal-panel">
         <BackButton />
         <Skeleton className="h-9 w-2/3" />
         <Skeleton className="h-40 w-full" />
@@ -56,7 +56,7 @@ export function NoteTaskPage({
     )
   if (loaded.status === 'error' || !loaded.details)
     return (
-      <div className="flex flex-col gap-4 p-4 sm:p-6">
+      <div className="flex flex-col gap-4 journal-panel">
         <BackButton />
         <div>
           <h2 className="text-xl font-bold tracking-tight">
@@ -111,7 +111,7 @@ function LoadedNoteTask({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 journal-panel">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-4">
           <BackButton />

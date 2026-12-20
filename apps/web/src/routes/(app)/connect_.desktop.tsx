@@ -46,7 +46,7 @@ function ConnectDesktop() {
     window.location.assign(target.toString())
   }
   return (
-    <div className="mx-auto flex max-w-xl flex-col items-start gap-5 py-10">
+    <div className="journal-panel mx-auto flex max-w-xl flex-col items-start gap-5">
       <Monitor className="size-8" />
       <h1 className="text-3xl font-bold tracking-tight">
         Connect the desktop app

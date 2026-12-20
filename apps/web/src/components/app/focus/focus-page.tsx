@@ -105,9 +105,10 @@ export function FocusPage() {
       .then(() => focus.endTask(id))
       .catch((error: Error) => toast.error(error.message))
   return (
-    <div className="flex min-h-0 flex-1 gap-6">
-      <div className="mx-auto flex min-h-0 w-full max-w-xl min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-end gap-1">
+    <div className="focus-layout journal flex flex-1 gap-5">
+      <div className="focus-studio flex w-full min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+<h1 className="mr-auto">Focus</h1>
           <Button variant="ghost" size="sm" className="gap-1.5" asChild>
             <Link to="/focus/stats">
               <BarChart3 className="size-4" /> Statistics
@@ -155,8 +156,8 @@ export function FocusPage() {
           </Button>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col justify-center gap-6">
-          <div className="mx-auto w-full max-w-[min(340px,48vh)]">
+        <div className="mx-auto w-full max-w-lg flex flex-1 flex-col justify-center gap-6 py-4">
+          <div className="mx-auto w-full max-w-[min(320px,42vh)] rounded-full bg-card/80 shadow-elev-2">
             <FocusDial
               phase={timer.phase}
               durationMs={timer.durationMs}
@@ -321,7 +322,7 @@ export function FocusPage() {
       {!isMobile && !minimized && (
         <aside
           aria-label="Focus record"
-          className="flex min-h-0 w-80 shrink-0 flex-col gap-5 border-l border-hairline pl-6"
+          className="journal-panel flex w-[30%] min-w-[245px] max-w-[330px] shrink-0 flex-col gap-5 max-h-[calc(100dvh-124px)]"
         >
           <TodayCards today={focus.today} />
           <h3 className="font-semibold">Focus record</h3>

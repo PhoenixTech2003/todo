@@ -10,11 +10,12 @@ import { truncateText } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
 
 interface ListCardProps {
+  detail: string
   listTitle: string
   listItem: ListItem
 }
 
-export function ListCard({ listTitle, listItem }: ListCardProps) {
+export function ListCard({ listTitle, listItem, detail }: ListCardProps) {
   const [isUpdateDialogOpen, setIsUpdateDialogOpen] = useState(false)
   const [isOpenDeleteDialog, setIsOpenDeleteDialog] = useState(false)
   const isMobile = useIsMobile()
@@ -35,6 +36,7 @@ export function ListCard({ listTitle, listItem }: ListCardProps) {
 
   return (
     <IndexRow
+      detail={detail}
       title={isMobile ? truncateText(listTitle) : listTitle}
       kind="List"
       createdAt={listItem._creationTime}

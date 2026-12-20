@@ -5,9 +5,9 @@ import { useObservable, useValue } from '@legendapp/state/react'
 import { IndexRow } from '@/components/index-row'
 import {
   CardsSkeleton,
-  LoadMore,
+  Pager,
   useFirstSync,
-  usePaged,
+  usePages,
 } from '@/components/paging'
 import {
   Button,
@@ -24,14 +24,14 @@ export default function Workspaces() {
   const searchTerm = useValue(search$).trim() || undefined
   const workspaces = useLocalQuery('getUserWorkspaces', { searchTerm })
   const loading = useFirstSync()
-  const page = usePaged(workspaces, searchTerm)
+  const page = usePages(workspaces, searchTerm)
   const lists = useLocalQuery('GetUserListsForMove', {})
   const remove = useLocalMutation('deleteWorkspace')
   const create = () =>
     router.push({ pathname: '/name', params: { kind: 'workspace' } })
 
   return (
-    <Screen
+    <Screen scene="village"
       toolbar={<SearchBar value$={search$} placeholder="Search workspaces" />}
       title="Workspaces"
       subtitle={`${workspaces.length} ${workspaces.length === 1 ? 'workspace' : 'workspaces'}${
@@ -94,7 +94,7 @@ export default function Workspaces() {
               />
             )
           })}
-          <LoadMore standalone remaining={page.remaining} onPress={page.more} />
+          <Pager page={page.controls} />
         </View>
       )}
     </Screen>

@@ -2,7 +2,7 @@ import { DragDropProvider } from '@dnd-kit/react'
 import { KanbanLane } from './kanban-lane'
 import type { Todo } from '@/types/global'
 import type { Id } from '@todo/backend/convex/_generated/dataModel'
-import { useLocalMutation, useLocalPage } from '@/state/hooks'
+import { useLocalMutation, useLocalQuery } from '@/state/hooks'
 
 interface KanbanBoardProps {
   listId: Id<'lists'>
@@ -21,33 +21,10 @@ export function KanbanBoard({
     priority: priority === 'all' ? undefined : priority,
   }
 
-  const {
-    results: pendingTodosPage,
-    status: pendingStatus,
-    loadMore: loadMorePending,
-  } = useLocalPage('GetPendingTodos', queryArgs, {
-    initialNumItems: 6,
-  })
-  const {
-    results: completedTodosPage,
-    status: completedStatus,
-    loadMore: loadMoreCompleted,
-  } = useLocalPage('GetCompletedTodos', queryArgs, {
-    initialNumItems: 6,
-  })
-  const {
-    results: overdueTodosPage,
-    status: overdueStatus,
-    loadMore: loadMoreOverdue,
-  } = useLocalPage('GetOverDueTodos', queryArgs, {
-    initialNumItems: 6,
-  })
-
+  const pendingTodos = useLocalQuery('GetPendingTodos', queryArgs)
+  const completedTodos = useLocalQuery('GetCompletedTodos', queryArgs)
+  const overdueTodos = useLocalQuery('GetOverDueTodos', queryArgs)
   const toggle = useLocalMutation('toggleTodoStatus')
-  const pendingTodos = pendingTodosPage
-  const completedTodos = completedTodosPage
-  const overdueTodos = overdueTodosPage
-
   return (
     <DragDropProvider
       onDragEnd={(e) => {
@@ -69,27 +46,21 @@ export function KanbanBoard({
           <KanbanLane
             title="Pending"
             todos={pendingTodos}
-            status={pendingStatus}
-            loadMore={loadMorePending}
-            initialNumItems={6}
+            filters={queryArgs}
           />
         </div>
         <div className="min-w-[80vw] snap-center sm:min-w-0">
           <KanbanLane
             title="Completed"
             todos={completedTodos}
-            status={completedStatus}
-            loadMore={loadMoreCompleted}
-            initialNumItems={6}
+            filters={queryArgs}
           />
         </div>
         <div className="min-w-[80vw] snap-center sm:min-w-0">
           <KanbanLane
             title="Overdue"
             todos={overdueTodos}
-            status={overdueStatus}
-            loadMore={loadMoreOverdue}
-            initialNumItems={6}
+            filters={queryArgs}
           />
         </div>
       </div>

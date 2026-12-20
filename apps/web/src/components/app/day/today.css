@@ -111,32 +111,6 @@
   padding: 20px;
   min-width: 0;
 }
-.quick-entry {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  color: var(--muted-foreground);
-  margin: 18px 0;
-  &:focus-within {
-    border-color: var(--primary);
-  }
-  & input {
-    flex: 1;
-    min-width: 0;
-    font-size: 15px;
-    outline: none;
-    color: var(--foreground);
-  }
-  & button {
-    color: var(--primary);
-  }
-  & input:placeholder-shown + button {
-    visibility: hidden;
-  }
-}
 .daily-list .edge-lit {
   border: none;
   border-radius: 0;

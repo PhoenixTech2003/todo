@@ -69,8 +69,8 @@ export function AgentConnections({
     `claude mcp add --transport http todo ${MCP_URL} --header "Authorization: Bearer ${apiKey}"`
 
   return (
-    <div className="flex flex-col gap-10 text-sm leading-relaxed">
-      <section className="flex flex-col gap-3">
+    <div className="agent-grid text-sm leading-relaxed">
+      <section className="journal-panel flex flex-col gap-3"><h3 className="text-base font-semibold">Connect with a URL</h3>
         <p>
           Add this URL as a connector in your agent. It signs in here, and can
           then add, change and complete your tasks, log habits and plan your
@@ -92,7 +92,7 @@ export function AgentConnections({
 
       <form
         onSubmit={(event) => void submitCode(event)}
-        className="flex flex-col gap-3"
+        className="journal-panel flex flex-col gap-3"
       >
         <Label htmlFor="agent-code">Has an agent given you a code?</Label>
         <div className="flex gap-2">
@@ -144,7 +144,7 @@ export function AgentConnections({
 
       <form
         onSubmit={(event) => void submitKey(event)}
-        className="flex flex-col gap-3"
+        className="journal-panel flex flex-col gap-3"
       >
         <Label htmlFor="api-key-name">API key for command-line agents</Label>
         <div className="flex gap-2">

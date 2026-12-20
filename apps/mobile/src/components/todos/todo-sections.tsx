@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import type { Todo } from '@/types/global'
 import { Docket, DocketEmpty, DocketHeader } from '@/components/ui'
 import {
-  LoadMore,
+  Pager,
   RowsSkeleton,
   useFirstSync,
-  usePaged,
+  usePages,
 } from '@/components/paging'
 import { TodoRow } from './todo-row'
 import type { StatusFilter } from './filters'
@@ -92,7 +92,7 @@ export function TodoSection({
   resetKey?: unknown
   empty: ReactNode
 }) {
-  const { visible, remaining, more } = usePaged(todos, resetKey)
+  const { visible, controls } = usePages(todos, resetKey)
   return (
     <Docket>
       <DocketHeader label={label} count={todos.length} tone={tone} />
@@ -103,7 +103,7 @@ export function TodoSection({
           <TodoRow key={todo._id} todo={todo} showLocation={showLocation} />
         ))
       )}
-      <LoadMore remaining={remaining} onPress={more} />
+      <Pager page={controls} />
     </Docket>
   )
 }

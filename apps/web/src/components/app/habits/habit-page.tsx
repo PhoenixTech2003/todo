@@ -134,8 +134,8 @@ function LoadedHabit({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
-      <header className="flex items-start gap-4">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-8">
+      <header className="journal-panel flex items-start gap-4">
         <BackButton />
         <div className="min-w-0">
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">

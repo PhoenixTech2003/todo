@@ -26,8 +26,8 @@ export function QuotesPage() {
   const [editing, setEditing] = useState<string>()
   const on = settings?.quotes !== false
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-2 sm:p-6">
-      <header className="flex items-center gap-3">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-8">
+      <header className="journal-heading !justify-start">
         <BackButton />
         <h2 className="text-sm font-semibold text-muted-foreground">
           Break quotes
@@ -35,7 +35,7 @@ export function QuotesPage() {
       </header>
 
       {settings && (
-        <section className="flex flex-col gap-3 rounded-xl border border-hairline bg-card px-4 py-3">
+        <section className="journal-panel flex flex-col gap-3">
           {[
             {
               id: 'quotes',
@@ -130,7 +130,7 @@ function QuoteForm({
   const [saving, setSaving] = useState(false)
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border border-hairline bg-card px-4 py-3 shadow-elev-1"
+      className="journal-panel flex flex-col gap-3 shadow-elev-1"
       onSubmit={(event) => {
         event.preventDefault()
         if (!fields.text.trim()) return

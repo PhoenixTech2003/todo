@@ -38,11 +38,11 @@ export function PlanPage() {
     view ?? (overview?.today?.status === 'accepted' ? 'today' : 'tomorrow')
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col p-4 sm:p-6">
-      <div className="mb-8 flex items-center justify-between gap-4">
+    <div className="journal flex flex-col">
+      <div className="journal-heading mb-5">
         <div className="flex items-center gap-3">
           <BackButton />
-          <h2 className="text-sm font-semibold text-muted-foreground">3-3-3 plan</h2>
+          <h2 className="font-bold">3-3-3 plan</h2>
         </div>
         {overview && (
           <div role="tablist" className="flex rounded-lg bg-surface-sunken p-1 text-sm">
@@ -111,9 +111,9 @@ function DayTitle({
   tone?: 'muted' | 'draft' | 'done'
 }) {
   return (
-    <div className="mb-6">
+    <div className="panorama plan-sky mb-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="text-4xl leading-none font-black tracking-[-0.04em] sm:text-5xl">
+        <h3 className="text-3xl leading-none font-bold tracking-tight sm:text-4xl">
           {label}
         </h3>
         <span
@@ -127,7 +127,7 @@ function DayTitle({
           {chip}
         </span>
       </div>
-      <p className="mt-2 text-base text-muted-foreground">
+      <p className="text-base">
         {format(parseISO(date), 'EEEE d MMMM')}
       </p>
     </div>
@@ -253,7 +253,7 @@ function Draft({
                 : 'Your draft for tomorrow arrives this evening.'}
           </p>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            One task for your first 3 hours, 3 important but urgent tasks, and
+            One task for your first three hours, three urgent priorities, and
             3 maintenance tasks. Picked by priority, then due date, then
             whatever has waited longest.
           </p>

@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { ListPlus, Plus } from 'lucide-react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { IndexRow } from '@/components/index-row'
-import { LoadMore, usePaged } from '@/components/paging'
+import { Pager, usePages } from '@/components/paging'
 import {
   Button,
   EmptyState,
@@ -21,7 +21,7 @@ export default function WorkspaceLists() {
   const workspace = useLocalQuery('GetWorkspaceDetails', { workspaceId })
   const lists = useLocalQuery('GetWorkspaceLists', { workspaceId, searchTerm })
   const openCounts = useLocalQuery('getOpenCountsByList', {})
-  const page = usePaged(lists, searchTerm)
+  const page = usePages(lists, searchTerm)
   const remove = useLocalMutation('deleteList')
   const create = () =>
     router.push({ pathname: '/name', params: { kind: 'list', workspaceId } })
@@ -38,7 +38,7 @@ export default function WorkspaceLists() {
     )
 
   return (
-    <Screen
+    <Screen scene="village"
       toolbar={<SearchBar value$={search$} placeholder="Search lists" />}
       back
       title={workspace.title}
@@ -96,7 +96,7 @@ export default function WorkspaceLists() {
               />
             )
           })}
-          <LoadMore standalone remaining={page.remaining} onPress={page.more} />
+          <Pager page={page.controls} />
         </View>
       )}
     </Screen>

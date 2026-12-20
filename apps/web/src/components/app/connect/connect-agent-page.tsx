@@ -15,12 +15,12 @@ export function ConnectAgentPage({
   // Approving must not happen inside another site's frame.
   const framed = typeof window !== 'undefined' && window.top !== window.self
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-6 p-4 py-10 sm:p-6">
-      <div>
+    <div className="journal flex flex-col gap-6">
+      <div className="panorama air">
         <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
           {request ? 'Connect an AI agent' : 'AI agents'}
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="text-sm">
           {request
             ? 'An agent is asking to use your To-do account.'
             : 'Let Claude, ChatGPT, Cursor or Claude Code read and run your tasks, habits and plans.'}

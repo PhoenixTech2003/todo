@@ -19,7 +19,7 @@ import {
   Square,
 } from 'lucide-react-native'
 import { useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import {Image, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
@@ -129,6 +129,7 @@ export default function Focus() {
         paddingRight: insets.right + 20,
       }}
     >
+      <Image accessible={false} source={require('@/assets/images/focus-lake.jpg')} style={{position:'absolute',width:'100%',height:'62%',top:'19%',opacity:0.12}}/>
       <View className="min-h-11 flex-row items-center gap-3">
         <Pressable
           onPress={() => router.back()}
@@ -186,7 +187,7 @@ export default function Focus() {
               remainingMs={remainingMs}
               size={dial}
             >
-              <Text className="font-sans-semibold text-[11px] uppercase tracking-[3px] text-muted-foreground">
+              <Text className="font-sans-semibold text-[14px] text-muted-foreground">
                 {timer.status === 'paused'
                   ? 'Paused'
                   : PHASE_LABEL[timer.phase]}

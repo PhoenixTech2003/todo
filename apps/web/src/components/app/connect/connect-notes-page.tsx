@@ -36,7 +36,7 @@ export function ConnectNotesPage({ state }: { state?: string }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-6 p-4 py-10 sm:p-6">
+    <div className="journal-panel mx-auto flex w-full max-w-xl flex-col gap-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
           Connect Notes

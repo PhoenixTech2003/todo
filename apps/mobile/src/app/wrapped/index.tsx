@@ -7,7 +7,7 @@ import { TONES, nounOf, rangeLabel } from '@todo/backend/convex/wrapped/cards'
 import type { Tone, WrapLike } from '@todo/backend/convex/wrapped/cards'
 import { Text } from '@/components/typography'
 import { Caption, Screen } from '@/components/ui'
-import { Skeleton } from '@/components/paging'
+import { Skeleton, usePages, Pager } from '@/components/paging'
 import { usePreview } from '@/components/wrapped/use-wraps'
 import { cn } from '@/lib/cn'
 
@@ -19,6 +19,7 @@ export default function Wrapped() {
   const month = usePreview('month')
   const year = usePreview('year')
   const wraps = useQuery(api.wrapped.queries.list, {})
+  const archive = usePages(wraps ?? [], undefined, 8)
   const open = (id: string) => router.push({ pathname: '/wrapped/[id]', params: { id } })
 
   return (
@@ -63,7 +64,7 @@ export default function Wrapped() {
             </View>
           ) : wraps.length ? (
             <View className="flex-row flex-wrap gap-3">
-              {wraps.map((wrap, i) => (
+              {archive.visible.map((wrap, i) => (
                 <Tile
                   key={wrap._id}
                   wrap={wrap}
@@ -72,7 +73,7 @@ export default function Wrapped() {
                       ? 'gold'
                       : wrap.period === 'month'
                         ? 'ember'
-                        : WEEK_TONES[i % WEEK_TONES.length]
+                        : WEEK_TONES[(i + archive.controls.start) % WEEK_TONES.length]
                   }
                   title={
                     wrap.period === 'week'
@@ -85,10 +86,11 @@ export default function Wrapped() {
             </View>
           ) : (
             <Caption className="leading-5">
-              Your first wrap arrives next Monday at 09:00, with a notification.
-              Until then, open this week so far.
+              Your first wrap arrives next Monday at 09:00, with a notification. Until then, open this
+              week so far.
             </Caption>
           )}
+          <Pager page={archive.controls} />
         </View>
       </View>
     </Screen>

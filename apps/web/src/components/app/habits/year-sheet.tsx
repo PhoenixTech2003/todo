@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
   eachDayOfInterval,
   endOfWeek,
@@ -48,6 +48,10 @@ export function YearSheet({
   activityData: Record<string, number>
   totalHabits: number
 }) {
+  const strip = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (strip.current) strip.current.scrollLeft = strip.current.scrollWidth
+  }, [])
   const { weeks, monthLabels, todayStr } = useMemo(() => {
     const now = new Date()
     const today = format(now, 'yyyy-MM-dd')
@@ -82,6 +86,7 @@ export function YearSheet({
 
   return (
     <div
+      ref={strip}
       className="overflow-x-auto rounded-lg border border-hairline-strong bg-surface-sunken px-4 py-3.5"
       style={{ boxShadow: 'var(--elev-inset)' }}
     >

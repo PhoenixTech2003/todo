@@ -1,3 +1,4 @@
+import '@/components/app/day/journal.css'
 import {
   Outlet,
   createFileRoute,

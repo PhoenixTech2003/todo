@@ -69,7 +69,7 @@ export const BLOCKS: Array<{
   },
   {
     slot: 'important',
-    title: '3 important but urgent tasks',
+    title: 'Urgent priorities',
     short: 'Important but urgent',
     ink: 'var(--chart-4)',
   },
@@ -242,13 +242,7 @@ export function PlanBlocks({
     <div className="flex flex-col gap-8">
       <DayBar plan={plan} items={{ deep, important, rest }} tracking={!!done} />
 
-      <ol className="relative flex flex-col gap-9">
-        {/* The day's spine, from the first block to the last. */}
-        <span
-          aria-hidden="true"
-          className="absolute top-3 bottom-3 left-[7px] w-px bg-hairline-strong"
-        />
-
+      <ol className="plan-sections">
         <Block block={BLOCKS[0]}>
           {deep.length ? (
             <ol>
@@ -439,12 +433,12 @@ function Block({
 }) {
   return (
     <li
-      className="relative pl-8"
+      className="journal-panel relative"
       style={{ '--ink': block.ink } as CSSProperties}
     >
       <span
         aria-hidden="true"
-        className="absolute top-1 left-0 size-[15px] rounded-full border-[3px] border-background bg-(--ink) shadow-[0_0_0_1px_var(--ink)]"
+        className="absolute inset-x-6 top-0 h-[3px] rounded-full bg-(--ink)"
       />
       <header className="mb-3 flex items-baseline gap-3">
         <h4 className="text-lg font-bold tracking-tight">{block.title}</h4>

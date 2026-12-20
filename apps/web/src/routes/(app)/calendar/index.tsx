@@ -257,7 +257,7 @@ function CalendarDay({
           data-numeric
           className={cn(
             'flex size-[1.375rem] items-center justify-center rounded-full font-mono text-[12px] font-semibold tabular-nums',
-            today && 'bg-foreground text-background',
+            today && 'bg-primary text-primary-foreground',
             selected && !today && 'text-primary',
           )}
         >
@@ -286,7 +286,7 @@ function CalendarDay({
             <span
               key={todo._id}
               className={cn(
-                'block truncate text-[10px] leading-[1.4] text-foreground/75',
+                'block truncate rounded px-1.5 py-px text-[11px] leading-[1.4] bg-accent text-accent-foreground',
                 todo.status === 'completed' &&
                   'text-muted-foreground/60 line-through decoration-muted-foreground/40',
                 todo.status === 'overdue' && 'text-destructive',
@@ -442,7 +442,7 @@ function CalendarTaskRow({
         >
           {todo.title}
         </p>
-        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-[10px] text-muted-foreground">
+        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
           <time dateTime={`${todo.dueDate}T${todo.dueTime ?? '00:00'}`}>
             {todo.dueTime ?? 'Any time'}
           </time>
@@ -555,7 +555,7 @@ function SubTaskCalendarRow({
         >
           {sub.title}
         </p>
-        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-[10px] text-muted-foreground">
+        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1">
             <CornerDownRight className="size-3 shrink-0" />
             <span className="max-w-36 truncate" title={sub.parent.title}>
@@ -716,7 +716,7 @@ function NoteTaskRow({
 
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{task.title}</p>
-        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-[10px] text-muted-foreground">
+        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
           {isSubtask && (
             <>
               <span className="inline-flex min-w-0 items-center gap-1">
@@ -811,7 +811,7 @@ function MoneyItemRow({
       <Wallet className="mt-0.5 size-4 text-muted-foreground" aria-hidden />
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{item.title}</p>
-        <div className="mt-1 flex min-w-0 items-center gap-2 font-mono text-[10px] text-muted-foreground">
+        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
           <span data-numeric>
             {item.income ? '+' : ''}
             {item.amount}
@@ -864,8 +864,8 @@ function DayAgenda({
   return (
     <>
       {/* As tall as its tasks, down to whatever room is left: then only the tasks scroll. */}
-      <Docket className="flex min-h-0 flex-col">
-        <div className="relative shrink-0 overflow-hidden bg-surface-sunken p-4">
+      <Docket className="flex min-h-0 flex-col rounded-2xl">
+        <div className="agenda-title relative shrink-0 overflow-hidden p-4">
           <p className="label-meta text-muted-foreground">
             {format(date, 'MMMM yyyy')}
           </p>
@@ -879,7 +879,7 @@ function DayAgenda({
               </span>
               <div>
                 <h2 className="text-lg font-bold">{format(date, 'EEEE')}</h2>
-                <p className="font-mono text-[10px] text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   {total} task{total === 1 ? '' : 's'}
                 </p>
               </div>
@@ -891,7 +891,7 @@ function DayAgenda({
           </div>
 
           {total > 0 && (
-            <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground">
+            <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground">
               <span data-numeric>
                 {counts.pending +
                   openSubTasks +
@@ -1137,18 +1137,18 @@ function MonthLedger({ toggle }: { toggle: ReactNode }) {
   // list scrolls.
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="mb-5 flex shrink-0 flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <header className="month-tools mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-start gap-4">
           <BackButton />
           <div className="min-w-0">
-            <p className="label-meta text-muted-foreground">Month ledger</p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
+            <p className="label-meta text-muted-foreground">Calendar</p>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               {format(month, 'MMMM')}{' '}
               <span className="font-normal text-muted-foreground">
                 {format(month, 'yyyy')}
               </span>
             </h1>
-            <p className="mt-1 flex flex-wrap gap-x-2 font-mono text-[10px] text-muted-foreground">
+            <p className="mt-1 flex flex-wrap gap-x-2 text-xs font-medium text-muted-foreground">
               {
                 <>
                   <span data-numeric>{todos.length} scheduled</span>
@@ -1209,7 +1209,7 @@ function MonthLedger({ toggle }: { toggle: ReactNode }) {
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <section
           aria-label={`${format(month, 'MMMM yyyy')} calendar`}
-          className="edge-lit min-h-0 min-w-0 overflow-hidden rounded-lg border border-hairline bg-card shadow-elev-2"
+          className="min-h-0 min-w-0 overflow-hidden rounded-2xl border border-hairline bg-card"
         >
           {/* One sheet: a week-number margin, then seven ruled columns. Rows
               share whatever height the pane has left, so the month always
@@ -1220,13 +1220,13 @@ function MonthLedger({ toggle }: { toggle: ReactNode }) {
               gridTemplateRows: `auto repeat(${weeks.length}, minmax(2.75rem, 1fr))`,
             }}
           >
-            <div className="label-meta hidden border-r border-b border-hairline bg-surface-sunken py-2 text-center text-muted-foreground/50 sm:block">
+            <div className="label-meta hidden border-r border-b border-hairline bg-card py-3 text-center text-muted-foreground/50 sm:block">
               Wk
             </div>
             {weekdays.map((weekday) => (
               <div
                 key={weekday}
-                className="label-meta border-r border-b border-hairline bg-surface-sunken py-2 text-center text-muted-foreground"
+                className="label-meta border-r border-b border-hairline bg-card py-3 text-center text-muted-foreground"
               >
                 <span className="hidden sm:inline">{weekday}</span>
                 <span className="sm:hidden">{weekday[0]}</span>
@@ -1366,12 +1366,12 @@ function TimelineView({ toggle }: { toggle: ReactNode }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="mb-5 flex shrink-0 flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <header className="month-tools mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-start gap-4">
           <BackButton />
           <div className="min-w-0">
             <p className="label-meta text-muted-foreground">Timeline</p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               {from === today ? 'From today' : format(parseISO(from), 'd MMMM')}{' '}
               <span className="font-normal text-muted-foreground">
                 {format(parseISO(from), 'yyyy')}

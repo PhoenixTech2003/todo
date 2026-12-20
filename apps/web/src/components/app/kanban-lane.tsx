@@ -1,3 +1,4 @@
+import { usePages } from '@todo/backend/paging'
 import { useDroppable } from '@dnd-kit/react'
 import { KanbanCard } from './kanban-card'
 import { PaginationController } from './pagination-controller'
@@ -7,24 +8,17 @@ import { cn } from '@/lib/utils'
 interface KanbanLaneProps {
   title: string
   todos: Array<Todo>
-  status: 'LoadingFirstPage' | 'CanLoadMore' | 'LoadingMore' | 'Exhausted'
-  loadMore: (n: number) => void
-  initialNumItems?: number
+  filters: unknown
 }
 
-export function KanbanLane({
-  title,
-  todos,
-  status,
-  loadMore,
-  initialNumItems = 6,
-}: KanbanLaneProps) {
+export function KanbanLane({ title, todos, filters }: KanbanLaneProps) {
+  const page = usePages(todos, filters)
   const { ref, isDropTarget } = useDroppable({
     id: title,
   })
 
   return (
-    <div className="flex flex-col h-full min-h-[500px]">
+    <div className="flex flex-col h-full min-h-[340px] rounded-2xl p-3 bg-card border border-hairline">
       {/* Lane headers speak the same structural voice as a docket's header
           band: label left, count in the gutter. Terracotta only for late. */}
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-hairline-strong pb-2">
@@ -44,7 +38,7 @@ export function KanbanLane({
 
       <div
         className={cn(
-          'min-h-[200px] flex-1 space-y-2 rounded-md border border-dashed p-3',
+          'min-h-[200px] flex-1 space-y-2 rounded-md border p-3',
           'transition-colors duration-[var(--dur-2)] ease-[var(--ease-standard)]',
           isDropTarget
             ? 'border-primary bg-primary/5'
@@ -53,7 +47,7 @@ export function KanbanLane({
         ref={ref}
       >
         <div className="space-y-2">
-          {todos.map((todo, index) => (
+          {page.visible.map((todo, index) => (
             <KanbanCard
               key={todo._id}
               parent={title}
@@ -62,13 +56,7 @@ export function KanbanLane({
             />
           ))}
         </div>
-        <PaginationController
-          status={status}
-          loadMore={loadMore}
-          resultsCount={todos.length}
-          label={`${title} Todos`}
-          initialNumItems={initialNumItems}
-        />
+        <PaginationController page={page.controls} label={title} />
       </div>
     </div>
   )

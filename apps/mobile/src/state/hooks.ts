@@ -1,5 +1,5 @@
 import { useValue } from '@legendapp/state/react'
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { selectors } from './selectors'
 import { useReplica } from './provider'
 import type { ActionArgs } from './actions'
@@ -30,29 +30,6 @@ export function useLocalQuery<T extends Query>(
           args,
         )
   })
-}
-type PageQuery = {
-  [K in Query]: Result<K> extends Array<unknown> ? K : never
-}[Query]
-export function useLocalPage<T extends PageQuery>(
-  name: T,
-  args: Args<T>,
-  options: { initialNumItems: number },
-) {
-  const items = useLocalQuery(name, args) as Result<T> & Array<unknown>
-  const key = JSON.stringify([name, args])
-  const [page, setPage] = useState({ key, count: options.initialNumItems })
-  const count = page.key === key ? page.count : options.initialNumItems
-  return {
-    results: items.slice(0, count) as Result<T>,
-    status: (items.length > count ? 'CanLoadMore' : 'Exhausted') as
-      | 'LoadingFirstPage'
-      | 'LoadingMore'
-      | 'CanLoadMore'
-      | 'Exhausted',
-    isLoading: false,
-    loadMore: (n: number) => setPage({ key, count: count + n }),
-  }
 }
 export function useLocalMutation<T extends keyof ActionArgs>(name: T) {
   const store = useReplica()

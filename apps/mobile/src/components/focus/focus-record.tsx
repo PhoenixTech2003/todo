@@ -69,7 +69,7 @@ export function FocusTimeline({ today }: { today: string }) {
       ))}
       {status === 'CanLoadMore' && (
         <Button
-          label="Show earlier days"
+          label={`Earlier sessions · ${results.length} loaded`}
           variant="outline"
           size="sm"
           onPress={() => loadMore(PAGE)}

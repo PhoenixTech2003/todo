@@ -94,7 +94,7 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
   return (
     // On wide screens the page fits the window: the description fills what is
     // left and scrolls inside, and the subtasks scroll in their own panel.
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:min-h-0 lg:flex-1">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 lg:min-h-0 lg:flex-1">
       <EntrySlip
         open={editOpen}
         onOpenChange={setEditOpen}
@@ -201,7 +201,7 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
           { '--spine': PRIORITY_SPINE[todo.priority] } as React.CSSProperties
         }
         className={cn(
-          'spine flex items-start gap-3 py-1 pr-1 pl-5',
+          'spine flex items-start gap-3 p-5 rounded-2xl bg-card border border-hairline',
           status === 'completed' && 'spine-drained',
         )}
       >
@@ -240,7 +240,7 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
         {/* It scrolls itself on wide screens; the editor's toolbar sticks to its top. */}
         <section
           aria-label="Description"
-          className="edge-lit flex flex-col rounded-lg border border-hairline bg-card px-4 pt-3 pb-4 shadow-elev-2 sm:px-6 lg:order-1 lg:min-h-0 lg:overflow-y-auto [&_.de-content]:flex [&_.de-content]:flex-1 [&_.de-content]:flex-col [&_.de-root]:flex-1 [&_.tiptap]:flex-1"
+          className="edge-lit flex flex-col rounded-2xl border border-hairline bg-card px-4 pt-3 pb-4 shadow-elev-2 sm:px-6 lg:order-1 lg:min-h-0 lg:overflow-y-auto [&_.de-content]:flex [&_.de-content]:flex-1 [&_.de-content]:flex-col [&_.de-root]:flex-1 [&_.tiptap]:flex-1"
         >
           <TodoDescription todo={todo} />
         </section>

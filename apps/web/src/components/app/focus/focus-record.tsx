@@ -18,7 +18,7 @@ export function TodayCards({ today }: { today: string }) {
   const stats = useQuery(api.pomodoro.queries.today, { today })
   return (
     <div className="grid grid-cols-2 gap-3">
-      <Card label="Today’s pomo" value={stats ? String(stats.pomos) : '–'} />
+      <Card label="Sessions" value={stats ? String(stats.pomos) : '–'} />
       <Card
         label="Today’s focus"
         value={stats ? hoursAndMinutes(stats.minutes) : '–'}
@@ -65,7 +65,7 @@ export function FocusTimeline({ today }: { today: string }) {
       ))}
       {status === 'CanLoadMore' && (
         <Button variant="outline" size="sm" onClick={() => loadMore(PAGE)}>
-          Show earlier days
+          Earlier sessions · {results.length} loaded
         </Button>
       )}
       {status === 'LoadingMore' && (

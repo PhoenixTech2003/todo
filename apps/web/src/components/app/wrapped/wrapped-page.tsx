@@ -5,9 +5,10 @@ import { format, startOfDay } from 'date-fns'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { api } from '@todo/backend/convex/_generated/api'
 import { TONES, nounOf, rangeLabel, storyCards } from '@todo/backend/convex/wrapped/cards'
+import { usePages } from '@todo/backend/paging'
+import { PaginationController } from '../pagination-controller'
 import { Story } from './story'
 import type { Tone, WrapLike } from '@todo/backend/convex/wrapped/cards'
-import { BackButton } from '@/components/app/back-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useReplica } from '@/state/provider'
 
@@ -30,23 +31,17 @@ export function WrappedPage() {
   const [open, setOpen] = useState<{ wrap: WrapLike; live: boolean } | null>(null)
   const showing = open ?? (linked ? { wrap: linked, live: false } : null)
 
+  const archive = usePages(wraps ?? [], undefined, 8)
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col p-4 sm:p-6">
-      <div className="mb-8 flex items-center gap-3">
-        <BackButton />
-        <h2 className="text-sm font-semibold text-muted-foreground">Wrapped</h2>
-      </div>
-      <h3 className="text-4xl leading-none font-black tracking-[-0.04em] sm:text-5xl">
-        How it went
-      </h3>
-      <p className="mt-3 max-w-[56ch] text-base text-muted-foreground">
-        Every Monday and on the 1st at 09:00, last week and last month are
-        wrapped up as a story of what you finished, kept up and planned. On
-        1 January, so is the whole year.
+    <div className="journal">
+      <header className="journal-heading">
+        <h1>Wrapped</h1>
+      </header>
+      <p className="mt-2 text-muted-foreground">
+        Your week, month and year in stories. Open a cover to see your progress.
       </p>
-
       <h4 className="mt-10 mb-3 text-[15px] font-semibold">In progress</h4>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="story-shelf">
         {[
           { wrap: week, tone: 'ember' as const },
           { wrap: month, tone: 'gold' as const },
@@ -61,20 +56,20 @@ export function WrappedPage() {
               onOpen={() => setOpen({ wrap, live: true })}
             />
           ) : (
-            <Skeleton key={i} className="aspect-[4/5] rounded-2xl" />
+            <Skeleton key={i} className="min-h-48 rounded-2xl" />
           ),
         )}
       </div>
 
       <h4 className="mt-10 mb-3 text-[15px] font-semibold">Finished</h4>
       {wraps === undefined ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Skeleton className="aspect-[4/5] rounded-2xl" />
-          <Skeleton className="aspect-[4/5] rounded-2xl" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Skeleton className="min-h-48 rounded-2xl" />
+          <Skeleton className="min-h-48 rounded-2xl" />
         </div>
       ) : wraps.length ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {wraps.map((wrap, i) => (
+          {archive.visible.map((wrap, i) => (
             <Tile
               key={wrap._id}
               wrap={wrap}
@@ -83,7 +78,7 @@ export function WrappedPage() {
                   ? 'gold'
                   : wrap.period === 'month'
                     ? 'ember'
-                    : WEEK_TONES[i % WEEK_TONES.length]
+                    : WEEK_TONES[(i + archive.controls.start) % WEEK_TONES.length]
               }
               title={wrap.period === 'week' ? `Week of ${format(wrap.start, 'd MMM')}` : nounOf(wrap)}
               onOpen={() => setOpen({ wrap, live: false })}
@@ -92,11 +87,11 @@ export function WrappedPage() {
         </div>
       ) : (
         <p className="rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground">
-          Your first wrap arrives next Monday at 09:00. Until then, open this
-          week so far.
+          Your first wrap arrives next Monday at 09:00. Until then, open this week so far.
         </p>
       )}
 
+      <PaginationController label="Finished stories" page={archive.controls} />
       {showing && (
         <Story
           key={`${showing.wrap.period}-${showing.wrap.start}-${showing.live}`}
@@ -129,7 +124,7 @@ function Tile({
   return (
     <button
       onClick={onOpen}
-      className="group flex aspect-[4/5] flex-col justify-between overflow-hidden rounded-2xl p-4 text-left shadow-elev-2 transition-transform duration-[var(--dur-2)] ease-[var(--ease-out)] hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+      className="story-cover group flex min-h-48 flex-col justify-between overflow-hidden rounded-2xl p-4 text-left shadow-elev-2 transition-transform duration-[var(--dur-2)] ease-[var(--ease-out)] hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
       style={{ backgroundColor: background, color: foreground }}
     >
       <span>

@@ -4,7 +4,7 @@ import {
   NotebookPen,
   SendHorizontal,
 } from 'lucide-react'
-import { useState } from 'react'
+import { usePages } from '@todo/backend/paging'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Docket, DocketHeader, DocketRow, GUTTER } from '../docket'
@@ -62,7 +62,7 @@ export function shownNoteTasks(
   )
 }
 
-const PAGE_SIZE = 6
+
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error && 'data' in error && typeof error.data === 'string'
@@ -89,11 +89,7 @@ export function NoteTasksSection({
         ? 'this list'
         : (lists.find((list) => list._id === task.listId)?.title ?? 'its list')
   const shown = shownNoteTasks(tasks, filters)
-  // A page at a time, like the sheets beside it; a new search starts over.
-  const filterKey = JSON.stringify(filters)
-  const [page, setPage] = useState({ key: filterKey, count: PAGE_SIZE })
-  const count = page.key === filterKey ? page.count : PAGE_SIZE
-
+  const page = usePages(shown,[listId,filters])
   if (!shown.length) return null
 
   const handleToggle = (task: NoteListTask) =>
@@ -111,7 +107,7 @@ export function NoteTasksSection({
   return (
     <Docket className="mb-4">
       <DocketHeader label="From Notes" count={shown.length} />
-      {shown.slice(0, count).map((task) => (
+      {page.visible.map((task) => (
         <NoteTaskRow
           key={`${task.noteId}:${task.entryId}`}
           task={task}
@@ -120,13 +116,7 @@ export function NoteTasksSection({
           onTransfer={handleTransfer}
         />
       ))}
-      <PaginationController
-        status={shown.length > count ? 'CanLoadMore' : 'Exhausted'}
-        loadMore={(n) => setPage({ key: filterKey, count: count + n })}
-        resultsCount={Math.min(count, shown.length)}
-        label="Notes tasks"
-        initialNumItems={PAGE_SIZE}
-      />
+      <PaginationController page={page.controls} label="Notes tasks" />
     </Docket>
   )
 }

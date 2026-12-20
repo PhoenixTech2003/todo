@@ -1,22 +1,17 @@
+import { StoicChallenge } from '@/components/stoic/stoic-card'
 import { useState } from 'react'
 import { Pressable, Switch, View } from 'react-native'
 import { useMutation } from 'convex/react'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { format, parseISO } from 'date-fns'
-import { Check, ChevronDown, ChevronRight, RotateCcw, Shuffle } from 'lucide-react-native'
+import { ChevronDown, ChevronRight } from 'lucide-react-native'
 import { api } from '@todo/backend/convex/_generated/api'
-import {
-  CHALLENGES,
-  GRADES,
-  GROUPS,
-  KINDS,
-  LEVELS,
-} from '@todo/backend/convex/stoic/challenges'
+import { CHALLENGES, GRADES, GROUPS, KINDS, LEVELS } from '@todo/backend/convex/stoic/challenges'
 import type { ChallengeGroup, Grade } from '@todo/backend/convex/stoic/challenges'
 import { Text } from '@/components/typography'
 import { Button, Caption, Choice, Field, Screen } from '@/components/ui'
 import { Skeleton } from '@/components/paging'
-import { errorText, useStoic, useStoicActions } from '@/components/stoic/use-stoic'
+import { errorText, useStoic } from '@/components/stoic/use-stoic'
 import type { StoicDay, StoicOverview } from '@/components/stoic/use-stoic'
 import { useTheme } from '@/lib/theme'
 import { showToast } from '@/state/ui'
@@ -37,7 +32,7 @@ export default function StoicScreen() {
         </View>
       ) : (
         <View className="gap-10 pb-10">
-          <Today day={overview.today} date={today} />
+          <StoicChallenge day={overview.today} date={today} streak={overview.stats.streak} />
           <Review key={today} day={overview.today} date={today} />
           <Stats stats={overview.stats} />
           <History days={overview.history} />
@@ -49,54 +44,6 @@ export default function StoicScreen() {
   )
 }
 
-function Today({ day, date }: { day: StoicDay; date: string }) {
-  const actions = useStoicActions(date)
-  const theme = useTheme()
-  const challenge = day.challenge
-  if (!challenge) return null
-  const group = GROUPS[challenge.group]
-  const pending = day.status === 'pending'
-  return (
-    <View className="gap-4">
-      <Caption className="uppercase tracking-widest">
-        {group.title} · {KINDS[challenge.kind]} · {LEVELS[challenge.level]}
-      </Caption>
-      <Text
-        className="text-[26px] leading-[34px]"
-        style={{ fontFamily: 'Marcellus', color: pending ? theme.foreground : theme.mutedForeground }}
-      >
-        {challenge.text}
-      </Text>
-      <Text className="text-[13px] italic text-muted-foreground">{group.lesson}</Text>
-      {pending ? (
-        <View className="gap-2">
-          <View className="flex-row gap-2">
-            <Button label="Done" icon={Check} className="flex-1" onPress={actions.done} />
-            <Button label="Skip" variant="outline" className="flex-1" onPress={actions.skip} />
-          </View>
-          <Button
-            label={day.rerolled ? 'Swapped today' : 'Swap for another (1 left)'}
-            icon={Shuffle}
-            variant="ghost"
-            disabled={day.rerolled}
-            onPress={actions.reroll}
-          />
-        </View>
-      ) : (
-        <View className="flex-row items-center gap-3">
-          <View className="rounded-full bg-muted px-3 py-1.5">
-            <Text className="text-[13px] font-sans-semibold text-foreground">
-              {day.status === 'done' ? 'Done' : 'Skipped'}
-            </Text>
-          </View>
-          <Button label="Undo" icon={RotateCcw} variant="ghost" size="sm" onPress={actions.reopen} />
-        </View>
-      )}
-    </View>
-  )
-}
-
-/** The book's setback journal: grade the day, and write down what set you back. */
 function Review({ day, date }: { day: StoicDay; date: string }) {
   const save = useMutation(api.stoic.mutations.review)
   const [grade, setGrade] = useState<Grade | null>(day.grade)
@@ -108,8 +55,8 @@ function Review({ day, date }: { day: StoicDay; date: string }) {
       <View className="gap-1">
         <Text className="text-[17px] font-sans-semibold text-foreground">Evening review</Text>
         <Text className="text-[13px] leading-5 text-muted-foreground">
-          How calmly, and how cleverly, did you meet today’s setbacks? Staying calm earns a B; welcoming them
-          earns an A.
+          How calmly, and how cleverly, did you meet today’s setbacks? Staying calm earns a B; welcoming
+          them earns an A.
         </Text>
       </View>
       <View className="flex-row gap-2">
@@ -248,8 +195,8 @@ function Library({ disabled }: { disabled: Array<string> }) {
       <View className="gap-1">
         <Text className="text-[17px] font-sans-semibold text-foreground">Library</Text>
         <Text className="text-[13px] text-muted-foreground">
-          {CHALLENGES.length - off.size} of {CHALLENGES.length} challenges are in the draw. None repeats until
-          all of them have come up.
+          {CHALLENGES.length - off.size} of {CHALLENGES.length} challenges are in the draw. None repeats
+          until all of them have come up.
         </Text>
       </View>
       {(Object.keys(GROUPS) as Array<ChallengeGroup>).map((group) => {
@@ -264,14 +211,19 @@ function Library({ disabled }: { disabled: Array<string> }) {
               className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-muted"
             >
               <View className="min-w-0 flex-1">
-                <Text className="text-[15px] font-sans-semibold text-foreground">{GROUPS[group].title}</Text>
+                <Text className="text-[15px] font-sans-semibold text-foreground">
+                  {GROUPS[group].title}
+                </Text>
                 <Text className="text-[12px] text-muted-foreground">{GROUPS[group].lesson}</Text>
               </View>
               <Chevron size={16} color={theme.mutedForeground} />
             </Pressable>
             {expanded &&
               CHALLENGES.filter((c) => c.group === group).map((c) => (
-                <View key={c.id} className="flex-row items-center gap-3 border-t border-hairline px-4 py-3">
+                <View
+                  key={c.id}
+                  className="flex-row items-center gap-3 border-t border-hairline px-4 py-3"
+                >
                   <View className="min-w-0 flex-1 gap-0.5">
                     <Text
                       className="text-[14px]"

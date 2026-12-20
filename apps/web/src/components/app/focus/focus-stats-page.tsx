@@ -46,11 +46,11 @@ export function FocusStatsPage() {
         })))
   const change = stats ? Math.round(stats.minutes - stats.minutesPrev) : 0
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-2 sm:p-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <BackButton />
-          <h2 className="text-sm font-semibold text-muted-foreground">
+          <h2 className="text-2xl font-bold tracking-tight">
             Focus statistics
           </h2>
         </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Image, Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
 import Animated, {
@@ -26,6 +26,7 @@ export function Screen({
   actions,
   children,
   toolbar,
+  scene,
   scroll = true,
 }: {
   title: ReactNode
@@ -34,6 +35,7 @@ export function Screen({
   actions?: ReactNode
   children: ReactNode
   toolbar?: ReactNode
+  scene?: 'air' | 'village' | 'meadow'
   scroll?: boolean
 }) {
   const insets = useSafeAreaInsets()
@@ -146,17 +148,45 @@ export function Screen({
           style={styles.expandedTitle}
           onLayout={(event) => setTitleHeight(event.nativeEvent.layout.height)}
         >
-          <Animated.View style={[styles.titleTransform, largeTitleStyle]}>
+          {scene && (
+            <Animated.View style={[styles.scene, subtitleStyle]}>
+              <Image
+                accessible={false}
+                source={require('../../../../assets/landscapes.jpg')}
+                resizeMode="stretch"
+                style={{
+                  width: 222,
+                  height: 222,
+                  right: 0,
+                  position: 'absolute',
+                  top: scene === 'air' ? 0 : scene === 'village' ? -74 : -148,
+                }}
+              />
+            </Animated.View>
+          )}
+          <Animated.View
+            style={[
+              styles.titleTransform,
+              largeTitleStyle,
+              scene && { paddingRight: 100 },
+            ]}
+          >
             <Text
               accessibilityRole="header"
               numberOfLines={2}
-              className="text-[40px] font-sans-semibold leading-[46px] tracking-[-1.8px] text-foreground"
+              className="text-[33px] font-sans-bold leading-[40px] tracking-[-1.3px] text-foreground"
             >
               {title}
             </Text>
           </Animated.View>
           {subtitle ? (
-            <Animated.View style={[styles.subtitle, subtitleStyle]}>
+            <Animated.View
+              style={[
+                styles.subtitle,
+                subtitleStyle,
+                scene && { paddingRight: 100 },
+              ]}
+            >
               <Text className="text-[14px] leading-5 text-muted-foreground">
                 {subtitle}
               </Text>
@@ -247,6 +277,15 @@ const styles = StyleSheet.create({
   expandedTitle: { position: 'absolute', top: 24, left: 0, right: 0 },
   titleTransform: { transformOrigin: 'left top' },
   subtitle: { marginTop: 8 },
+  scene: {
+    position: 'absolute',
+    right: 0,
+    top: 2,
+    width: 90,
+    height: 72,
+    overflow: 'hidden',
+    borderRadius: 19,
+  },
   toolbar: { paddingTop: 20 },
   scroller: { flex: 1 },
 })
