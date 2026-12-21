@@ -1,7 +1,6 @@
 .daily {
   width: min(1200px, 100%);
   margin: 0 auto;
-  padding-bottom: 40px;
 }
 .day-sky {
   position: relative;
@@ -127,14 +126,23 @@
   border-radius: 0;
   box-shadow: none;
 }
-/* The routine column stays in view while the day's list scrolls past. */
 @media (min-width: 1051px) {
   .daily-tools {
     position: sticky;
     top: 0;
+    /* Leave room for the app bar (h-16) and the content pane's padding (p-6). */
+    max-height: calc(100dvh - 7rem);
+    overflow-y: auto;
+    grid-auto-rows: max-content;
+  }
+  .daily-tool {
+    padding-block: 14px;
   }
 }
 @media (max-width: 1050px) {
+  .daily {
+    padding-bottom: 40px;
+  }
   .daily-columns {
     grid-template-columns: 1fr;
   }
