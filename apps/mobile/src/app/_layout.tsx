@@ -187,6 +187,10 @@ function RootStack() {
         <Stack.Screen name="focus" />
         <Stack.Screen name="focus-stats" />
         <Stack.Screen
+          name="focus-sounds"
+          options={{ ...sheet, sheetAllowedDetents: [0.9, 1] }}
+        />
+        <Stack.Screen
           name="focus-settings"
           options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }}
         />

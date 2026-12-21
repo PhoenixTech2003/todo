@@ -22,6 +22,7 @@ import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
 import { useBreakQuote } from '@todo/backend/quotes'
 import { FocusDial, PomoBeads } from './focus-dial'
 import { FocusTimeline, TodayCards } from './focus-record'
+import { SoundMixer } from './sound-mixer'
 import { FocusSettings } from './focus-settings'
 import { BreakQuote } from './quotes-page'
 import { useChooseTask } from './start-focus'
@@ -108,7 +109,8 @@ export function FocusPage() {
     <div className="focus-layout journal flex flex-1 gap-5">
       <div className="focus-studio flex w-full min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-<h1 className="mr-auto">Focus</h1>
+          <h1 className="mr-auto">Focus</h1>
+          <SoundMixer />
           <Button variant="ghost" size="sm" className="gap-1.5" asChild>
             <Link to="/focus/stats">
               <BarChart3 className="size-4" /> Statistics

@@ -4,6 +4,7 @@ import { useQuery } from 'convex/react'
 import { api } from '@todo/backend/convex/_generated/api'
 import { serverTime } from '@todo/backend/pomodoro'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
+import { SoundPlayer } from './sound-player'
 import { PHASE_INK, useEndFinishedTask, useFocus } from './use-focus'
 import type { Phase } from '@todo/backend/convex/pomodoro/timer'
 import { announce } from '@/lib/chime'
@@ -87,7 +88,12 @@ export function FocusBridge() {
       }),
     [running],
   )
-  return desktop ? <DesktopAlerts sound={sound} /> : null
+  return (
+    <>
+      <SoundPlayer timer={timer} remainingMs={remainingMs} />
+      {desktop && <DesktopAlerts sound={sound} />}
+    </>
+  )
 }
 
 /** Reminders and plans reach the desktop through Convex, there being no push. */

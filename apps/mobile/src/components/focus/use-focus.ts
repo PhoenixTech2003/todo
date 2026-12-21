@@ -27,8 +27,7 @@ export function useFocus() {
  * Ends the timer's run as soon as this device knows its task is done, finished
  * here or elsewhere, without waiting for that news to reach the server.
  */
-export function useEndFinishedTask() {
-  const { timer, endTask } = useFocus()
+export function useEndFinishedTask({ timer, endTask }: ReturnType<typeof useFocus>) {
   const taskId = timer?.task?.id
   const todo = useLocalQuery('getTodo', taskId ? { todoId: taskId } : 'skip')
   const part = useLocalQuery(

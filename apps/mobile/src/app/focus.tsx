@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Crosshair,
+  Headphones,
   Pause,
   Play,
   PanelRightClose,
@@ -24,6 +25,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
 import { useBreakQuote } from '@todo/backend/quotes'
+import { hasSound } from '@todo/backend/focus-sounds'
+import { mixer } from '@/components/focus/sound-player'
 import { useFocus, useFocusTasks } from '@/components/focus/use-focus'
 import { FocusTimeline, TodayCards } from '@/components/focus/focus-record'
 import { FocusDial, PomoBeads } from '@/components/focus/focus-dial'
@@ -45,8 +48,8 @@ const SIDEBAR_FROM = 840
 /** Small windows scroll nothing, but the clock stays readable. */
 const MIN_DIAL = 140
 /** The room under the dial for the buttons and task, without and with tomatoes. */
-const BELOW = 170
-const DEEP_BELOW = 250
+const BELOW = 230
+const DEEP_BELOW = 310
 /** The extra room a task's details take. */
 const FACTS = 36
 /** The room a break's quote takes, for a few lines. */
@@ -79,6 +82,7 @@ export default function Focus() {
     today,
   } = useFocus()
   const quote = useBreakQuote(timer, settings)
+  const mix = useValue(mixer.mix$)
   const picked = useValue(focusTask$)
   const focusTasks = useFocusTasks()
   // A task finished since it was picked is no longer the next one up.
@@ -260,6 +264,15 @@ export default function Focus() {
                   </>
                 )}
               </View>
+
+              <Button
+                label="Focus sounds"
+                icon={Headphones}
+                size="sm"
+                className="self-center"
+                variant={!mix.silent && hasSound(mix) ? 'primary' : 'outline'}
+                onPress={() => router.push('/focus-sounds')}
+              />
 
               {quote && (
                 <View className="gap-2 rounded-[18px] border border-hairline bg-card px-5 py-4">

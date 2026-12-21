@@ -5,7 +5,8 @@ import { format } from 'date-fns'
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import { api } from '@todo/backend/convex/_generated/api'
-import { useEndFinishedTask } from '@/components/focus/use-focus'
+import { SoundPlayer } from '@/components/focus/sound-player'
+import { useEndFinishedTask, useFocus } from '@/components/focus/use-focus'
 import { NotificationPopup } from '@/components/notification-popup'
 import {
   COMPLETE_ACTION,
@@ -27,16 +28,17 @@ export function AppBridges() {
   useNotifications()
   return (
     <>
-      <FinishedTaskBridge />
+      <FocusBridge />
       <NotificationPopup />
     </>
   )
 }
 
 /** On its own, since the timer it watches redraws it every second. */
-function FinishedTaskBridge() {
-  useEndFinishedTask()
-  return null
+function FocusBridge() {
+  const focus = useFocus()
+  useEndFinishedTask(focus)
+  return <SoundPlayer timer={focus.timer} remainingMs={focus.remainingMs} />
 }
 
 function useNotifications() {
