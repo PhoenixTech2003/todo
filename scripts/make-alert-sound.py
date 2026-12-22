@@ -1,52 +1,76 @@
 #!/usr/bin/env python3
-"""Writes the notification chime: three overlapping bronze bell tones.
-
-Run from the repo root. The same file plays on mobile, web and desktop. Mobile
-bundles it into the APK, so a new chime reaches the phone with a new build,
-not an OTA.
-"""
+"""Generate Bloom for web, desktop and mobile. Run from the repo root."""
 import array
-import math
+import random
 import wave
+from math import cos, exp, pi, sin, sqrt, tau
 
 RATE = 44100
+track = [0.0] * round(RATE * 0.86)
 
 
-def note(freq, length, gain):
-    """A soft mallet, a long bell tone and a shimmer that fades first."""
-    partials = [(1, 1, 3.1), (2.01, 0.26, 5.1), (2.71, 0.08, 8), (3.98, 0.11, 12)]
-    out = []
-    for i in range(int(RATE * length)):
-        t = i / RATE
-        attack = min(1.0, t / 0.004)
-        sample = sum(
-            amp * math.exp(-decay * t) * math.sin(2 * math.pi * freq * mult * t)
-            for mult, amp, decay in partials
+def fade(t, duration):
+    return 0.5 - 0.5 * cos(pi * min(t / duration, 1))
+
+
+def note(at, freq, gain, rise, partials, bend=0, settle=0.018):
+    """Ease into pitch. Each partial has its own frequency ratio, gain and decay."""
+    start = round(at * RATE)
+    for i in range(start, len(track)):
+        t = (i - start) / RATE
+        phase = tau * freq * (t + bend * settle * (1 - exp(-t / settle)))
+        track[i] += gain * fade(t, rise) * sum(
+            amp * exp(-t / decay) * sin(phase * ratio)
+            for ratio, amp, decay in partials
         )
-        out.append(gain * attack * sample)
-    return out
 
 
-def mix(track, sound, at):
-    start = int(RATE * at)
-    for i, sample in enumerate(sound):
-        track[start + i] += sample
+def breath():
+    """Add a faint puff of filtered noise as the chord opens."""
+    rng = random.Random(73)
+    start = round(0.012 * RATE)
+    noise = [rng.gauss(0, 1) for _ in range(len(track) - start)]
+    # Two band-pass filters, each with a center frequency, Q and gain.
+    for freq, q, gain in [(580, 1.3, 0.6), (1220, 1.5, 0.3)]:
+        w = tau * freq / RATE
+        alpha = sin(w) / (2 * q)
+        b = alpha / (1 + alpha)
+        c = 2 * cos(w) / (1 + alpha)
+        d = (1 - alpha) / (1 + alpha)
+        prev = older = 0.0
+        for i, x in enumerate(noise):
+            t = i / RATE
+            y = b * (x - (noise[i - 2] if i >= 2 else 0)) + c * prev - d * older
+            older, prev = prev, y
+            track[start + i] += y / sqrt(b) * 0.029 * gain * fade(t, 0.047) * exp(-t / 0.074)
 
 
-track = [0.0] * int(RATE * 2.15)
-# A three-note chime for reminders and focus sessions.
-mix(track, note(523.25, 1.95, 0.7), 0.0)   # C5
-mix(track, note(659.25, 1.85, 0.57), 0.18) # E5
-mix(track, note(987.77, 1.72, 0.64), 0.43) # B5
-mix(track, note(493.88, 1.72, 0.26), 0.43) # B4
+def reflections():
+    direct = track.copy()
+    rng = random.Random(31)
+    for i in range(54):
+        lag = 0.009 + 0.0019 * i + rng.random() * 0.002
+        delay = round(RATE * lag)
+        gain = 0.069 * rng.uniform(-1, 1) * exp(-lag / 0.044)
+        for j in range(delay, len(track)):
+            track[j] += gain * direct[j - delay]
 
-fade = int(RATE * 0.05)
-for i in range(fade):
-    track[-1 - i] *= i / fade
-peak = max(abs(s) for s in track)
-pcm = array.array("h", (int(s / peak * 0.85 * 32767) for s in track))
 
-for path in ("apps/mobile/assets/sounds/todo_alert.wav", "apps/web/public/sounds/alert.wav"):
+# D4, A4 and E5 swell together.
+note(0.002, 293.665, 1, 0.045,
+     [(1, 1, 0.136), (2, 0.21, 0.102), (3.003, 0.094, 0.086)], -0.014, 0.035)
+note(0.038, 440, 0.81, 0.059,
+     [(1, 1, 0.126), (0.995, 0.36, 0.112), (2.002, 0.119, 0.072)], -0.008, 0.043)
+note(0.091, 659.255, 0.32, 0.078, [(1, 1, 0.113)])
+breath()
+reflections()
+
+for i in range(round(0.060 * RATE)):
+    track[-1 - i] *= fade(i / RATE, 0.060)
+level = 0.245 / max(map(abs, track))
+pcm = array.array("h", (round(s * level * 32767) for s in track))
+
+for path in ("apps/mobile/assets/sounds/todo_alert.wav", "apps/web/public/sounds/bloom.wav"):
     with wave.open(path, "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)

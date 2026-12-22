@@ -30,7 +30,7 @@ keychain. The renderer only gets short-lived Convex JWTs over IPC.
 There is no push service here. Reminders arrive by watching the `desktopAlerts`
 table; a pomodoro phase ends by counting down locally, which also works offline.
 Either way the main process shows a silent notification and the renderer plays
-`apps/web/public/sounds/alert.wav`. Closing the window keeps the app in the
+`apps/web/public/sounds/bloom.wav`. Closing the window keeps the app in the
 tray, with the time left in the tray's tooltip, so both keep working. Quit from
 the tray menu.
 

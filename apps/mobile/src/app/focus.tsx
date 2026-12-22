@@ -1,4 +1,5 @@
 import { Text } from '@/components/typography'
+import { Image } from 'expo-image'
 import { useKeepAwake } from 'expo-keep-awake'
 import { router } from 'expo-router'
 import {
@@ -20,7 +21,7 @@ import {
   Square,
 } from 'lucide-react-native'
 import { useState } from 'react'
-import {Image, Pressable, ScrollView, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { PHASE_LABEL, clock } from '@todo/backend/convex/pomodoro/timer'
@@ -133,7 +134,15 @@ export default function Focus() {
         paddingRight: insets.right + 20,
       }}
     >
-      <Image accessible={false} source={require('@/assets/images/focus-lake.jpg')} style={{position:'absolute',width:'100%',height:'62%',top:'19%',opacity:0.12}}/>
+      {/* Keep the sun in frame when the wide lake panorama is cropped to portrait. */}
+      <Image
+        accessible={false}
+        pointerEvents="none"
+        source={require('@/assets/images/focus-lake.jpg')}
+        contentFit="cover"
+        contentPosition={{ left: '86%', top: '50%' }}
+        style={[StyleSheet.absoluteFill, { opacity: 0.12 }]}
+      />
       <View className="min-h-11 flex-row items-center gap-3">
         <Pressable
           onPress={() => router.back()}

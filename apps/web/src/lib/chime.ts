@@ -5,7 +5,7 @@ let chime: HTMLAudioElement | undefined
 
 /** Plays the alert sound; a browser may refuse before the first interaction. */
 export function playChime() {
-  chime ??= new Audio('/sounds/alert.wav')
+  chime ??= new Audio('/sounds/bloom.wav')
   chime.currentTime = 0
   void chime.play().catch(() => {})
 }
