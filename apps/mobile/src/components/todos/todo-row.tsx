@@ -19,7 +19,7 @@ import { priorityColor, useTheme } from '@/lib/theme'
 import type { Palette } from '@/lib/theme'
 import { cn } from '@/lib/cn'
 import { showToast } from '@/state/ui'
-import { useFromNotes } from './use-note-list-tasks'
+import { isFromNotes } from '@todo/backend/convex/notes/ids'
 
 /** Unticking puts a todo back where its due date says it belongs. */
 export function nextStatus(todo: Todo): Todo['status'] {
@@ -86,7 +86,7 @@ export function TodoRow({
   const location = showLocation ? todo.location : undefined
   const priority = todo.priority ?? 'none'
   const accent = done ? theme.mutedForeground : priorityColor(theme, priority)
-  const fromNotes = useFromNotes()(todo)
+  const fromNotes = isFromNotes(todo)
   const hasMeta =
     priority !== 'none' ||
     !!location?.listId ||

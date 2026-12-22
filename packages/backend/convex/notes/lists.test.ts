@@ -4,6 +4,7 @@ import { convexTest } from 'convex-test'
 import schema from '../schema'
 import { api, internal } from '../_generated/api'
 import { noteListTasks } from './actions'
+import { isFromNotes } from './ids'
 import type { QueryCtx } from '../_generated/server'
 import type { Kind, SyncRecord } from '../sync/model'
 
@@ -98,6 +99,10 @@ describe("a list's tasks from Notes", () => {
     // Gone from the Notes section before Notes' next snapshot says so.
     expect(await ids()).toEqual(['t2'])
     expect(await user.query(api.notes.lists.fromNotes, {})).toEqual([item.todoId])
+    // Apps tell by the ID alone, and by the series for later occurrences.
+    expect(isFromNotes({ _id: item.todoId })).toBe(true)
+    expect(isFromNotes({ _id: 'recurrence:x:1', seriesId: item.todoId })).toBe(true)
+    expect(isFromNotes({ _id: 'todo-one' })).toBe(false)
   })
 
   it('shows tasks from notes with no list in the inbox and files them there', async () => {

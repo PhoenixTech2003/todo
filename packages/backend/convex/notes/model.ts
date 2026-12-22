@@ -6,6 +6,7 @@ import { bumpHead } from '../sync/model'
 import { nextOccurrenceDate, recurrenceValidator } from '../todos/recurrence'
 import { scheduleTodo } from '../todos/schedule'
 import { priorityValidator } from '../planner/validators'
+import { NOTE_ID_PREFIX } from './ids'
 import type { Infer } from 'convex/values'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -104,7 +105,7 @@ export async function insertNoteTask(
   const now = Date.now()
   // Client IDs are unique per owner, and a deleted todo keeps its own.
   const local = (entryId: string) =>
-    previous ? `notes:${entryId}:${now}` : `notes:${entryId}`
+    `${NOTE_ID_PREFIX}${entryId}${previous ? `:${now}` : ''}`
   const clientId = local(task.entryId)
   const dueDate = task.dueDate || args.dueDate
   const todoId = await ctx.db.insert('todos', {

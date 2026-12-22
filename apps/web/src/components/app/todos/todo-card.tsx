@@ -17,6 +17,7 @@ import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
 import { forwardRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { toast } from 'sonner'
+import { isFromNotes } from '@todo/backend/convex/notes/ids'
 import { DeleteDialog } from '../delete-dialog'
 import { TodoCheckInput } from './todo-check-input'
 import { UpdateTodoForm } from './update-todo-form'
@@ -29,7 +30,6 @@ import { useLocalMutation } from '@/state/hooks'
 import { cn, truncateText } from '@/lib/utils'
 import { gutterTime } from '@/lib/todo-time'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { useFromNotes } from '@/hooks/use-note-list-tasks'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -93,7 +93,7 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
     const [deleteTodoDialogOpen, setDeleteTodoDialogOpen] = useState(false)
     const [moveToListOpen, setMoveToListOpen] = useState(false)
     const isMobile = useIsMobile()
-    const fromNotes = useFromNotes()(todo)
+    const fromNotes = isFromNotes(todo)
     const deleteTodo = useLocalMutation('deleteTodo')
     const skipTodo = useLocalMutation('skipTodoOccurrence')
     const catchUpTodo = useLocalMutation('catchUpTodo')

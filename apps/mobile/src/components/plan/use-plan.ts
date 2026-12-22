@@ -4,15 +4,25 @@ import { useValue } from '@legendapp/state/react'
 import { api } from '@todo/backend/convex/_generated/api'
 import { useReplica } from '@/state/provider'
 
-/** Today's plan and tomorrow's draft, for this device's calendar day. */
-export function usePlan() {
+function usePlanDays() {
   const store = useReplica()
   // The replica's clock ticks every 30s, so the plan rolls over at midnight.
   const now = new Date(useValue(store.clock$))
   const today = format(now, 'yyyy-MM-dd')
   const tomorrow = format(addDays(now, 1), 'yyyy-MM-dd')
-  const overview = useQuery(api.planner.queries.overview, { today, tomorrow })
-  return { today, tomorrow, overview }
+  return { today, tomorrow }
+}
+
+/** Today's plan and tomorrow's draft, for this device's calendar day. */
+export function usePlan() {
+  const days = usePlanDays()
+  const overview = useQuery(api.planner.queries.overview, days)
+  return { ...days, overview }
+}
+
+/** Only how far along each plan is, which reads far less than the plans. */
+export function usePlanStatuses() {
+  return useQuery(api.planner.queries.statuses, usePlanDays())
 }
 
 export type Plan = NonNullable<

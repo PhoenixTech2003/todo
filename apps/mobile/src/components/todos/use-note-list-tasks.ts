@@ -1,5 +1,5 @@
 import { useAction, useQuery } from 'convex/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '@todo/backend/convex/_generated/api'
 import type { FunctionReturnType } from 'convex/server'
 
@@ -91,12 +91,4 @@ export function useNoteListTasks(listId?: string) {
   }
 
   return { tasks, toggle, transfer }
-}
-
-/** Whether a todo was transferred from a brainstorming note. */
-export function useFromNotes() {
-  const ids = useQuery(api.notes.lists.fromNotes)
-  const set = useMemo(() => new Set(ids), [ids])
-  return (todo: { _id: string; seriesId?: string }) =>
-    set.has(todo._id) || (!!todo.seriesId && set.has(todo.seriesId))
 }

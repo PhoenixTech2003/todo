@@ -150,19 +150,44 @@ export async function record(
     value.id = `completion:${value.habitId}:${value.completedDate}`
   return value as SyncRecord
 }
+/**
+ * Parents already read, by ID. Convex bills every read of a row, so a loop
+ * over many rows shares one of these to read each list and workspace once.
+ * Only for reads: a write would leave it stale.
+ */
+export type ParentRows = Map<string, Doc<Kind> | null>
+
+/** The row's list, workspace, todo or habit; null when it has none left. */
+export async function parentOf(
+  ctx: QueryCtx,
+  kind: Kind,
+  row: Doc<Kind>,
+  rows: ParentRows = new Map(),
+): Promise<Doc<Kind> | null> {
+  const relation = parents[kind]
+  const parentId =
+    relation &&
+    ((row as unknown as Record<string, unknown>)[relation[0]] as
+      string | undefined)
+  if (!parentId) return null
+  const known = rows.get(parentId)
+  if (known !== undefined) return known
+  const parent = await find(ctx, relation[1], row.createdBy, parentId)
+  rows.set(parentId, parent)
+  return parent
+}
 export async function deletedAncestor(
   ctx: QueryCtx,
   kind: Kind,
   row: Doc<Kind>,
+  rows?: ParentRows,
 ): Promise<boolean> {
   if (row.deleted) return true
   const relation = parents[kind]
-  if (!relation) return false
-  const parentId = (row as unknown as Record<string, unknown>)[relation[0]] as
-    string | undefined
-  if (!parentId) return false
-  const parent = await find(ctx, relation[1], row.createdBy, parentId)
-  return !parent || deletedAncestor(ctx, relation[1], parent)
+  if (!relation || !(row as unknown as Record<string, unknown>)[relation[0]])
+    return false
+  const parent = await parentOf(ctx, kind, row, rows)
+  return !parent || deletedAncestor(ctx, relation[1], parent, rows)
 }
 export function validate(
   kind: Kind,
@@ -239,9 +264,16 @@ export async function receipt(
     .unique()
 }
 
-export async function bumpHead(ctx: MutationCtx, createdBy: string) {
-  // Every write passes here, so this is where Notes' calendar hears of it.
-  await queueCalendarPush(ctx, createdBy)
+/**
+ * Tells devices to pull. Every write passes here, so this is also where Notes'
+ * calendar hears of it; pass `calendar: false` for a write it doesn't show.
+ */
+export async function bumpHead(
+  ctx: MutationCtx,
+  createdBy: string,
+  { calendar = true }: { calendar?: boolean } = {},
+) {
+  if (calendar) await queueCalendarPush(ctx, createdBy)
   const head = await ctx.db
     .query('syncHeads')
     .withIndex('by_owner', (q) => q.eq('createdBy', createdBy))

@@ -145,6 +145,7 @@ describe('wraps', () => {
     const wraps = await user.query(api.wrapped.queries.list, {})
     expect(wraps).toHaveLength(1)
     const [wrap] = wraps
+    expect(await user.query(api.wrapped.queries.latest, {})).toEqual(wrap)
     expect(wrap).toMatchObject({ period: 'week', start: '2026-10-12', end: '2026-10-18' })
     expect(wrap.stats.tasks).toMatchObject({
       created: 4,
@@ -269,5 +270,6 @@ describe('wraps', () => {
     const stranger = t.withIdentity({ subject: 'someone-else' })
     expect(await stranger.query(api.wrapped.queries.get, { wrapId: wrap._id })).toBeNull()
     expect(await stranger.query(api.wrapped.queries.list, {})).toEqual([])
+    expect(await stranger.query(api.wrapped.queries.latest, {})).toBeNull()
   })
 })

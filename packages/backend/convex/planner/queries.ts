@@ -3,7 +3,8 @@ import { internalQuery, query } from '../_generated/server'
 import { authComponent } from '../auth'
 import schema from '../schema'
 import { linkFor } from '../notes/model'
-import { planFor, todoCandidates, withLiveTodos } from './model'
+import { liveTasks, planFor, withLiveTodos } from './model'
+import { planStatusValidator } from './validators'
 import type { QueryCtx } from '../_generated/server'
 
 const planValidator = schema.tables.plans.validator.extend({
@@ -41,16 +42,40 @@ export async function planOverview(ctx: QueryCtx, owner: string, today: string, 
     .query('planSettings')
     .withIndex('by_createdBy', (q) => q.eq('createdBy', owner))
     .unique()
-  const todos = await todoCandidates(ctx, owner)
+  const plans = [await planFor(ctx, owner, today), await planFor(ctx, owner, tomorrow)]
+  // Without a plan to bring up to date, no task needs reading.
+  const tasks = plans.some((plan) => plan && plan.status !== 'denied')
+    ? await liveTasks(ctx, owner)
+    : undefined
   return {
     settings: settings
       ? { time: settings.time, timeZone: settings.timeZone }
       : null,
     connected: !!(await linkFor(ctx, owner)),
-    today: await withLiveTodos(ctx, await planFor(ctx, owner, today), todos),
-    tomorrow: await withLiveTodos(ctx, await planFor(ctx, owner, tomorrow), todos),
+    today: await withLiveTodos(ctx, plans[0], tasks),
+    tomorrow: await withLiveTodos(ctx, plans[1], tasks),
   }
 }
+
+/** How far along both days' plans are, for a link to the plan page. */
+export const statuses = query({
+  args: { today: v.string(), tomorrow: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      today: v.union(v.null(), planStatusValidator),
+      tomorrow: v.union(v.null(), planStatusValidator),
+    }),
+  ),
+  handler: async (ctx, { today, tomorrow }) => {
+    const user = await authComponent.safeGetAuthUser(ctx)
+    if (!user) return null
+    return {
+      today: (await planFor(ctx, user._id, today))?.status ?? null,
+      tomorrow: (await planFor(ctx, user._id, tomorrow))?.status ?? null,
+    }
+  },
+})
 
 export const planById = internalQuery({
   args: { owner: v.string(), planId: v.id('plans') },

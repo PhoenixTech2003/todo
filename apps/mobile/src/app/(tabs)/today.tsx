@@ -24,7 +24,7 @@ import { TodoSections } from '@/components/todos/todo-sections'
 import { IconButton, Screen } from '@/components/ui'
 import { useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
-import { usePlan } from '@/components/plan/use-plan'
+import { usePlanStatuses } from '@/components/plan/use-plan'
 import { FocusLink } from '@/components/focus/focus-link'
 import { StoicCard } from '@/components/stoic/stoic-card'
 import { Skeleton } from '@/components/paging'
@@ -149,11 +149,10 @@ export default function Today() {
 
 /** Where finished weeks and months are told as stories; news for a few days. */
 function WrappedLink({ now }: { now: number }) {
-  const wraps = useQuery(api.wrapped.queries.list, {})
+  const latest = useQuery(api.wrapped.queries.latest, {})
   const theme = useTheme()
-  const latest = wraps?.[0]
   const fresh = latest && now - latest.generatedAt < FRESH_MS ? latest : undefined
-  if (wraps === undefined) return null
+  if (latest === undefined) return null
   return (
     <Pressable
       accessibilityRole="button"
@@ -183,12 +182,12 @@ function WrappedLink({ now }: { now: number }) {
 
 /** Where the day's 3-3-3 plan and tomorrow's draft live. */
 function PlanLink() {
-  const { overview } = usePlan()
+  const statuses = usePlanStatuses()
   const theme = useTheme()
-  const accepted = overview?.today?.status === 'accepted'
-  const draft = overview?.tomorrow?.status === 'draft'
+  const accepted = statuses?.today === 'accepted'
+  const draft = statuses?.tomorrow === 'draft'
   // The same card in outline until the plan loads, so its wording never flips.
-  if (overview === undefined)
+  if (statuses === undefined)
     return (
       <View
         accessibilityLabel="Loading your plan"

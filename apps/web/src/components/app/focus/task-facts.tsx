@@ -1,7 +1,7 @@
 import { ListChecks, NotebookPen, Repeat } from 'lucide-react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
+import { isFromNotes } from '@todo/backend/convex/notes/ids'
 import type { SubTask, Todo, TodoLocation } from '@/types/global'
-import { useFromNotes } from '@/hooks/use-note-list-tasks'
 import { gutterInk, gutterTime } from '@/lib/todo-time'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +16,7 @@ export function TaskFacts({
   todo: Todo & { location?: TodoLocation }
   showLocation?: boolean
 }) {
-  const fromNotes = useFromNotes()(todo)
+  const fromNotes = isFromNotes(todo)
   const due = gutterTime(todo.dueDate, todo.dueTime, todo.status)
   const { location } = todo
   return (

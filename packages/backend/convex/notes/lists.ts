@@ -46,6 +46,8 @@ export const noteListTasks = query({
 /**
  * The local IDs of todos transferred from Notes. A recurring todo's later
  * occurrences carry the first one's ID as their `seriesId`.
+ *
+ * Only for app builds from before `isFromNotes`, which needs no query.
  */
 export const fromNotes = query({
   args: {},

@@ -6,6 +6,7 @@ import { statsFor, timeZoneOf } from './model'
 import { periodOf } from './period'
 import { periodValidator, statsValidator } from './validators'
 import type { Period } from './validators'
+import type { QueryCtx } from '../_generated/server'
 
 const wrapValidator = schema.tables.wraps.validator.extend({
   _id: v.id('wraps'),
@@ -13,29 +14,45 @@ const wrapValidator = schema.tables.wraps.validator.extend({
 })
 const RECENT = 12
 
+/** One owner's latest wraps of each period, newest first. */
+async function latestWraps(ctx: QueryCtx, owner: string, perPeriod: number) {
+  const recent = (period: Period) =>
+    ctx.db
+      .query('wraps')
+      .withIndex('by_createdBy_and_period_and_start', (q) =>
+        q.eq('createdBy', owner).eq('period', period),
+      )
+      .order('desc')
+      .take(perPeriod)
+  const wraps = [
+    ...(await recent('week')),
+    ...(await recent('month')),
+    ...(await recent('year')),
+  ]
+  // On a shared last day, the longer period comes first.
+  const order: Record<Period, number> = { year: 0, month: 1, week: 2 }
+  return wraps.sort((a, b) => b.end.localeCompare(a.end) || order[a.period] - order[b.period])
+}
+
 /** The latest finished weeks, months and years, newest first. */
 export const list = query({
   args: {},
   returns: v.array(wrapValidator),
   handler: async (ctx) => {
     const user = await authComponent.safeGetAuthUser(ctx)
-    if (!user) return []
-    const recent = (period: Period) =>
-      ctx.db
-        .query('wraps')
-        .withIndex('by_createdBy_and_period_and_start', (q) =>
-          q.eq('createdBy', user._id).eq('period', period),
-        )
-        .order('desc')
-        .take(RECENT)
-    const wraps = [
-      ...(await recent('week')),
-      ...(await recent('month')),
-      ...(await recent('year')),
-    ]
-    // On a shared last day, the longer period comes first.
-    const order: Record<Period, number> = { year: 0, month: 1, week: 2 }
-    return wraps.sort((a, b) => b.end.localeCompare(a.end) || order[a.period] - order[b.period])
+    return user ? latestWraps(ctx, user._id, RECENT) : []
+  },
+})
+
+/** The newest wrap alone, for a link to it: `list` reads every story in full. */
+export const latest = query({
+  args: {},
+  returns: v.union(v.null(), wrapValidator),
+  handler: async (ctx) => {
+    const user = await authComponent.safeGetAuthUser(ctx)
+    if (!user) return null
+    const wraps = await latestWraps(ctx, user._id, 1)
+    return wraps.length ? wraps[0] : null
   },
 })
 

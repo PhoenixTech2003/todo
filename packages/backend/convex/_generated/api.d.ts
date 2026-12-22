@@ -33,6 +33,7 @@ import type * as money_validators from "../money/validators.js";
 import type * as notes_actions from "../notes/actions.js";
 import type * as notes_calendar from "../notes/calendar.js";
 import type * as notes_http from "../notes/http.js";
+import type * as notes_ids from "../notes/ids.js";
 import type * as notes_lists from "../notes/lists.js";
 import type * as notes_model from "../notes/model.js";
 import type * as notes_mutations from "../notes/mutations.js";
@@ -124,6 +125,7 @@ declare const fullApi: ApiFromModules<{
   "notes/actions": typeof notes_actions;
   "notes/calendar": typeof notes_calendar;
   "notes/http": typeof notes_http;
+  "notes/ids": typeof notes_ids;
   "notes/lists": typeof notes_lists;
   "notes/model": typeof notes_model;
   "notes/mutations": typeof notes_mutations;

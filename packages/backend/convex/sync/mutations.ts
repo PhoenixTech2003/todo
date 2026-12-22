@@ -16,6 +16,7 @@ import {
   replaceEarliestReminder,
 } from '../notifications/reminderTimes'
 import { carryDescription } from '../descriptions/model'
+import { changesCalendar } from '../notes/calendar'
 import { kindValidator, patchValidator } from './validators'
 import {
   bumpHead,
@@ -59,6 +60,7 @@ export async function writeRecord(
     return record(ctx, args.kind, row)
   validate(args.kind, args.fields, !row)
   // What completion looked like before this write, to tell Notes of a change.
+  const before = row
   const previous = row as Partial<Doc<'todos'> & Doc<'subTasks'>> | null
   const patch: Record<string, unknown> = {
     ...args.fields,
@@ -186,10 +188,13 @@ export async function writeRecord(
     const habit = await ctx.db.get(ctx.db.normalizeId('habits', row._id)!)
     if (habit) await scheduleHabitReminder(ctx, habit)
   }
-  await bumpHead(ctx, owner)
+  const saved = (await ctx.db.get(row._id))!
+  await bumpHead(ctx, owner, {
+    calendar: await changesCalendar(ctx, args.kind, before, saved),
+  })
   await ctx.db.insert('syncReceipts', {
     createdBy: owner,
     writeId: args.writeId,
   })
-  return record(ctx, args.kind, (await ctx.db.get(row._id))!)
+  return record(ctx, args.kind, saved)
 }

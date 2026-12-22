@@ -1,11 +1,11 @@
 import { v } from 'convex/values'
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
-import { bumpHead, deletedAncestor, find } from '../sync/model'
+import { bumpHead, deletedAncestor, find, parentOf } from '../sync/model'
 import { taskEntryValidator } from '../notes/model'
 import { SLOT_SIZE, nextDay, rank } from './rank'
 import type { Infer } from 'convex/values'
 import type { Doc } from '../_generated/dataModel'
-import type { Kind } from '../sync/model'
+import type { Kind, ParentRows } from '../sync/model'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { Candidate, HabitOption } from './validators'
 
@@ -42,8 +42,10 @@ export async function allLive<K extends 'workspace' | 'lists' | 'habits'>(
     .withIndex('sync_owner', (q) => q.eq('createdBy', owner))
     .take(MAX_ROWS)) as Array<Doc<Kind>>
   const live: Array<Doc<K>> = []
+  const parents: ParentRows = new Map()
   for (const row of rows)
-    if (!(await deletedAncestor(ctx, kind, row))) live.push(row as unknown as Doc<K>)
+    if (!(await deletedAncestor(ctx, kind, row, parents)))
+      live.push(row as unknown as Doc<K>)
   return live
 }
 
@@ -54,7 +56,7 @@ export async function capFocus(ctx: MutationCtx, habit: Doc<'habits'>) {
   )
   if (focused.length < SLOT_SIZE.rest) return
   await ctx.db.patch(habit._id, { focus: false, updatedAt: Date.now() })
-  await bumpHead(ctx, habit.createdBy)
+  await bumpHead(ctx, habit.createdBy, { calendar: false })
 }
 
 export const localDay = (timeZone: string, at: number) =>
@@ -87,21 +89,13 @@ export function isTimeZone(value: string) {
  */
 export async function todoCandidates(ctx: QueryCtx, owner: string) {
   const result: Array<Candidate> = []
-  const places = new Map<string, string>()
-  /** `Workspace › List` for a list, looked up once per list. */
-  const placeOf = async (listId: Doc<'todos'>['listId']) => {
-    if (!listId) return 'Inbox'
-    const known = places.get(listId)
-    if (known) return known
-    const list = await ctx.db.get(listId)
-    const workspace = list ? await ctx.db.get(list.workspaceId) : null
-    const place = list
-      ? workspace
-        ? `${workspace.title} › ${list.title}`
-        : list.title
-      : 'Inbox'
-    places.set(listId, place)
-    return place
+  const rows: ParentRows = new Map()
+  /** `Workspace › List` for a todo's list. */
+  const placeOf = async (todo: Doc<'todos'>) => {
+    const list = (await parentOf(ctx, 'todos', todo, rows)) as Doc<'lists'> | null
+    if (!list) return 'Inbox'
+    const workspace = (await parentOf(ctx, 'lists', list, rows)) as Doc<'workspace'> | null
+    return workspace ? `${workspace.title} › ${list.title}` : list.title
   }
   for (const status of ['pending', 'overdue'] as const) {
     const todos = await ctx.db
@@ -111,7 +105,7 @@ export async function todoCandidates(ctx: QueryCtx, owner: string) {
       )
       .take(MAX_ROWS)
     for (const todo of todos) {
-      if (await deletedAncestor(ctx, 'todos', todo)) continue
+      if (await deletedAncestor(ctx, 'todos', todo, rows)) continue
       const subtasks = await ctx.db
         .query('subTasks')
         .withIndex('by_todo_id', (q) => q.eq('todoId', todo._id))
@@ -121,7 +115,7 @@ export async function todoCandidates(ctx: QueryCtx, owner: string) {
         .withIndex('by_todoId', (q) => q.eq('todoId', todo._id))
         .first()
       const id = todo.clientId ?? todo._id
-      const location = await placeOf(todo.listId)
+      const location = await placeOf(todo)
       const open = subtasks.filter((s) => !s.deleted && !s.completed)
       for (const subtask of open) {
         const subTaskId = subtask.clientId ?? subtask._id
@@ -239,20 +233,29 @@ export async function planFor(ctx: QueryCtx, owner: string, date: string) {
     .unique()
 }
 
+/** What `withLiveTodos` reads of an owner, the same for each of their plans. */
+export async function liveTasks(ctx: QueryCtx, owner: string) {
+  return {
+    todos: await todoCandidates(ctx, owner),
+    habits: await allLive(ctx, 'habits', owner),
+  }
+}
+
 /**
  * The plan as To-do stands now: its tasks and habits read as they are, not
  * as they were at draft time, todos made since its draft join its
  * candidates, so an open slot can take them, and deleted todos leave its
  * candidates and its slots. Done todos stay where the plan uses them. Pass
- * `todos` to share one read across plans.
+ * `tasks` to share one read across plans.
  */
 export async function withLiveTodos<P extends Doc<'plans'> | null>(
   ctx: QueryCtx,
   plan: P,
-  todos?: Array<Candidate>,
+  tasks?: Awaited<ReturnType<typeof liveTasks>>,
 ): Promise<P> {
   if (!plan || plan.status === 'denied') return plan
-  const open = todos ?? (await todoCandidates(ctx, plan.createdBy))
+  const { todos: open, habits: owned } =
+    tasks ?? (await liveTasks(ctx, plan.createdBy))
   const live = new Map(open.map((c) => [c.key, c]))
   const used = new Set([...plan.deep, ...plan.important])
   const gone = new Set<string>()
@@ -286,10 +289,7 @@ export async function withLiveTodos<P extends Doc<'plans'> | null>(
   }
   const keep = (keys: Array<string>) => keys.filter((key) => !gone.has(key))
   const habits = new Map(
-    (await allLive(ctx, 'habits', plan.createdBy)).map((h) => [
-      h.clientId ?? h._id,
-      h,
-    ]),
+    owned.map((h) => [h.clientId ?? h._id, h]),
   )
   return {
     ...plan,

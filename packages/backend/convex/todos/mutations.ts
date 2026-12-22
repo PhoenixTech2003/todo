@@ -20,7 +20,8 @@ export const ToggleTodoStatusOverdue = internalMutation({
       overdueAt: Date.now(),
       updatedAt: Date.now(),
     })
-    await bumpHead(ctx, todo.createdBy)
+    // Notes' calendar shows the todo the same whether or not it is overdue.
+    await bumpHead(ctx, todo.createdBy, { calendar: false })
     // A todo with its own reminder already said what it needed to.
     if (!todo.reminderAt)
       await ctx.scheduler.runAfter(0, internal.notifications.push.send, {

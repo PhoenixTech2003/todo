@@ -2,10 +2,14 @@ import { v } from 'convex/values'
 import { internalQuery, query } from '../_generated/server'
 import { authComponent } from '../auth'
 import { allLive } from '../planner/model'
-import { deletedAncestor } from '../sync/model'
+import { deletedAncestor, parentOf } from '../sync/model'
 import { priorityValidator } from '../planner/validators'
 import { linkFor } from './model'
-import type { Id } from '../_generated/dataModel'
+import type { Doc } from '../_generated/dataModel'
+import type { ParentRows } from '../sync/model'
+
+/** The most todos, and the most subtasks, one snapshot carries. */
+const MAX_DUE = 500
 
 /** Whether this account is connected to Notes, for the plan and connect pages. */
 export const connection = query({
@@ -84,42 +88,48 @@ export const dueTodosFor = internalQuery({
     }),
   ),
   handler: async (ctx, { owner, from, to }) => {
-    const todos = await ctx.db
-      .query('todos')
-      .withIndex('by_createdBy_dueDate', (q) =>
-        q.eq('createdBy', owner).gte('dueDate', from).lte('dueDate', to),
-      )
-      .take(500)
-    // Each list's title and its workspace's, read once however many todos share it.
-    const places = new Map<
-      Id<'lists'>,
-      { listTitle: string; workspaceTitle: string }
-    >()
+    // Finished todos far outnumber open ones, so only open ones are read.
+    const open = await Promise.all(
+      (['pending', 'overdue'] as const).map((status) =>
+        ctx.db
+          .query('todos')
+          .withIndex('by_createdBy_status_dueDate', (q) =>
+            q
+              .eq('createdBy', owner)
+              .eq('status', status)
+              .gte('dueDate', from)
+              .lte('dueDate', to),
+          )
+          .take(MAX_DUE),
+      ),
+    )
+    const todos = open
+      .flat()
+      .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))
+      .slice(0, MAX_DUE)
+    const rows: ParentRows = new Map()
+    /** The todo's list and that list's workspace, by title. */
+    const placeOf = async (todo: Doc<'todos'>) => {
+      const list = (await parentOf(ctx, 'todos', todo, rows)) as Doc<'lists'> | null
+      const workspace = list
+        ? ((await parentOf(ctx, 'lists', list, rows)) as Doc<'workspace'> | null)
+        : null
+      return {
+        workspaceTitle: workspace?.title ?? '',
+        listTitle: list?.title ?? '',
+      }
+    }
     const result = []
     for (const todo of todos) {
-      if (
-        !todo.dueDate ||
-        todo.status === 'completed' ||
-        (await deletedAncestor(ctx, 'todos', todo))
-      )
+      if (!todo.dueDate || (await deletedAncestor(ctx, 'todos', todo, rows)))
         continue
-      if (todo.listId && !places.has(todo.listId)) {
-        const list = await ctx.db.get(todo.listId)
-        const workspace = list ? await ctx.db.get(list.workspaceId) : null
-        places.set(todo.listId, {
-          listTitle: list?.title ?? '',
-          workspaceTitle: workspace?.title ?? '',
-        })
-      }
-      const place = todo.listId ? places.get(todo.listId) : undefined
       result.push({
         id: todo.clientId ?? todo._id,
         title: todo.title,
         dueDate: todo.dueDate,
         dueTime: todo.dueTime ?? '',
         priority: todo.priority,
-        workspaceTitle: place?.workspaceTitle ?? '',
-        listTitle: place?.listTitle ?? '',
+        ...(await placeOf(todo)),
         recurring: !!todo.recurrence,
       })
     }
@@ -129,33 +139,23 @@ export const dueTodosFor = internalQuery({
       .withIndex('by_createdBy_dueDate', (q) =>
         q.eq('createdBy', owner).gte('dueDate', from).lte('dueDate', to),
       )
-      .take(500)
+      .take(MAX_DUE)
     for (const subTask of subTasks) {
       if (!subTask.dueDate || subTask.completed || subTask.deleted) continue
-      const todo = await ctx.db.get(subTask.todoId)
+      const todo = (await parentOf(ctx, 'subTasks', subTask, rows)) as Doc<'todos'> | null
       if (
         !todo ||
         todo.status === 'completed' ||
-        (await deletedAncestor(ctx, 'todos', todo))
+        (await deletedAncestor(ctx, 'todos', todo, rows))
       )
         continue
-      if (todo.listId && !places.has(todo.listId)) {
-        const list = await ctx.db.get(todo.listId)
-        const workspace = list ? await ctx.db.get(list.workspaceId) : null
-        places.set(todo.listId, {
-          listTitle: list?.title ?? '',
-          workspaceTitle: workspace?.title ?? '',
-        })
-      }
-      const place = todo.listId ? places.get(todo.listId) : undefined
       result.push({
         id: subTask.clientId ?? subTask._id,
         title: subTask.title,
         dueDate: subTask.dueDate,
         dueTime: subTask.dueTime ?? '',
         priority: subTask.priority ?? 'none',
-        workspaceTitle: place?.workspaceTitle ?? '',
-        listTitle: place?.listTitle ?? '',
+        ...(await placeOf(todo)),
         recurring: false,
         parentId: todo.clientId ?? todo._id,
         parentTitle: todo.title,

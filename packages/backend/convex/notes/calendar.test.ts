@@ -66,22 +66,54 @@ describe("Notes' due-date calendar", () => {
       dueDate: '2099-05-01',
     })
     await write('todos', 'undated-todo', { ...todo, title: 'Someday' })
+    // Overdue todos come after pending ones in the index, but not in the list.
+    await write('todos', 'overdue-todo', {
+      ...todo,
+      title: 'Late',
+      dueDate: '2099-03-02',
+      status: 'overdue',
+    })
+    await write('todos', 'deleted-todo', { ...todo, title: 'Gone', dueDate: '2099-03-03' })
+    await write('todos', 'deleted-todo', { deleted: true })
+    await write('subTasks', 'dated-sub', {
+      todoId: 'undated-todo',
+      title: 'Part',
+      completed: false,
+      dueDate: '2099-03-05',
+    })
 
     const todos = await t.query(internal.notes.queries.dueTodosFor, {
       owner: 'owner',
       from: '2099-03-01',
       to: '2099-03-31',
     })
+    const place = { workspaceTitle: 'Workspace', listTitle: 'Errands', recurring: false }
     expect(todos).toEqual([
+      {
+        id: 'overdue-todo',
+        title: 'Late',
+        dueDate: '2099-03-02',
+        dueTime: '',
+        priority: 'none',
+        ...place,
+      },
       {
         id: 'in-range',
         title: 'Buy paint',
         dueDate: '2099-03-04',
         dueTime: '09:30',
         priority: 'none',
-        workspaceTitle: 'Workspace',
-        listTitle: 'Errands',
-        recurring: false,
+        ...place,
+      },
+      {
+        id: 'dated-sub',
+        title: 'Part',
+        dueDate: '2099-03-05',
+        dueTime: '',
+        priority: 'none',
+        ...place,
+        parentId: 'undated-todo',
+        parentTitle: 'Someday',
       },
     ])
   })
@@ -195,6 +227,7 @@ describe('the mirrored Notes calendar', () => {
       title: 'One',
       status: 'pending',
       priority: 'none',
+      dueDate: '2099-03-04',
     })
     const queued = (await link())?.calendarPushId
     expect(queued).toBeDefined()
@@ -202,7 +235,77 @@ describe('the mirrored Notes calendar', () => {
       title: 'Two',
       status: 'pending',
       priority: 'none',
+      dueDate: '2099-03-04',
     })
     expect((await link())?.calendarPushId).toBe(queued)
+  })
+
+  it('sends a snapshot only for writes the calendar shows', async () => {
+    const { t, write } = await setup()
+    await t.run((ctx) =>
+      ctx.db.insert('notesLinks', {
+        createdBy: 'owner',
+        state: 'state',
+        connectedAt: 1,
+      }),
+    )
+    /** Whether `run` queued a push, starting from none queued. */
+    const pushes = async (run: () => Promise<unknown>) => {
+      const link = () =>
+        t.run((ctx) => ctx.db.query('notesLinks').withIndex('by_createdBy').unique())
+      const id = (await link())!._id
+      await t.run((ctx) => ctx.db.patch(id, { calendarPushId: undefined }))
+      await run()
+      return !!(await link())?.calendarPushId
+    }
+    const todo = { status: 'pending', priority: 'none', listId: 'list-one' } as const
+    const dueDate = '2099-03-04'
+
+    // Never on the calendar.
+    expect(
+      await pushes(() =>
+        write('habits', 'habit-one', { title: 'Run', frequency: 'daily', category: 'fitness' }),
+      ),
+    ).toBe(false)
+    expect(
+      await pushes(() =>
+        write('habitCompletions', 'completion:habit-one:2026-01-01', {
+          habitId: 'habit-one',
+          completedDate: '2026-01-01',
+        }),
+      ),
+    ).toBe(false)
+    expect(await pushes(() => write('todos', 'undated-todo', { ...todo, title: 'Someday' }))).toBe(false)
+    expect(await pushes(() => write('todos', 'undated-todo', { title: 'One day' }))).toBe(false)
+
+    // A dated todo, through its life.
+    expect(await pushes(() => write('todos', 'dated-todo', { ...todo, title: 'Paint', dueDate }))).toBe(true)
+    expect(await pushes(() => write('todos', 'dated-todo', { title: 'Paint' }))).toBe(false)
+    expect(await pushes(() => write('todos', 'dated-todo', { status: 'overdue' }))).toBe(false)
+    expect(await pushes(() => write('todos', 'dated-todo', { title: 'Paint it' }))).toBe(true)
+    expect(await pushes(() => write('todos', 'dated-todo', { status: 'completed' }))).toBe(true)
+    expect(await pushes(() => write('todos', 'dated-todo', { title: 'Painted' }))).toBe(false)
+    expect(await pushes(() => write('todos', 'dated-todo', { status: 'pending' }))).toBe(true)
+    expect(await pushes(() => write('todos', 'dated-todo', { dueDate: null }))).toBe(true)
+
+    // An undated todo names and places its dated subtask.
+    expect(
+      await pushes(() =>
+        write('subTasks', 'sub-undated', { todoId: 'undated-todo', title: 'A', completed: false }),
+      ),
+    ).toBe(false)
+    expect(
+      await pushes(() =>
+        write('subTasks', 'sub-dated', { todoId: 'undated-todo', title: 'B', completed: false, dueDate }),
+      ),
+    ).toBe(true)
+    expect(await pushes(() => write('todos', 'undated-todo', { title: 'Renamed' }))).toBe(true)
+    expect(await pushes(() => write('subTasks', 'sub-dated', { completed: true }))).toBe(true)
+    expect(await pushes(() => write('todos', 'undated-todo', { title: 'Again' }))).toBe(false)
+
+    // Places are shown by name.
+    expect(await pushes(() => write('lists', 'list-one', { title: 'Chores' }))).toBe(true)
+    expect(await pushes(() => write('workspace', 'workspace-two', { title: 'New' }))).toBe(false)
+    expect(await pushes(() => write('todos', 'undated-todo', { deleted: true }))).toBe(false)
   })
 })

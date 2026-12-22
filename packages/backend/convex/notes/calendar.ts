@@ -5,6 +5,8 @@ import { authComponent } from '../auth'
 import { entryRow } from './model'
 import { priorityValidator } from '../planner/validators'
 import { noteCalendarTaskValidator, noteListTaskValidator } from './validators'
+import type { Doc } from '../_generated/dataModel'
+import type { Kind } from '../sync/model'
 import type { MutationCtx } from '../_generated/server'
 
 /**
@@ -18,6 +20,55 @@ export function calendarStart(now = new Date()) {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
   return start.toISOString().slice(0, 10)
 }
+
+/** The fields of each kind that Notes' calendar shows or places a task by. */
+const SHOWN: Partial<Record<Kind, Array<string>>> = {
+  workspace: ['title'],
+  lists: ['title', 'workspaceId'],
+  todos: ['title', 'dueDate', 'dueTime', 'priority', 'listId'],
+  subTasks: ['title', 'dueDate', 'dueTime', 'priority', 'todoId'],
+}
+type Openness = { deleted?: boolean; completed?: boolean; status?: string }
+const isOpen = (row: Openness) =>
+  !row.deleted && !row.completed && row.status !== 'completed'
+
+/**
+ * Whether a write changed what `dueTodosFor` gives Notes, so that habits,
+ * undated tasks and other writes it never shows don't send a snapshot.
+ */
+export async function changesCalendar(
+  ctx: MutationCtx,
+  kind: Kind,
+  before: Doc<Kind> | null,
+  after: Doc<Kind>,
+) {
+  const shown = SHOWN[kind]
+  if (!shown) return false
+  const was = before as Record<string, unknown> | null
+  const now = after as Record<string, unknown>
+  const isTask = kind === 'todos' || kind === 'subTasks'
+  // A new list or workspace has nothing in it yet.
+  if (!was) return isTask && isOpen(now) && !!now.dueDate
+  if (
+    isOpen(was) === isOpen(now) &&
+    !!was.recurrence === !!now.recurrence &&
+    shown.every((field) => was[field] === now[field])
+  )
+    return false
+  if (!isTask) return true
+  if (!isOpen(was) && !isOpen(now)) return false
+  if (was.dueDate || now.dueDate) return true
+  if (kind === 'subTasks') return false
+  // An undated todo still names and places its dated subtasks.
+  const subTasks = await ctx.db
+    .query('subTasks')
+    .withIndex('by_todo_id', (q) => q.eq('todoId', after._id as Doc<'todos'>['_id']))
+    .collect()
+  return subTasks.some((subTask) => isOpen(subTask) && !!subTask.dueDate)
+}
+
+/** How long a snapshot waits, so a run of edits is read and sent once. */
+const PUSH_DELAY_MS = 10_000
 
 /**
  * Sends Notes a fresh snapshot a moment after a write. Writes made before it
@@ -34,7 +85,7 @@ export async function queueCalendarPush(ctx: MutationCtx, owner: string) {
     if (job?.state.kind === 'pending') return
   }
   const calendarPushId = await ctx.scheduler.runAfter(
-    1000,
+    PUSH_DELAY_MS,
     internal.notes.actions.pushCalendar,
     { owner, attempt: 0 },
   )

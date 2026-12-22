@@ -124,6 +124,7 @@ export default defineSchema({
     .index('by_listId', ['listId'])
     .index('by_list_id_createdBy', ['listId', 'createdBy'])
     .index('by_createdBy_status', ['createdBy', 'status'])
+    .index('by_createdBy_status_dueDate', ['createdBy', 'status', 'dueDate'])
     .index('by_createdBy_dueDate', ['createdBy', 'dueDate'])
     .index('by_due_date', ['dueDate'])
     .index('by_status_createdBy_listId', ['status', 'createdBy', 'listId']),

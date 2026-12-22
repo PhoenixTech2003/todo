@@ -140,6 +140,12 @@ describe('3-3-3 drafts', () => {
       tomorrow: '2026-10-17',
     })
     const plan = overview!.tomorrow!
+    expect(
+      await user.query(api.planner.queries.statuses, {
+        today: '2026-10-16',
+        tomorrow: '2026-10-17',
+      }),
+    ).toEqual({ today: null, tomorrow: 'draft' })
     expect(plan.deep).toEqual(['todo:todo-high'])
     // The dated medium task outranks the undated one from the note.
     expect(plan.important).toEqual(['todo:todo-medium', 'note:note-1:t1'])
