@@ -52,6 +52,8 @@ export async function changesCalendar(
   if (
     isOpen(was) === isOpen(now) &&
     !!was.recurrence === !!now.recurrence &&
+    // Silencing hides its subtasks even where its own day stays put.
+    !!was.silence === !!now.silence &&
     shown.every((field) => was[field] === now[field])
   )
     return false

@@ -1,5 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
+  BellOff,
+  BellRing,
   ChevronRight,
   ExternalLink,
   FastForward,
@@ -14,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
+import { describeSilence, isSilenced } from '@todo/backend/convex/todos/silence'
 import { forwardRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { toast } from 'sonner'
@@ -25,6 +28,7 @@ import { PRIORITY_SPINE } from './entry-fields'
 import { EntrySlip } from './entry-slip'
 import { DuePill, Meta, MetaLine, PriorityMeta } from './task-row'
 import { MoveTodoDialog, useMoveTodo } from './move-todo-dialog'
+import { SilenceDialog, useResumeTodo } from './silence-dialog'
 import type { Todo, TodoLocation } from '@/types/global'
 import { useLocalMutation } from '@/state/hooks'
 import { cn, truncateText } from '@/lib/utils'
@@ -92,6 +96,9 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
     const [updateTodoDialogOpen, setUpdateTodoDialogOpen] = useState(false)
     const [deleteTodoDialogOpen, setDeleteTodoDialogOpen] = useState(false)
     const [moveToListOpen, setMoveToListOpen] = useState(false)
+    const [silenceOpen, setSilenceOpen] = useState(false)
+    const handleResume = useResumeTodo(todo)
+    const silenced = isSilenced(todo)
     const isMobile = useIsMobile()
     const fromNotes = isFromNotes(todo)
     const deleteTodo = useLocalMutation('deleteTodo')
@@ -134,7 +141,8 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
       toast.success('Todo deleted on this device')
     }
 
-    const canSkip = !!todo.recurrence && status !== 'completed'
+    const canSilence = !!todo.recurrence && status !== 'completed'
+    const canSkip = canSilence && !silenced
     function handleSkip() {
       void skipTodo({ todoId: todo._id })
       toast.success('Skipped for today')
@@ -153,6 +161,8 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
         e: () => setUpdateTodoDialogOpen(true),
         s: canSkip ? handleSkip : undefined,
         c: canCatchUp ? handleCatchUp : undefined,
+        z: canSilence ? () => setSilenceOpen(true) : undefined,
+        r: silenced ? () => void handleResume() : undefined,
         i: todo.listId ? () => handleMoveToList(undefined) : undefined,
         m: () => setMoveToListOpen(true),
         delete: () => setDeleteTodoDialogOpen(true),
@@ -194,6 +204,13 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
           open={moveToListOpen}
           onOpenChange={setMoveToListOpen}
         />
+        {canSilence && (
+          <SilenceDialog
+            todo={todo}
+            open={silenceOpen}
+            onOpenChange={setSilenceOpen}
+          />
+        )}
         <ContextMenu>
           <ContextMenuTrigger asChild>
             <motion.div
@@ -216,7 +233,12 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                 <TodoCheckInput todo={todo} />
               </div>
 
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div
+                className={cn(
+                  'flex min-w-0 flex-1 flex-col gap-1.5',
+                  silenced && 'opacity-55',
+                )}
+              >
                 <div className="flex items-start gap-3">
                   <h3
                     className={cn(
@@ -245,6 +267,11 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                         status={status}
                         className="-mx-0.5"
                       />
+                    )}
+                    {silenced && (
+                      <Meta icon={BellOff}>
+                        {describeSilence(todo.silence)}
+                      </Meta>
                     )}
                     <PriorityMeta priority={todo.priority} />
                     {showLocation && todo.location && (
@@ -364,6 +391,20 @@ export const TodoCard = forwardRef<HTMLDivElement, TodoCardProps>(
                     <FastForward className="size-4" />
                     Catch up
                     <ContextMenuShortcut>C</ContextMenuShortcut>
+                  </ContextMenuItem>
+                )}
+                {silenced && (
+                  <ContextMenuItem onSelect={() => void handleResume()}>
+                    <BellRing className="size-4" />
+                    Resume now
+                    <ContextMenuShortcut>R</ContextMenuShortcut>
+                  </ContextMenuItem>
+                )}
+                {canSilence && (
+                  <ContextMenuItem onSelect={() => setSilenceOpen(true)}>
+                    <BellOff className="size-4" />
+                    {silenced ? 'Change silence' : 'Silence'}
+                    <ContextMenuShortcut>Z</ContextMenuShortcut>
                   </ContextMenuItem>
                 )}
               </ContextMenuGroup>

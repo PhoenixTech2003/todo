@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { internalMutation } from '../_generated/server'
 import { internal } from '../_generated/api'
 import { deletedAncestor } from '../sync/model'
+import { isSilenced } from '../todos/silence'
 import {
   describeDue,
   habitUnitDates,
@@ -112,6 +113,7 @@ export const fireTodo = internalMutation({
     if (!todo || !remindersOf(todo).includes(at)) return
     if (
       todo.status === 'completed' ||
+      isSilenced(todo) ||
       (await deletedAncestor(ctx, 'todos', todo))
     )
       return
@@ -135,6 +137,7 @@ export const fireSubTask = internalMutation({
     if (subTask.completed || (await deletedAncestor(ctx, 'subTasks', subTask)))
       return
     const parent = await ctx.db.get(subTask.todoId)
+    if (parent && isSilenced(parent)) return
     await ctx.scheduler.runAfter(0, internal.notifications.push.send, {
       owner: subTask.createdBy,
       title: parent ? `Reminder · ${parent.title}` : 'Reminder',

@@ -240,3 +240,34 @@ describe('offline domain actions', () => {
     expect(records.habit!.reminderDays).toBeNull()
   })
 })
+
+describe('silenced tasks', () => {
+  it('leave Upcoming, sink in their list and gather in Silenced', () => {
+    const { records, act } = local()
+    const today = '2099-01-01'
+    const repeating = {
+      dueDate: '2099-01-05',
+      recurrence: { freq: 'weekly', interval: 1 } as const,
+    }
+    act('createTodo', { title: 'Loud', dueDate: '2099-01-07' }, 'loud')
+    act('createTodo', { title: 'Quiet', priority: 'high', ...repeating }, 'a')
+    act('createTodo', { title: 'Endless', priority: 'high', ...repeating }, 'b')
+    act('addSubTask', { title: 'Part', todoId: 'a', dueDate: today }, 'part')
+    act('silenceTodo', { todoId: 'b', length: { kind: 'always' } })
+    act('silenceTodo', {
+      todoId: 'a',
+      length: { kind: 'until', date: '2099-01-14' },
+    })
+    const ids = (todos: Array<{ _id: string }>) => todos.map((t) => t._id)
+    expect(ids(selectors.GetSilencedTodos(records, {}))).toEqual(['a', 'b'])
+    expect(ids(selectors.GetAllUpcomingTodos(records, { today }))).toEqual([
+      'loud',
+    ])
+    expect(ids(selectors.GetInboxPendingTodos(records, {}))[0]).toBe('loud')
+    const day = { startDate: today, endDate: today }
+    expect(selectors.getSubTasksForDateRange(records, day)).toHaveLength(0)
+    act('resumeTodo', { todoId: 'a' })
+    expect(ids(selectors.GetSilencedTodos(records, {}))).toEqual(['b'])
+    expect(selectors.getSubTasksForDateRange(records, day)).toHaveLength(1)
+  })
+})

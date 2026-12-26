@@ -155,6 +155,10 @@ function RootStack() {
           options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }}
         />
         <Stack.Screen
+          name="todo/silence"
+          options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }}
+        />
+        <Stack.Screen
           name="todo/move"
           options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }}
         />

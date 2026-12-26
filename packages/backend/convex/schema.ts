@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 import { recurrenceValidator } from './todos/recurrence'
+import { silenceValidator } from './todos/silence'
 import {
   candidateValidator,
   habitOptionValidator,
@@ -94,6 +95,8 @@ export default defineSchema({
     recurrence: v.optional(recurrenceValidator),
     /** 0-based position of this entry in its series. */
     recurrenceIndex: v.optional(v.number()),
+    /** Set while this repeating entry is silenced; see `todos/silence.ts`. */
+    silence: v.optional(silenceValidator),
     seriesId: v.optional(v.string()),
     timeZone: v.optional(v.string()),
     priority: v.union(

@@ -19,11 +19,11 @@ export async function carryDescription(
 ) {
   const index = todo.recurrenceIndex ?? 0
   if (!todo.seriesId || index < 1 || todo.descriptionVersion) return
-  const previous = await ownedTodo(
-    ctx,
-    owner,
-    index === 1 ? todo.seriesId : `recurrence:${todo.seriesId}:${index - 1}`,
-  )
+  // Skipped and silenced occurrences leave gaps, so look back for the last.
+  let previous: Doc<'todos'> | null = null
+  for (let at = index - 1; !previous && at > 0 && at > index - 1000; at--)
+    previous = await ownedTodo(ctx, owner, `recurrence:${todo.seriesId}:${at}`)
+  previous ??= await ownedTodo(ctx, owner, todo.seriesId)
   if (!previous?.descriptionVersion) return
   const rows = await ctx.db
     .query('todoDescriptionChanges')

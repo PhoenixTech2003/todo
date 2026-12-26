@@ -8,6 +8,7 @@ import {
 import { writeRecord } from '../sync/mutations'
 import { find } from '../sync/model'
 import { recurrenceValidator } from '../todos/recurrence'
+import { silenceLengthValidator } from '../todos/silence'
 import { timeZoneOf } from '../wrapped/model'
 import { act, dueOf, dueText, instantsOf, taskEdit } from './model'
 import type { Doc } from '../_generated/dataModel'
@@ -217,6 +218,16 @@ export const skipTodoOccurrence = internalMutation({
 export const catchUpTodo = internalMutation({
   args: { owner, todoId: v.string() },
   handler: (ctx, { owner, ...input }) => act(ctx, owner, 'catchUpTodo', input),
+})
+
+export const silenceTodo = internalMutation({
+  args: { owner, todoId: v.string(), length: silenceLengthValidator },
+  handler: (ctx, { owner, ...input }) => act(ctx, owner, 'silenceTodo', input),
+})
+
+export const resumeTodo = internalMutation({
+  args: { owner, todoId: v.string() },
+  handler: (ctx, { owner, ...input }) => act(ctx, owner, 'resumeTodo', input),
 })
 
 export const deleteTodo = internalMutation({

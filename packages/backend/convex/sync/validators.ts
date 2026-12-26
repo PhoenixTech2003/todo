@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { recurrenceValidator } from '../todos/recurrence'
+import { silenceValidator } from '../todos/silence'
 
 export const habitGoalValidator = v.union(
   v.literal('build'),
@@ -36,6 +37,7 @@ export const fields = {
   dueTime: v.optional(v.union(v.string(), v.null())),
   recurrence: v.optional(v.union(recurrenceValidator, v.null())),
   recurrenceIndex: v.optional(v.union(v.number(), v.null())),
+  silence: v.optional(v.union(silenceValidator, v.null())),
   seriesId: v.optional(v.string()),
   timeZone: v.optional(v.string()),
   reminderAt: v.optional(v.union(v.number(), v.null())),

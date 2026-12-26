@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
 import { bumpHead, deletedAncestor, find, parentOf } from '../sync/model'
 import { taskEntryValidator } from '../notes/model'
+import { isSilenced } from '../todos/silence'
 import { SLOT_SIZE, nextDay, rank } from './rank'
 import type { Infer } from 'convex/values'
 import type { Doc } from '../_generated/dataModel'
@@ -105,6 +106,7 @@ export async function todoCandidates(ctx: QueryCtx, owner: string) {
       )
       .take(MAX_ROWS)
     for (const todo of todos) {
+      if (isSilenced(todo)) continue
       if (await deletedAncestor(ctx, 'todos', todo, rows)) continue
       const subtasks = await ctx.db
         .query('subTasks')

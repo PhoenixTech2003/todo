@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { format } from 'date-fns'
 import { usePages } from '@todo/backend/paging'
+import { isSilenced } from '@todo/backend/convex/todos/silence'
 import type { Todo, TodoLocation } from '@/types/global'
 import { QuickCapture } from '@/components/app/day/quick-capture'
 import { Collection } from '@/components/app/day/collection'
@@ -37,6 +38,10 @@ function InboxPage() {
       todos: useLocalQuery('GetAllUpcomingTodos', { today }),
     },
     {
+      name: 'Silenced',
+      todos: useLocalQuery('GetSilencedTodos', {}),
+    },
+    {
       name: 'Completed',
       todos: useLocalQuery('GetInboxCompletedTodos', {}),
     },
@@ -49,11 +54,18 @@ function InboxPage() {
       filter === 'All' && g.name === 'Unfiled'
         ? {
             ...g,
-            todos: g.todos.filter((t) => !t.dueDate || t.dueDate < today),
+            todos: g.todos.filter(
+              (t) => !t.dueDate || t.dueDate < today || isSilenced(t),
+            ),
           }
         : g,
     )
-    .filter((g) => g.todos.length && (filter === 'All' || filter === g.name))
+    // Silenced tasks have their own tab; in All they stay out of the way.
+    .filter(
+      (g) =>
+        g.todos.length &&
+        (filter === 'All' ? g.name !== 'Silenced' : filter === g.name),
+    )
   return (
     <Collection
       title="Inbox"
@@ -100,7 +112,9 @@ function InboxPage() {
             <p className="journal-empty">
               {filter === 'All'
                 ? 'Your inbox is clear.'
-                : 'No tasks in this section.'}
+                : filter === 'Silenced'
+                  ? 'No silenced tasks. Silence a repeating task from its menu.'
+                  : 'No tasks in this section.'}
             </p>
           )}
         </div>
@@ -120,7 +134,7 @@ function InboxGroup({
     <Docket>
       <DocketHeader
         label={
-          name === 'Overdue' || name === 'Upcoming'
+          ['Overdue', 'Upcoming', 'Silenced'].includes(name)
             ? name + ' across all lists'
             : name
         }

@@ -1,5 +1,6 @@
 import { format, startOfWeek, subDays } from 'date-fns'
 import { isPastDue } from '@todo/backend/convex/todos/due'
+import { isSilenced } from '@todo/backend/convex/todos/silence'
 import {
   byPriorityThenDue,
   bySubtaskOrder,
@@ -121,8 +122,16 @@ const listTodos = (
   r: Replica,
   args: Search & { listId?: string },
   status: Todo['status'],
-) =>
-  todos(r, args).filter((t) => t.listId === args.listId && t.status === status)
+) => {
+  const found = todos(r, args).filter(
+    (t) => t.listId === args.listId && t.status === status,
+  )
+  // Silenced ones wait below everything that can be done now.
+  const awake = found.filter((t) => !isSilenced(t))
+  return awake.length === found.length
+    ? found
+    : [...awake, ...found.filter((t) => isSilenced(t))]
+}
 const completionRows = (r: Replica) => rows(r, 'habitCompletions')
 const breaks = (r: Replica, habitId?: string | null) =>
   !!habitId && r[habitId]?.goal === 'break'
@@ -176,8 +185,19 @@ export const selectors = {
   GetInboxOverdueTodos: (r: Replica, a: Search) => listTodos(r, a, 'overdue'),
   GetAllUpcomingTodos: (r: Replica, a: Search & { today: string }) =>
     todos(r, a).filter(
-      (t) => t.status === 'pending' && t.dueDate && t.dueDate >= a.today,
+      (t) =>
+        t.status === 'pending' &&
+        t.dueDate &&
+        t.dueDate >= a.today &&
+        !isSilenced(t),
     ),
+  /** Every silenced task, soonest back first; those without an end last. */
+  GetSilencedTodos: (r: Replica, a: Search) =>
+    todos(r, a)
+      .filter((t) => isSilenced(t))
+      .sort((x, y) =>
+        (x.silence.until ?? '9999').localeCompare(y.silence.until ?? '9999'),
+      ),
   GetAllOverdueTodos: (r: Replica, a: Search) =>
     todos(r, a).filter((t) => t.status === 'overdue'),
   getTodosByDate: (r: Replica, a: Search & { date: string }) => ({
@@ -224,7 +244,8 @@ export const selectors = {
         !parent ||
         !row.dueDate ||
         row.dueDate < a.startDate ||
-        row.dueDate > a.endDate
+        row.dueDate > a.endDate ||
+        (!row.completed && isSilenced(parent))
       )
         return []
       return [{ ...doc<'subTasks'>(row), parent }]

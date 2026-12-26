@@ -1,6 +1,7 @@
 import { isPastDue } from '../todos/due'
 import { formatInTimeZone } from 'date-fns-tz'
 import { nextOccurrenceDate, skippedOccurrence } from '../todos/recurrence'
+import { isSilenced, resumed, silenceFor } from '../todos/silence'
 import {
   reminderFields,
   remindersOf,
@@ -8,6 +9,7 @@ import {
 } from '../notifications/reminderTimes'
 import { cleanReason } from '../habits/slips'
 import { allRecords, isLive } from './replica'
+import type { SilenceLength } from '../todos/silence'
 import type { Kind, RecordData, Replica } from './replica'
 
 type DueFields = Pick<
@@ -38,6 +40,10 @@ export type ActionArgs = {
   skipTodoOccurrence: { todoId: string }
   /** An overdue repeating todo jumps to its first date from today on. */
   catchUpTodo: { todoId: string }
+  /** A repeating todo is not due again until the silence is over. */
+  silenceTodo: { todoId: string; length: SilenceLength }
+  /** Ends a silence early: it is due on its first date from today on. */
+  resumeTodo: { todoId: string }
   deleteTodo: { todoId: string }
   /** Push reminders for the mobile app; an empty list clears them. */
   setTodoReminders: { todoId: string; reminders: Array<number> }
@@ -138,8 +144,36 @@ export function changesFor<T extends keyof ActionArgs>(
         remove(child)
     }
   }
-  const complete = (row: RecordData, status: RecordData['status']) => {
-    patch(row, { status })
+  /** The fields that move a todo's date, its reminders following. */
+  const moveTo = (
+    row: RecordData,
+    dueDate: string,
+    from = row.dueDate ?? row.silence?.dueDate,
+  ): Partial<RecordData> => ({
+    dueDate,
+    ...(from &&
+      reminderFields(
+        remindersOf(row).map((at) => shiftReminder(at, from, dueDate)),
+      )),
+  })
+  /** Ends a silence: back on its first date from today on. */
+  const wake = (row: RecordData): Partial<RecordData> => {
+    const next = resumed(row, Date.now(), zone)
+    if (!next) return { silence: null }
+    return {
+      silence: null,
+      recurrenceIndex: next.index,
+      ...moveTo(row, next.dueDate),
+    }
+  }
+  const complete = (record: RecordData, status: RecordData['status']) => {
+    let row = record
+    if (status === 'completed' && isSilenced(row)) {
+      // Done during a silence without an end, it needs a date to repeat from.
+      const awake = row.dueDate ? { silence: null } : wake(row)
+      patch(row, { status, ...awake })
+      row = { ...row, ...awake }
+    } else patch(row, { status })
     if (status !== 'completed' || row.status === 'completed') return
     for (const child of allRecords(records))
       if (
@@ -239,11 +273,24 @@ export function changesFor<T extends keyof ActionArgs>(
         })
       else {
         const row = get(a.todoId, 'todos')
+        // Silenced without an end, it has no date for a form to send back.
+        if (
+          isSilenced(row) &&
+          !row.dueDate &&
+          !a.dueDate &&
+          a.recurrence !== null
+        )
+          fields.recurrence = a.recurrence ?? row.recurrence ?? null
+        // Its silence holds unless it is given another day or stops repeating.
+        const wakes =
+          !!row.silence &&
+          (!fields.recurrence || fields.dueDate !== (row.dueDate ?? null))
         patch(row, {
           ...fields,
           recurrenceIndex: fields.recurrence
             ? (row.recurrenceIndex ?? 0)
             : null,
+          ...(wakes && { silence: null }),
           ...(a.reminders && reminderFields(a.reminders)),
         })
       }
@@ -263,6 +310,7 @@ export function changesFor<T extends keyof ActionArgs>(
         dueTime: null,
         recurrence: null,
         recurrenceIndex: null,
+        ...(row.silence && { silence: null }),
         status: row.status === 'overdue' ? 'pending' : row.status,
       })
       break
@@ -271,13 +319,9 @@ export function changesFor<T extends keyof ActionArgs>(
       const row = get(a.todoId, 'todos')
       if (!/^\d{4}-\d{2}-\d{2}$/.test(a.dueDate))
         throw new Error('Pick a day to move it to')
-      const from = row.dueDate
       patch(row, {
-        dueDate: a.dueDate,
-        ...(from &&
-          reminderFields(
-            remindersOf(row).map((at) => shiftReminder(at, from, a.dueDate)),
-          )),
+        ...moveTo(row, a.dueDate),
+        ...(row.silence && { silence: null }),
         status:
           row.status === 'completed'
             ? 'completed'
@@ -296,6 +340,8 @@ export function changesFor<T extends keyof ActionArgs>(
       const row = get(a.todoId, 'todos')
       if (!row.recurrence || !row.dueDate || row.status === 'completed')
         throw new Error('Only an open repeating todo can be moved on')
+      if (isSilenced(row))
+        throw new Error('This todo is silenced. Resume it first')
       const today = formatInTimeZone(
         Date.now(),
         row.timeZone ?? zone,
@@ -324,6 +370,37 @@ export function changesFor<T extends keyof ActionArgs>(
         // Caught up to today, its time may already have passed.
         status: isPastDue({
           dueDate: next.dueDate,
+          dueTime: row.dueTime,
+          timeZone: row.timeZone ?? undefined,
+        })
+          ? 'overdue'
+          : 'pending',
+      })
+      break
+    }
+    case 'silenceTodo': {
+      const row = get(a.todoId, 'todos')
+      const next = silenceFor(row, a.length, Date.now(), zone)
+      patch(row, {
+        silence: next.silence,
+        recurrenceIndex: next.index,
+        status: 'pending',
+        // Without an end it has no date; its reminders wait by the day it
+        // was silenced from, which is where resuming moves them on from.
+        ...moveTo(row, next.dueDate ?? next.silence.dueDate),
+        ...(!next.dueDate && { dueDate: null }),
+      })
+      break
+    }
+    case 'resumeTodo': {
+      const row = get(a.todoId, 'todos')
+      if (!isSilenced(row)) throw new Error('This todo is not silenced')
+      const awake = wake(row)
+      patch(row, {
+        ...awake,
+        // Back on today, its time may already have passed.
+        status: isPastDue({
+          dueDate: awake.dueDate,
           dueTime: row.dueTime,
           timeZone: row.timeZone ?? undefined,
         })

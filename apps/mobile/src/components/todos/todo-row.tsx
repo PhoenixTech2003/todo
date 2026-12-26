@@ -1,7 +1,7 @@
 import { Text } from '@/components/typography'
 import { isAfter, parse } from 'date-fns'
 import { router } from 'expo-router'
-import { ListChecks, NotebookPen, Repeat } from 'lucide-react-native'
+import { BellOff, ListChecks, NotebookPen, Repeat } from 'lucide-react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
@@ -20,6 +20,7 @@ import type { Palette } from '@/lib/theme'
 import { cn } from '@/lib/cn'
 import { showToast } from '@/state/ui'
 import { isFromNotes } from '@todo/backend/convex/notes/ids'
+import { describeSilence, isSilenced } from '@todo/backend/convex/todos/silence'
 
 /** Unticking puts a todo back where its due date says it belongs. */
 export function nextStatus(todo: Todo): Todo['status'] {
@@ -87,7 +88,9 @@ export function TodoRow({
   const priority = todo.priority ?? 'none'
   const accent = done ? theme.mutedForeground : priorityColor(theme, priority)
   const fromNotes = isFromNotes(todo)
+  const silenced = isSilenced(todo)
   const hasMeta =
+    silenced ||
     priority !== 'none' ||
     !!location?.listId ||
     todo.subTasks.total > 0 ||
@@ -97,6 +100,7 @@ export function TodoRow({
       check={<TodoCheck todo={todo} />}
       title={todo.title}
       done={done}
+      dimmed={silenced}
       due={{ date: todo.dueDate, time: todo.dueTime, status: todo.status }}
       onPress={
         onPress ??
@@ -118,6 +122,15 @@ export function TodoRow({
       meta={
         hasMeta ? (
           <>
+            {silenced && (
+              <TaskChip
+                icon={BellOff}
+                label={
+                  todo.silence.until ? describeSilence(todo.silence) : 'Silenced'
+                }
+                accessibilityLabel={describeSilence(todo.silence)}
+              />
+            )}
             {priority !== 'none' && (
               <PriorityChip priority={priority} accent={accent} />
             )}
@@ -238,6 +251,7 @@ export function TaskCard({
   title,
   description,
   done,
+  dimmed = false,
   due,
   extra,
   meta,
@@ -250,6 +264,8 @@ export function TaskCard({
   title: string
   description?: string
   done: boolean
+  /** Quieter than the rest, e.g. while it is silenced. */
+  dimmed?: boolean
   /** When it is due, as stored: `yyyy-MM-dd` and `HH:mm`. */
   due: { date?: string; time?: string; status?: string }
   /** Quiet markers shown inline before the due time, e.g. a repeat icon. */
@@ -295,6 +311,7 @@ export function TaskCard({
         style={{
           backgroundColor: theme.taskBackground,
           borderColor: theme.hairline,
+          opacity: dimmed ? 0.55 : 1,
         }}
       >
         {check}

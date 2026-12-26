@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
 import {
+  BellOff,
+  BellRing,
   FastForward,
   FolderInput,
   Inbox,
@@ -12,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
+import { describeSilence, isSilenced } from '@todo/backend/convex/todos/silence'
 import { toast } from 'sonner'
 import { DeleteDialog } from '../delete-dialog'
 import { BackButton } from '../back-button'
@@ -22,6 +25,7 @@ import { CreateSubtaskDialog } from './add-subtask-dialog'
 import { EntrySlip } from './entry-slip'
 import { MoveTodoDialog } from './move-todo-dialog'
 import { PRIORITY_SPINE } from './entry-fields'
+import { SilenceDialog, useResumeTodo } from './silence-dialog'
 import { SubtaskItem } from './subtask-item'
 import { SubtaskMeter } from './subtask-meter'
 import { SubtasksDialog } from './subtasks-dialog'
@@ -85,6 +89,9 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
   const [editOpen, setEditOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [silenceOpen, setSilenceOpen] = useState(false)
+  const resume = useResumeTodo(todo)
+  const silenced = isSilenced(todo)
   const deleteTodo = useLocalMutation('deleteTodo')
   const skipTodo = useLocalMutation('skipTodoOccurrence')
   const catchUpTodo = useLocalMutation('catchUpTodo')
@@ -107,6 +114,13 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
         <UpdateTodoForm todo={todo} setUpdateDialogIsOpen={setEditOpen} />
       </EntrySlip>
       <MoveTodoDialog todo={todo} open={moveOpen} onOpenChange={setMoveOpen} />
+      {todo.recurrence && (
+        <SilenceDialog
+          todo={todo}
+          open={silenceOpen}
+          onOpenChange={setSilenceOpen}
+        />
+      )}
       <DeleteDialog
         showTrigger={false}
         isOpen={deleteOpen}
@@ -125,7 +139,7 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
           <BackButton />
           <Location location={todo.location} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {todo.status !== 'completed' && (
             <Button
               size="sm"
@@ -149,7 +163,28 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
               Catch up
             </Button>
           )}
+          {silenced && (
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => void resume()}
+            >
+              <BellRing className="size-3.5" />
+              Resume
+            </Button>
+          )}
           {todo.recurrence && todo.status !== 'completed' && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => setSilenceOpen(true)}
+            >
+              <BellOff className="size-3.5" />
+              {silenced ? 'Change silence' : 'Silence'}
+            </Button>
+          )}
+          {todo.recurrence && todo.status !== 'completed' && !silenced && (
             <Button
               variant="outline"
               size="sm"
@@ -266,6 +301,11 @@ function LoadedTodo({ todo }: { todo: Todo & { location: TodoLocation } }) {
                   <span className="text-muted-foreground">Never</span>
                 )}
               </Particular>
+              {silenced && (
+                <Particular label="Silence">
+                  {describeSilence(todo.silence)}
+                </Particular>
+              )}
               <Particular label="Priority">
                 {todo.priority === 'none' ? (
                   <span className="text-muted-foreground">Unset</span>

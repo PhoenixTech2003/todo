@@ -4,6 +4,7 @@ import { authComponent } from '../auth'
 import { allLive } from '../planner/model'
 import { deletedAncestor, parentOf } from '../sync/model'
 import { priorityValidator } from '../planner/validators'
+import { isSilenced } from '../todos/silence'
 import { linkFor } from './model'
 import type { Doc } from '../_generated/dataModel'
 import type { ParentRows } from '../sync/model'
@@ -146,6 +147,7 @@ export const dueTodosFor = internalQuery({
       if (
         !todo ||
         todo.status === 'completed' ||
+        isSilenced(todo) ||
         (await deletedAncestor(ctx, 'todos', todo, rows))
       )
         continue

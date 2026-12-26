@@ -394,4 +394,43 @@ describe('MCP task reads', () => {
       }),
     ).rejects.toThrow('No task')
   })
+
+  it('silences a repeating task and resumes it', async () => {
+    const { t, agent } = await setup()
+    const call = await agent('silencer')
+    const [created] = await call('create_todo', {
+      title: 'Water plants',
+      due: '2099-01-05T09:00',
+      recurrence: { freq: 'weekly', interval: 1 },
+      reminders: ['2099-01-05T08:00'],
+    })
+    const todoId = created.id
+    await call('silence_todo', {
+      todoId,
+      length: { kind: 'until', date: '2099-01-14' },
+    })
+    expect(await call('get_todo', { todoId })).toMatchObject({
+      due: '2099-01-19T09:00',
+      silenced: { until: '2099-01-14' },
+      reminders: ['2099-01-19T08:00'],
+    })
+    const row = await t.run(async (ctx) => (await ctx.db.query('todos').first())!)
+    // A silence is not the owner putting the task off.
+    expect(row.dueMoves).toBeUndefined()
+
+    await call('silence_todo', { todoId, length: { kind: 'always' } })
+    expect(await call('list_todos', { silenced: true })).toMatchObject({
+      total: 1,
+      todos: [{ due: null, silenced: { until: null } }],
+    })
+    expect((await call('list_todos', { silenced: false })).total).toBe(0)
+
+    await call('resume_todo', { todoId })
+    expect(await call('get_todo', { todoId })).toMatchObject({
+      due: '2099-01-05T09:00',
+      silenced: null,
+      reminders: ['2099-01-05T08:00'],
+    })
+    await expect(call('resume_todo', { todoId })).rejects.toThrow()
+  })
 })

@@ -9,6 +9,7 @@ import { planOverview } from '../planner/queries'
 import { nextDay } from '../planner/rank'
 import { find } from '../sync/model'
 import { bySubtaskOrder } from '../todos/order'
+import { isSilenced } from '../todos/silence'
 import { timeZoneOf } from '../wrapped/model'
 import { clockOf, dueText } from './model'
 import type { ObjectType } from 'convex/values'
@@ -53,6 +54,9 @@ function view(todo: Doc<'todos'>, list: TaskList, timeZone: string) {
     priority: todo.priority,
     due: dueText(todo),
     recurrence: todo.recurrence ?? null,
+    silenced: isSilenced(todo)
+      ? { until: todo.silence.until ?? null }
+      : null,
     list,
     reminders: remindersOf(todo).map((at) => clockOf(at, timeZone)),
   }
@@ -127,12 +131,13 @@ const todoArgs = {
   from: v.optional(v.string()),
   to: v.optional(v.string()),
   search: v.optional(v.string()),
+  silenced: v.optional(v.boolean()),
   limit: v.number(),
 }
 
 async function todoRows(
   ctx: QueryCtx,
-  args: Omit<ObjectType<typeof todoArgs>, 'limit' | 'search'>,
+  args: Omit<ObjectType<typeof todoArgs>, 'limit' | 'search' | 'silenced'>,
 ) {
   const { owner, status, from, to, listId } = args
   let list: Id<'lists'> | undefined
@@ -188,6 +193,8 @@ export const todos = internalQuery({
     const matches = []
     for (const row of await todoRows(ctx, args)) {
       if (row.deleted) continue
+      if (args.silenced !== undefined && args.silenced !== isSilenced(row))
+        continue
       if (
         args.status !== 'all' &&
         (args.status === 'open'

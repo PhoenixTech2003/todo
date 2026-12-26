@@ -2,6 +2,7 @@ import { McpServer, tool } from '@convex-dev/mcp'
 import { v } from 'convex/values'
 import { components, internal } from './_generated/api'
 import { recurrenceValidator } from './todos/recurrence'
+import { silenceLengthValidator } from './todos/silence'
 
 /**
  * To-do as a remote MCP server at `<CONVEX_SITE_URL>/mcp`. Agents act as the
@@ -85,7 +86,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     list_todos: tool({
       description:
         'Tasks soonest due first. Filter by a list ID ("inbox" for tasks without one), status (default open: pending or overdue), ' +
-        'due dates from/to (YYYY-MM-DD) or words in the title and description.',
+        'due dates from/to (YYYY-MM-DD), words in the title and description, or silenced (true for only silenced repeating tasks, false to leave them out).',
       args: {
         listId: v.optional(v.string()),
         status: v.optional(
@@ -100,6 +101,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         from: v.optional(v.string()),
         to: v.optional(v.string()),
         search: v.optional(v.string()),
+        silenced: v.optional(v.boolean()),
         limit: v.optional(v.number()),
       },
       annotations: read,
@@ -335,6 +337,32 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       scope: 'todo:write',
       handler: async (ctx, args, user) =>
         ctx.runMutation(internal.agent.mutations.catchUpTodo, {
+          owner: user.userId,
+          ...args,
+        }),
+    }),
+    silence_todo: tool({
+      description:
+        'Silence a repeating task: it is not due and sends no reminders until the silence is over, then returns on the next date of its pattern. ' +
+        'length is {"kind":"until","date":"YYYY-MM-DD"}, {"kind":"for","amount":10,"unit":"days"} (or weeks, months, years), ' +
+        '{"kind":"times","count":3} for its next 3 dates, or {"kind":"always"} until resumed. Silencing it again replaces the length.',
+      args: { todoId: v.string(), length: silenceLengthValidator },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) =>
+        ctx.runMutation(internal.agent.mutations.silenceTodo, {
+          owner: user.userId,
+          ...args,
+        }),
+    }),
+    resume_todo: tool({
+      description:
+        'End the silence of a repeating task early: it is due again on its first date from today on.',
+      args: { todoId: v.string() },
+      annotations: edit,
+      scope: 'todo:write',
+      handler: async (ctx, args, user) =>
+        ctx.runMutation(internal.agent.mutations.resumeTodo, {
           owner: user.userId,
           ...args,
         }),

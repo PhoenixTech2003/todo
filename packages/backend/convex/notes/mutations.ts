@@ -166,6 +166,7 @@ export const reschedule = internalMutation({
       ...todoMarks(todo, { status, dueDate: due.dueDate }),
       // Without a due date there is nothing to repeat from.
       ...(dueDate ? {} : { recurrence: undefined, recurrenceIndex: undefined }),
+      silence: undefined,
       status,
       reminders: reminders.reminders,
       reminderAt: reminders.reminderAt ?? undefined,

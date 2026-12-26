@@ -1,7 +1,7 @@
 import { Text } from '@/components/typography'
 import { format } from 'date-fns'
 import { router } from 'expo-router'
-import { ArrowDownLeft, Inbox as InboxIcon, Plus } from 'lucide-react-native'
+import { ArrowDownLeft, BellOff, Inbox as InboxIcon, Plus } from 'lucide-react-native'
 import { View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { useTheme } from '@/lib/theme'
@@ -20,6 +20,7 @@ import {
   IconButton,
   Screen,
   SearchBar,
+  Segmented,
 } from '@/components/ui'
 import { useLocalQuery } from '@/state/hooks'
 import { useReplica } from '@/state/provider'
@@ -42,6 +43,9 @@ export default function Inbox() {
   const unfiled = useLocalQuery('GetInboxPendingTodos', { searchTerm })
   const upcoming = useLocalQuery('GetAllUpcomingTodos', { today, searchTerm })
   const completed = useLocalQuery('GetInboxCompletedTodos', { searchTerm })
+  const silenced = useLocalQuery('GetSilencedTodos', { searchTerm })
+  const tab$ = useObservable<'inbox' | 'silenced'>('inbox')
+  const tab = useValue(tab$)
   // Every Notes task not yet transferred waits here too.
   const notes = useNoteListTasks()
   const fromNotes = shownNoteTasks(notes.tasks, { searchTerm, status: 'all' })
@@ -77,19 +81,31 @@ export default function Inbox() {
         />
       }
     >
-      <View className="flex-row items-center gap-4 rounded-[24px] border border-hairline bg-card p-5">
-        <View className="size-12 items-center justify-center rounded-full bg-primary/10">
-          <ArrowDownLeft size={24} strokeWidth={1.5} color={theme.primary} />
+      <Segmented
+        value$={tab$}
+        options={[
+          { value: 'inbox', label: 'Inbox' },
+          {
+            value: 'silenced',
+            label: silenced.length ? `Silenced ${silenced.length}` : 'Silenced',
+          },
+        ]}
+      />
+      {tab === 'inbox' ? (
+        <View className="flex-row items-center gap-4 rounded-[24px] border border-hairline bg-card p-5">
+          <View className="size-12 items-center justify-center rounded-full bg-primary/10">
+            <ArrowDownLeft size={24} strokeWidth={1.5} color={theme.primary} />
+          </View>
+          <View className="flex-1 gap-1">
+            <Text className="text-[19px] font-sans-semibold tracking-tight text-foreground">
+              Get it out of your head.
+            </Text>
+            <Text className="text-[13px] leading-5 text-muted-foreground">
+              Capture now. Find its place later.
+            </Text>
+          </View>
         </View>
-        <View className="flex-1 gap-1">
-          <Text className="text-[19px] font-sans-semibold tracking-tight text-foreground">
-            Get it out of your head.
-          </Text>
-          <Text className="text-[13px] leading-5 text-muted-foreground">
-            Capture now. Find its place later.
-          </Text>
-        </View>
-      </View>
+      ) : null}
 
       {loading ? (
         ['Unfiled', 'Upcoming'].map((label) => (
@@ -98,6 +114,23 @@ export default function Inbox() {
             <RowsSkeleton rows={3} />
           </Docket>
         ))
+      ) : tab === 'silenced' ? (
+        silenced.length ? (
+          <TodoSection
+            label="Silenced — every list"
+            todos={silenced}
+            resetKey={searchTerm}
+            empty=""
+          />
+        ) : (
+          <EmptyState
+            icon={BellOff}
+            title={
+              searchTerm ? 'No matches for your search' : 'Nothing is silenced'
+            }
+            body="Open a repeating todo and tap the bell to silence it for a while. It waits here until it is back."
+          />
+        )
       ) : empty ? (
         <EmptyState
           icon={InboxIcon}

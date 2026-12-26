@@ -2,6 +2,8 @@ import { Text, TextInput } from '@/components/typography'
 import { router, useLocalSearchParams } from 'expo-router'
 import {
   Bell,
+  BellOff,
+  BellRing,
   CalendarMinus,
   ChevronRight,
   FolderInput,
@@ -15,6 +17,7 @@ import {
 import { Pressable, View } from 'react-native'
 import { useObservable, useValue } from '@legendapp/state/react'
 import { describeRecurrence } from '@todo/backend/convex/todos/recurrence'
+import { describeSilence, isSilenced } from '@todo/backend/convex/todos/silence'
 import {
   describeReminders,
   remindersOf,
@@ -74,6 +77,7 @@ export default function TodoDetail() {
   const deleteTodo = useLocalMutation('deleteTodo')
   const skipTodo = useLocalMutation('skipTodoOccurrence')
   const catchUpTodo = useLocalMutation('catchUpTodo')
+  const resumeTodo = useLocalMutation('resumeTodo')
   const draft$ = useObservable('')
   const draft = useValue(draft$)
   const startFocus = useStartFocus()
@@ -98,6 +102,7 @@ export default function TodoDetail() {
   const due = gutterTime(todo.dueDate, todo.dueTime, todo.status)
   const reminders = remindersOf(todo)
   const done = todo.status === 'completed'
+  const silenced = isSilenced(todo)
   const fail = (error: Error) => showToast(error.message, 'error')
 
   const quickAdd = () => {
@@ -154,6 +159,26 @@ export default function TodoDetail() {
               .catch(fail)
           }
         />
+      ) : null}
+      {silenced ? (
+        <View className="gap-3 rounded-[24px] border border-hairline bg-card p-5">
+          <View className="flex-row items-center gap-2">
+            <BellOff size={16} color={theme.mutedForeground} />
+            <Text className="flex-1 text-sm text-foreground">
+              {describeSilence(todo.silence)}
+            </Text>
+          </View>
+          <Button
+            label="Resume now"
+            icon={BellRing}
+            size="sm"
+            onPress={() =>
+              resumeTodo({ todoId: todo._id })
+                .then(() => showToast('Resumed'))
+                .catch(fail)
+            }
+          />
+        </View>
       ) : null}
       <DescriptionCard todoId={todo._id} legacy={todo.description} />
 
@@ -314,7 +339,19 @@ export default function TodoDetail() {
             router.push({ pathname: '/todo/move', params: { id: todo._id } })
           }
         />
-        {todo.recurrence && todo.status !== 'completed' ? (
+        {todo.recurrence && !done ? (
+          <IconButton
+            label={silenced ? 'Change silence' : 'Silence for a while'}
+            icon={BellOff}
+            onPress={() =>
+              router.push({
+                pathname: '/todo/silence',
+                params: { id: todo._id },
+              })
+            }
+          />
+        ) : null}
+        {todo.recurrence && !done && !silenced ? (
           <IconButton
             label="Skip today"
             icon={SkipForward}
