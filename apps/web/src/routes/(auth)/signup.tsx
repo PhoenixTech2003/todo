@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { zodValidator } from '@tanstack/zod-adapter'
 import { Wordmark } from '@/components/app/wordmark'
 import '@/components/app/day/welcome.css'
-import { signInUrl } from '@/lib/sign-in-url'
+import { movedSignInPage, signInUrl } from '@/lib/sign-in-url'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth-client'
 import { GoogleLogo } from '@/components/app/auth/google-logo'
@@ -25,6 +25,10 @@ export const Route = createFileRoute('/(auth)/signup')({
       throw redirect({
         href: signInUrl(window.location.origin, search.redirectUrl),
       })
+    }
+    if (typeof window !== 'undefined') {
+      const moved = movedSignInPage(window.location.host, search.redirectUrl)
+      if (moved) throw redirect({ href: moved })
     }
   },
   validateSearch: zodValidator(signUpPageSearchParams),

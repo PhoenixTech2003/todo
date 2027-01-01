@@ -5,7 +5,7 @@
   "private": true,
   "description": "Todo for the desktop",
   "author": "Chiyembekezo Chilembwe <phoenixtech2003@gmail.com>",
-  "homepage": "https://todo-henna-delta-73.vercel.app",
+  "homepage": "https://todo.chiyembekezo.dev",
   "main": "./out/main/index.js",
   "scripts": {
     "setup": "node ../../node_modules/electron/install.js",
